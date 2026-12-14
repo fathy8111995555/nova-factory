@@ -477,6 +477,31 @@ header button.on{color:var(--p-brass)!important}
 #gear{display:flex!important}
 #offChip{background:rgba(224,87,91,.14)!important;color:#FFB3B5!important;border:1px solid rgba(224,87,91,.4)!important;border-radius:var(--p-r-pill)!important;font-size:var(--p-fs-12)!important;padding:4px 10px!important}
 #offChip span{background:#E0575B!important}
+/* top-bar overflow: one entry point for the noisy stuff, so the header stays three controls */
+#topMoreBtn{position:relative}
+#topMoreBtn.on{color:var(--p-brass)!important}
+#topMoreBtn.on::after{display:none!important}
+#topMenuBg{position:fixed;inset:0;z-index:74;display:none;background:transparent}
+#topMenuBg.on{display:block}
+#topMenu{
+  position:fixed;top:calc(env(safe-area-inset-top) + 58px);inset-inline-end:10px;z-index:75;
+  min-width:238px;max-width:calc(100vw - 24px);
+  background:var(--p-surface);
+  border:1px solid var(--p-line);
+  border-radius:var(--p-r);
+  box-shadow:0 18px 44px rgba(0,0,0,.55);
+  padding:6px;
+  opacity:0;transform:translateY(-6px) scale(.98);pointer-events:none;visibility:hidden;
+  transition:opacity .14s ease,transform .14s ease,visibility 0s linear .14s;
+}
+#topMenu.on{opacity:1;transform:none;pointer-events:auto;visibility:visible;transition:opacity .14s ease,transform .14s ease,visibility 0s}
+#topMenu .tmHead{font-size:var(--p-fs-11);color:var(--p-text-3);padding:8px 12px 6px;font-weight:700}
+#topMenu .tmRow{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-radius:var(--p-r-sm);padding:9px 10px;text-align:start;color:var(--p-text)}
+#topMenu .tmRow:active{background:var(--p-surface-2)}
+#topMenu .tmI{width:30px;height:30px;flex:0 0 30px;display:flex;align-items:center;justify-content:center;border-radius:var(--p-r-xs);background:var(--p-brass-wash);color:var(--p-brass)}
+#topMenu .tmX{display:flex;flex-direction:column;gap:2px;min-width:0}
+#topMenu .tmX b{font-size:var(--p-fs-15);font-weight:500;color:var(--p-text)}
+#topMenu .tmX i{font-style:normal;font-size:var(--p-fs-11);color:var(--p-text-3)}
 
 /* ---------- chat ---------- */
 #chat{padding:var(--p-s4) var(--p-s4) var(--p-s2)!important}
@@ -562,9 +587,33 @@ header button.on{color:var(--p-brass)!important}
   border-radius:var(--p-r)!important;
   margin:var(--p-s2) var(--p-s3) 10px!important;
   padding:6px 8px!important;
-  gap:var(--p-s2)!important;
+  gap:6px!important;
   box-shadow:var(--p-shadow);
 }
+/* offline sits on the bar, next to the field: one tap, and its state is the button itself */
+#inputRow #offChatBtn{
+  width:40px!important;min-width:40px!important;max-width:40px!important;
+  height:40px!important;flex:0 0 40px!important;
+  margin:0!important;padding:0!important;
+  border-radius:var(--p-r-sm)!important;
+  border:1px solid var(--p-line)!important;
+  background:var(--p-surface-2)!important;
+  color:#C2C8D1!important;
+  display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:center!important;
+  position:relative;
+}
+#inputRow #offChatBtn span{display:none!important}
+#inputRow #offChatBtn::after{
+  content:"";position:absolute;inset-inline-end:6px;bottom:6px;
+  width:6px;height:6px;border-radius:50%;
+  background:var(--p-text-3);box-shadow:0 0 0 2px var(--p-surface-2);
+}
+#inputRow #offChatBtn.on{
+  background:rgba(224,87,91,.16)!important;
+  border-color:rgba(224,87,91,.55)!important;
+  color:#FF9AA0!important;
+}
+#inputRow #offChatBtn.on::after{background:#E0575B;box-shadow:0 0 0 2px rgba(224,87,91,.22),0 0 8px rgba(224,87,91,.7)}
 #input{
   background:transparent!important;
   border:0!important;
@@ -624,8 +673,7 @@ header button.on{color:var(--p-brass)!important}
 #moreSheet .msHead{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 10px}
 #moreSheet .msHead b{font-size:var(--p-fs-15);font-weight:700;color:var(--p-text)}
 #moreSheet .msX{background:none!important;border:0!important;color:var(--p-text-3)!important;font-size:15px!important;padding:6px 8px!important;border-radius:var(--p-r-xs)!important}
-#moreSheet .msGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--p-s2);padding-bottom:6px}
-#moreSheet #offChatBtn span{display:none}
+#moreSheet .msGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--p-s2);padding-bottom:6px}
 #moreSheet .msItem{display:flex;flex-direction:column;align-items:center;gap:7px}
 #moreSheet .msItem>button{
   width:100%;height:52px;
@@ -641,8 +689,6 @@ header button.on{color:var(--p-brass)!important}
 #moreSheet .msItem>button:active{background:var(--p-surface-3)!important;border-color:var(--p-line-2)!important}
 #moreSheet .msItem>button.on{background:var(--p-brass-wash)!important;border-color:rgba(216,166,87,.55)!important;color:var(--p-brass)!important}
 #moreSheet .msItem>button span{font-size:10px;font-weight:700;letter-spacing:.02em}
-#moreSheet #offChatBtn.off{color:var(--p-text-2)!important}
-#moreSheet #offChatBtn.on{background:rgba(224,87,91,.16)!important;border-color:rgba(224,87,91,.5)!important;color:#FFB3B5!important}
 #moreSheet .msLbl{font-size:var(--p-fs-11);color:var(--p-text-3)}
 
 /* ---------- mode chip + small floating bits ---------- */
@@ -849,6 +895,9 @@ html[data-nv-theme] #welcome .chip,html[data-nv-theme] .nvs .chip{background:var
 html[data-nv-theme] #inputRow{background:var(--nv-bar)!important;border-color:var(--nv-line)!important;border-radius:var(--nv-pill)!important;box-shadow:var(--nv-shadow)!important}
 html[data-nv-theme] #inputRow>button{background:transparent!important;border-color:transparent!important;border-radius:50%!important;color:var(--nv-bar-dim)!important}
 html[data-nv-theme] #inputRow>button.on{background:var(--nv-surface-2)!important;color:var(--nv-accent)!important}
+/* offline sits on the bar in every skin: same shape as the other composer icons */
+html[data-nv-theme] #inputRow #offChatBtn{background:transparent!important;border-color:transparent!important;border-radius:50%!important;color:var(--nv-bar-dim)!important}
+html[data-nv-theme] #inputRow #offChatBtn.on{background:rgba(224,87,91,.22)!important;color:#ff9aa0!important}
 html[data-nv-theme] #inputRow #sendBtn{background:var(--nv-accent)!important;border-color:transparent!important;border-radius:var(--nv-send-r)!important;color:var(--nv-on-accent)!important;box-shadow:var(--nv-shadow)!important}
 html[data-nv-theme] #input{color:var(--nv-bar-text)!important}
 html[data-nv-theme] #moreSheet{background:var(--nv-surface)!important;border-top:1px solid var(--nv-line)!important}
@@ -882,6 +931,11 @@ html[data-nv-theme] #cfm .box{background:#1e1f20!important;border:0!important}
 html[data-nv-theme] #cfm .ok{background:#a8c7fa!important;color:#062e6f!important}
 html[data-nv-theme] #cfm .no{background:#2a2c2f!important;color:#e3e3e3!important;border:0!important}
 html[data-nv-theme] #offChip{background:#7f1d1d!important;color:#fff!important;border:0!important}
+html[data-nv-theme] #topMenu{background:var(--nv-surface)!important;border-color:var(--nv-line)!important}
+html[data-nv-theme] #topMenu .tmRow{color:var(--nv-text)!important}
+html[data-nv-theme] #topMenu .tmI{background:var(--nv-tile)!important;color:var(--nv-accent-ink)!important}
+html[data-nv-theme] #topMenu .tmX b{color:var(--nv-text)!important}
+html[data-nv-theme] #topMenu .tmX i,html[data-nv-theme] #topMenu .tmHead{color:var(--nv-dim)!important}
 /* two sizes the base layer used to own: keep the default layer off the skins' numbers */
 html:not([data-nv-theme]) header b{font-size:var(--p-fs-18)}
 html:not([data-nv-theme]) #settings .t{font-size:var(--p-fs-15)}
@@ -891,7 +945,13 @@ html[data-nv-theme="4-manuscript"] .me{background:transparent!important;color:va
 </style>
 </head>
 <body>
-<header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button></span></header>
+<header><button id="menu" onclick="openDrawer()" style="background:none;border:0"></button><b>Nova</b><button id="offChip" onclick="dgOpen()" title="بدون نت — دوس للسجل" style="display:none;align-items:center;gap:5px;background:#7f1d1d;color:#fff;border:0;border-radius:12px;padding:3px 9px;font-size:12px;margin:0 6px"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;display:inline-block"></span>بدون نت</button><span><button id="voiceBtn" onclick="toggleVoice()" style="background:none;border:0"></button><button id="gear" onclick="toggleSettings()" style="background:none;border:0"></button><button id="topMoreBtn" onclick="nvTop(1)" aria-label="المزيد" aria-haspopup="menu" aria-expanded="false" aria-controls="topMenu" style="background:none;border:0"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 6.5h.01M12 12h.01M12 17.5h.01"/></svg></button></span></header>
+<div id="topMenuBg" onclick="nvTop(0)"></div>
+<div id="topMenu" role="menu" aria-label="المزيد">
+<div class="tmHead">أدوات التشخيص</div>
+<button class="tmRow" role="menuitem" onclick="nvTop(0);dgOpen()"><span class="tmI"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="17" r="2.2"/></svg></span><span class="tmX"><b>سجل التشخيص</b><i>آخر الأخطاء والأحداث</i></span></button>
+<button class="tmRow" role="menuitem" onclick="nvTop(0);ctrExport()"><span class="tmI"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10"/><path d="M8 10.5 12 14.5l4-4"/><path d="M5 18.5h14"/></svg></span><span class="tmX"><b>تصدير سجل الأدوات</b><i>ملف JSON في التنزيلات</i></span></button>
+</div>
 <div id="settings"><div class="sbar"><button class="back" aria-label="back" onclick="toggleSettings()"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button><b>الإعدادات</b></div><div class="sbody"><button id="offSetBtn" onclick="offSet(!OFF.on)" style="display:block;width:100%;padding:20px 16px;margin:10px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">الوضع بدون نت: مقفول</button><button id="diagBigBtn" onclick="dgOpen()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">سجل التشخيص</button><button id="ctrBtn" onclick="ctrToggle()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#334155;color:#fff">عقد نتيجة الأدوات: مقفول</button><button id="ctrExpBtn" onclick="ctrExport()" style="display:block;width:100%;padding:20px 16px;margin:0 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:700;line-height:1.5;background:#1f2937;color:#fff">تصدير سجل الأدوات</button><div class="hero"><svg class="hsv" viewBox="0 0 200 120" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#a56bff"/></linearGradient></defs><circle cx="40" cy="70" r="46" fill="url(#hg)" opacity=".22"/><circle cx="150" cy="40" r="34" fill="#ff7a93" opacity=".18"/><path d="M100 22l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="url(#hg)"/><circle cx="160" cy="95" r="5" fill="#a8c7fa"/><circle cx="30" cy="25" r="3" fill="#ff7a93"/></svg><div class="ht"><div class="h1">إعدادات Nova</div><div class="h2">اظبط الصوت والذاكرة والمفاتيح زي ما تحب</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 000 18z" fill="currentColor" stroke="none"/></svg></span>المظهر</div><div class="card" id="nvThemeCard"><div class="pad note">بيتغيّر على طول. اختيارك بيفضل محفوظ، والشكل الحالي هو الافتراضي.</div></div><div class="card"><div class="fld"><label>اسمها</label><div id="pNameRow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"></div><div class="s">الاسم بيغيّر النبرة في كل مسار: الشات، الصوت، الوكيل، وتليجرام.</div></div></div><div class="sech"><span class="tile t1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg></span>الذكاء الاصطناعي والمفاتيح</div><div class="card"><div class="fld"><label>المزود</label><select id="provider" style="width:100%;padding:10px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#e2e8f0;margin:6px 0;font-size:14px">
 <option value="gemini">Gemini من جوجل</option>
 <option value="groq">Groq (سريع، مفتاح مجاني، ~1000 طلب/يوم)</option>
@@ -939,6 +999,7 @@ html[data-nv-theme="4-manuscript"] .me{background:transparent!important;color:va
 <button id="modeChip" onclick="cycleMode()"></button>
 <div id="inputRow">
 <input id="input" placeholder="اكتب رسالتك..." onkeydown="if(event.key==='Enter')send('typed')">
+<button id="offChatBtn" onclick="offSet(!OFF.on)" title="الوضع بدون نت" aria-label="الوضع بدون نت"></button>
 <button id="micBtn" onclick="toggleMic()" aria-label="micBtn"></button>
 <button id="moreBtn" onclick="nvMore(1)" aria-label="أدوات" aria-expanded="false" aria-controls="moreSheet"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
 <button id="sendBtn" onclick="send('typed')"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12h14"/><path d="M12.8 6.2 18.6 12l-5.8 5.8"/></svg></button>
@@ -951,7 +1012,6 @@ html[data-nv-theme="4-manuscript"] .me{background:transparent!important;color:va
 <div class="msItem"><button id="attachBtn" onclick="document.getElementById('attachFile').click()" aria-label="إرفاق ملف"></button><span class="msLbl">ملف</span></div>
 <div class="msItem"><button id="camBtn" onclick="openCamera()" aria-label="كاميرا"></button><span class="msLbl">كاميرا</span></div>
 <div class="msItem"><button id="studyBtn" onclick="toggleStudy()" aria-label="وضع المذاكرة"></button><span class="msLbl">مذاكرة</span></div>
-<div class="msItem"><button id="offChatBtn" onclick="offSet(!OFF.on)" aria-label="الوضع بدون نت"></button><span class="msLbl">بدون نت</span></div>
 </div>
 </div>
 <div id="live">
@@ -1101,6 +1161,12 @@ window.addEventListener('unhandledrejection',function(e){
 var ICONS={"attach": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9\"/></svg>", "cam": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z\"/><circle cx=\"12\" cy=\"13\" r=\"3.5\"/></svg>", "book": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 4.5A1.5 1.5 0 0 1 5.5 3H20v14H5.5A1.5 1.5 0 0 0 4 18.5z\"/><path d=\"M4 18.5A1.5 1.5 0 0 0 5.5 20H20v1.5H5.5\"/></svg>", "mic": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/></svg>", "stop": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"7\" y=\"7\" width=\"10\" height=\"10\" rx=\"2\"/></svg>", "spk": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 9v6h4l5 4V5L8 9z\"/><path d=\"M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11\"/></svg>", "spkoff": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 9v6h4l5 4V5L8 9z\"/><path d=\"M17 9l5 6M22 9l-5 6\"/></svg>", "tune": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h10M18 7h2M4 17h2M10 17h10\"/><circle cx=\"16\" cy=\"7\" r=\"2\"/><circle cx=\"8\" cy=\"17\" r=\"2\"/></svg>", "menu": "<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg>"};
 ICONS["ear"]="<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0M12 18v3\"/><path d=\"M2 9v4M22 9v4\"/></svg>";ICONS["x"]="<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 6l12 12M18 6L6 18\"/></svg>";ICONS["micoff"]="<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 11.5 5.3M19 11a7 7 0 0 1-.6 2.8M12 18v3M4 4l16 16\"/></svg>";ICONS["trans"]="<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 8h14M5 12h9M5 16h12\"/></svg>";
 /* الأدوات الثانوية في ورقة واحدة، والاقتراحات جنب رسالة الترحيب */
+function nvTop(on){
+  var m=document.getElementById('topMenu'),b=document.getElementById('topMoreBtn'),g=document.getElementById('topMenuBg');
+  if(!m){return;}
+  if(on){m.classList.add('on');if(g){g.classList.add('on');}}else{m.classList.remove('on');if(g){g.classList.remove('on');}}
+  if(b){b.setAttribute('aria-expanded',on?'true':'false');b.classList.toggle('on',!!on);}
+}
 function nvMore(on){
   var s=document.getElementById('moreSheet'),b=document.getElementById('moreBtn'),g=document.getElementById('moreBg');
   if(!s){return;}
