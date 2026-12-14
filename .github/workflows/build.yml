@@ -105,3 +105,4 @@ jobs:
         with:
           name: ${{ github.event.inputs.app_name || 'app' }}-aab
           path: app/build/outputs/bundle/release/app-release.aab
+
