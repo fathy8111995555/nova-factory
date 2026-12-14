@@ -76,7 +76,7 @@ data class SufiManifest(
         const val DB_NAME = "sufi_corpus.db"
 
         /** مصدر التنزيل المسموح: أصول الإصدارات في مستودع التطبيق العام بس. */
-        const val URL_PREFIX = "https://github.com/fathyoman/app-factory/releases/download/"
+        const val URL_PREFIX = "https://github.com/fathy8111995555/nova-factory/releases/download/"
 
         /** أقصى حجم معقول لقاعدة الفهرس، شبكة أمان ضد بيان غلط. */
         const val MAX_BYTES = 4L * 1024L * 1024L * 1024L

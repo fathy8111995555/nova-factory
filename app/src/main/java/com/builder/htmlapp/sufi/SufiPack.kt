@@ -39,7 +39,7 @@ object SufiPack {
      * منين بنقرا بيان أحدث، عشان كتب جديدة توصل من غير بناء APK جديد.
      * رابط أصل في آخر إصدار على مستودع التطبيق العام. لو مش موجود، بنكمّل باللي عندنا.
      */
-    const val REMOTE_MANIFEST_URL = "https://github.com/fathyoman/app-factory/releases/latest/download/manifest.txt"
+    const val REMOTE_MANIFEST_URL = "https://github.com/fathy8111995555/nova-factory/releases/latest/download/manifest.txt"
 
     /** الشكلين اللي ممكن يكون بيهم الفهرس جوّه الـAPK. */
     const val GZ_ASSET = "sufi/sufi_corpus.db.gz"

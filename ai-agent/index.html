@@ -1374,7 +1374,7 @@ async function nvUpFind(){
   /* التحديث بيتقرا من الإصدارات المنشورة (releases) مش من ملفات Actions: الأصل المنشور بينزل
      من غير توكن، أما ملف الـ artifact فيحتاج توكن بصلاحية Actions read، ولما التوكن يبقى غلط
      أو من غير الصلاحية التنزيل مبيبدأش أصلاً. الوسم بيحمل رقم النسخة: nova-1203 */
-  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/releases?per_page=40',{headers:{'Accept':'application/vnd.github+json'}});
+  var r=await fetch('https://api.github.com/repos/fathy8111995555/nova-factory/releases?per_page=40',{headers:{'Accept':'application/vnd.github+json'}});
   if(!r.ok){throw new Error('GitHub رد '+r.status);}
   var rels=(await r.json())||[],best=null;
   for(var i=0;i<rels.length;i++){
@@ -1387,7 +1387,7 @@ async function nvUpFind(){
     if(!apk){continue;}
     if(!best||vc>best.vc){
       best={vc:vc,tag:rel.tag_name,
-            url:rel.html_url||('https://github.com/fathyoman/app-factory/releases/tag/'+rel.tag_name),
+            url:rel.html_url||('https://github.com/fathy8111995555/nova-factory/releases/tag/'+rel.tag_name),
             apk:apk.browser_download_url||apk.url,size:apk.size||0,at:rel.published_at||rel.created_at||''};
     }
   }
@@ -1471,7 +1471,7 @@ function nvOtaMsg(t){var e=document.getElementById('otaNote');if(e){e.textConten
 function nvOtaApply(){location.replace(location.pathname.replace(/app\.html$/,'index.html'));}
 function nvOtaInfo(){var a=localStorage.getItem('nvOtaArt');var w=localStorage.getItem('nvOtaWhy');return (a?('واجهة محدّثة رقم '+(localStorage.getItem('nvOtaVer')||'?')+' متنزّلة. '):'')+(w?('(آخر رجوع للنسخة الأصلية: '+w+') '):'');}
 async function nvOtaFind(H){
- var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?per_page=40',{headers:H});
+ var r=await fetch('https://api.github.com/repos/fathy8111995555/nova-factory/actions/artifacts?per_page=40',{headers:H});
  if(!r.ok){throw new Error('GitHub رد '+r.status);}
  var best=null;((await r.json()).artifacts||[]).forEach(function(a){var run=a.workflow_run||{};if(run.head_branch!=='main'||run.conclusion!=='success'){return;}var m=!a.expired&&/^Nova-web-v(\d+)-b(\d+)-m(\d+)$/.exec(a.name||'');if(m){var o={id:a.id,size:a.size_in_bytes,ver:+m[1],base:+m[2],min:+m[3],run:run.id};if(!best||o.ver>best.ver){best=o;}}});
  return best;}
@@ -1495,7 +1495,7 @@ async function nvOtaDownload(info){
   var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};
   if(info.size>4000000){throw new Error('الملف أكبر من المتوقع');}
   nvOtaMsg('بنزّل التحديث ('+Math.max(1,Math.round(info.size/1024))+' كيلو)...');
-  var rz=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+info.id+'/zip',{headers:H});
+  var rz=await fetch('https://api.github.com/repos/fathy8111995555/nova-factory/actions/artifacts/'+info.id+'/zip',{headers:H});
   if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
   var fl=await nvUnzipFirst(await rz.arrayBuffer());
   var html=new TextDecoder('utf-8').decode(fl.bytes);
@@ -3141,7 +3141,7 @@ var STEP_LABELS={
 
 /* ===== build apps from chat (GitHub API) ===== */
 async function ghApi(path,method,body,pat){
-  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory'+path,{
+  var r=await fetch('https://api.github.com/repos/fathy8111995555/nova-factory'+path,{
     method:method||'GET',
     headers:{Authorization:'Bearer '+pat,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},
     body:body?JSON.stringify(body):undefined});
@@ -3170,7 +3170,7 @@ async function buildApp(args){
     var disp=await ghApi('/actions/workflows/build.yml/dispatches','POST',{ref:'main',inputs:{app_name:name,package_name:pkg,content_dir:dir}},pat);
     if(disp.status!==204){return 'الملف اترفع بس فشل بدء البناء: '+disp.status+' '+(disp.json&&disp.json.message||'');}
     pollBuild(pat,name);
-    return 'بدأ بناء "'+name+'" (باكدج '+pkg+'). البناء بياخد دقيقة تقريبا وهيجيلك إشعار لما يخلص. هتلاقي الـ APK في Artifacts هنا: https://github.com/fathyoman/app-factory/actions';
+    return 'بدأ بناء "'+name+'" (باكدج '+pkg+'). البناء بياخد دقيقة تقريبا وهيجيلك إشعار لما يخلص. هتلاقي الـ APK في Artifacts هنا: https://github.com/fathy8111995555/nova-factory/actions';
   }catch(e){return 'خطأ في البناء: '+e.message;}
 }
 async function pollBuild(pat,name){
@@ -3596,7 +3596,7 @@ async function chatOAI(p,sys,msgs,key){
     if(!P.noTools&&!noToolsNow){body.tools=oaiTools(p==='groq'||p==='openrouter');body.tool_choice='auto';}
     var headers={'Content-Type':'application/json'};
     if(key){headers['Authorization']='Bearer '+key;}
-    if(p==='openrouter'){headers['HTTP-Referer']='https://github.com/fathyoman/app-factory';headers['X-Title']='Mosaadi';}
+    if(p==='openrouter'){headers['HTTP-Referer']='https://github.com/fathy8111995555/nova-factory';headers['X-Title']='Mosaadi';}
     var r=await fetchT(P.url,{method:'POST',headers:headers,body:JSON.stringify(body)},20000);
     if(!r.ok){var tx=await r.text();var why=oaiReason(tx);
       var _ra=0;try{_ra=Number(r.headers.get('retry-after'))||0;}catch(e){}

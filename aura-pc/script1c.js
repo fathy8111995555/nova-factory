@@ -203,7 +203,7 @@ async function agAsk(promptText){
   if(P.needsKey&&k.length<9){return '';}
   try{
     var hdrs={'Content-Type':'application/json'};if(k){hdrs['Authorization']='Bearer '+k;}
-    if(sel==='openrouter'){hdrs['HTTP-Referer']='https://github.com/fathyoman/app-factory';hdrs['X-Title']='Aura';}
+    if(sel==='openrouter'){hdrs['HTTP-Referer']='https://github.com/fathy8111995555/nova-factory';hdrs['X-Title']='Aura';}
     var r2=await fetchT(P.url,{method:'POST',headers:hdrs,body:JSON.stringify({model:P.model,messages:[{role:'user',content:promptText}],max_tokens:500})},20000);
     if(!r2.ok){return '';}
     var j2=await r2.json();var m=j2.choices&&j2.choices[0]&&j2.choices[0].message;

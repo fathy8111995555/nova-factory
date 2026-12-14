@@ -911,7 +911,7 @@ var STEP_LABELS={
 
 /* ===== build apps from chat (GitHub API) ===== */
 async function ghApi(path,method,body,pat){
-  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory'+path,{
+  var r=await fetch('https://api.github.com/repos/fathy8111995555/nova-factory'+path,{
     method:method||'GET',
     headers:{Authorization:'Bearer '+pat,Accept:'application/vnd.github+json','Content-Type':'application/json','X-GitHub-Api-Version':'2022-11-28'},
     body:body?JSON.stringify(body):undefined});
@@ -940,7 +940,7 @@ async function buildApp(args){
     var disp=await ghApi('/actions/workflows/build.yml/dispatches','POST',{ref:'main',inputs:{app_name:name,package_name:pkg,content_dir:dir}},pat);
     if(disp.status!==204){return 'الملف اترفع بس فشل بدء البناء: '+disp.status+' '+(disp.json&&disp.json.message||'');}
     pollBuild(pat,name);
-    return 'بدأ بناء "'+name+'" (باكدج '+pkg+'). البناء بياخد دقيقة تقريبا وهيجيلك إشعار لما يخلص. هتلاقي الـ APK في Artifacts هنا: https://github.com/fathyoman/app-factory/actions';
+    return 'بدأ بناء "'+name+'" (باكدج '+pkg+'). البناء بياخد دقيقة تقريبا وهيجيلك إشعار لما يخلص. هتلاقي الـ APK في Artifacts هنا: https://github.com/fathy8111995555/nova-factory/actions';
   }catch(e){return 'خطأ في البناء: '+e.message;}
 }
 async function pollBuild(pat,name){

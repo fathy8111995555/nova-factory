@@ -185,7 +185,7 @@ async function agFinalOAI(P,convo,key,p){
   try{
     var headers={'Content-Type':'application/json'};
     if(key){headers['Authorization']='Bearer '+key;}
-    if(p==='openrouter'){headers['HTTP-Referer']='https://github.com/fathyoman/app-factory';headers['X-Title']='Mosaadi';}
+    if(p==='openrouter'){headers['HTTP-Referer']='https://github.com/fathy8111995555/nova-factory';headers['X-Title']='Mosaadi';}
     var body={model:P.model,messages:convo.concat([{role:'user',content:AG_FINAL_HINT}]),max_tokens:P.maxOut};
     var r=await fetchT(P.url,{method:'POST',headers:headers,body:JSON.stringify(body)},25000);
     if(!r.ok){return '';}
@@ -207,7 +207,7 @@ async function chatOAI(p,sys,msgs,key){
     if(!P.noTools){body.tools=oaiTools();body.tool_choice='auto';}
     var headers={'Content-Type':'application/json'};
     if(key){headers['Authorization']='Bearer '+key;}
-    if(p==='openrouter'){headers['HTTP-Referer']='https://github.com/fathyoman/app-factory';headers['X-Title']='Mosaadi';}
+    if(p==='openrouter'){headers['HTTP-Referer']='https://github.com/fathy8111995555/nova-factory';headers['X-Title']='Mosaadi';}
     var r=await fetchT(P.url,{method:'POST',headers:headers,body:JSON.stringify(body)},20000);
     if(!r.ok){var tx=await r.text();return {ok:false,err:P.name+' '+r.status+': '+tx.slice(0,100)};}
     var j=await r.json();
