@@ -429,6 +429,8 @@ public class MainActivity extends Activity {
         w.addJavascriptInterface(new LifecycleBridge(), "NovaLifecycleNative");
         // Resume the bot after a restart, لكن بالاختيار نفسه اللي بيحكم الخدمة: توكن محفوظ لوحده مش إذن.
         if (NovaAliveService.tgWanted(MainActivity.this)) { tg.startPolling(); }
+        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");
+        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");
         w.addJavascriptInterface(new Object() {
             /**
              * What is actually installed, read from the package manager instead of from the page.

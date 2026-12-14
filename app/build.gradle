@@ -3,10 +3,10 @@ android {
     namespace 'com.builder.htmlapp'
     compileSdk 34
     defaultConfig {
-        applicationId "__PACKAGE_NAME__"
+        applicationId "com.fathyoman.aiagent"
         minSdk 24
         targetSdk 34
-        versionCode 1
+        versionCode 1102
         versionName "1.0"
     }
     kotlinOptions {
