@@ -1,0 +1,369 @@
+
+package com.builder.htmlapp;
+
+import android.accessibilityservice.AccessibilityService;
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.os.Build;
+import android.view.Display;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
+
+import com.builder.htmlapp.engine.AppPolicy;
+import com.builder.htmlapp.engine.TapCand;
+import com.builder.htmlapp.engine.TapChoice;
+import com.builder.htmlapp.engine.TapGuard;
+import com.builder.htmlapp.engine.TapIdentity;
+import com.builder.htmlapp.engine.DslNode;
+import com.builder.htmlapp.engine.ScreenDsl;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Lets Nova read the screen as text and act on it, only inside apps the user
+ * switched on in Nova Control. Password fields are never read. Free, local, no network.
+ */
+public class NovaAccessibilityService extends AccessibilityService {
+    public static volatile NovaAccessibilityService instance;
+    private static final String TAG = "NOVA_A11Y";
+    private final List<AccessibilityNodeInfo> indexed = new ArrayList<AccessibilityNodeInfo>();
+    /* What each indexed node was, recorded with the same screen read, so a press can look the thing
+       up again instead of trusting a node that may be stale by then. */
+    private final List<TapIdentity> indexedIds = new ArrayList<TapIdentity>();
+
+    @Override
+    protected void onServiceConnected() {
+        instance = this;
+        /* A baseline, so the first change after this has something to be a change from. */
+        try {
+            AccessibilityNodeInfo root = getRootInActiveWindow();
+            if (root != null && root.getPackageName() != null) {
+                com.builder.htmlapp.engine.contract.ForegroundLog.INSTANCE.record(
+                        root.getPackageName().toString(), System.currentTimeMillis());
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /* آخر باكدجات ظهرت على الشاشة، وإمتى. الباكدج اللي كان قدام قبل النداء ما يثبتش إن النداء
+       هو اللي فتحه، فالمتحقّق بيدوّر على «دخول» مش على «حالة». السجل في ForegroundLog. */
+    @Override
+    public void onAccessibilityEvent(AccessibilityEvent event) {
+        try {
+            if (event != null && event.getPackageName() != null) {
+                com.builder.htmlapp.engine.contract.ForegroundLog.INSTANCE.record(
+                        event.getPackageName().toString(), System.currentTimeMillis());
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    @Override
+    public void onInterrupt() { }
+
+    @Override
+    public void onDestroy() {
+        instance = null;
+        super.onDestroy();
+    }
+
+    /** Package of the app on screen, or null when unreadable. Used to keep sensitive apps off cloud models. */
+    public String foregroundPackage() {
+        AccessibilityNodeInfo r = getRootInActiveWindow();
+        if (r == null) return null;
+        CharSequence p = r.getPackageName();
+        return p == null ? null : p.toString();
+    }
+
+    private final ExecutorService shotExecutor = Executors.newSingleThreadExecutor();
+
+    /**
+     * Reads the screen with offline OCR (Tesseract, models in the app dir). Only in apps the user allowed
+     * (bank and wallet apps are never allowed). The text stays on the phone. Needs Android 11+.
+     */
+    @android.annotation.TargetApi(30)
+    public String screenOcr(java.io.File dataDir) {
+        if (Build.VERSION.SDK_INT < 30) return "قراءة الشاشة بالـ OCR محتاجة أندرويد 11 أو أحدث";
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return "الشاشة مش متاحة";
+        if (!allowedNow(root)) return "التطبيق ده مش مسموح لنوفا. فعّله من شاشة تحكم نوفا.";
+        com.builder.htmlapp.engine.OcrEngine ocr = new com.builder.htmlapp.engine.OcrEngine(dataDir, "ara+eng");
+        if (!ocr.isReady()) return "موديلات الـ OCR مش متنزلة على الجهاز لسه";
+        final Bitmap[] shot = new Bitmap[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+        takeScreenshot(Display.DEFAULT_DISPLAY, shotExecutor, new AccessibilityService.TakeScreenshotCallback() {
+            @Override public void onSuccess(AccessibilityService.ScreenshotResult r) {
+                try {
+                    Bitmap hw = Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
+                    if (hw != null) shot[0] = hw.copy(Bitmap.Config.ARGB_8888, false);
+                    r.getHardwareBuffer().close();
+                } catch (Throwable ignored) {
+                }
+                latch.countDown();
+            }
+            @Override public void onFailure(int errorCode) { latch.countDown(); }
+        });
+        try {
+            if (!latch.await(8, TimeUnit.SECONDS)) return "لقطة الشاشة اتأخرت";
+        } catch (InterruptedException e) {
+            return "اتقطع";
+        }
+        if (shot[0] == null) return "معرفتش آخد لقطة للشاشة";
+        String t = ocr.read(shot[0]);
+        if (t == null || t.trim().isEmpty()) return "مفيش نص واضح على الشاشة";
+        return t.length() > 3000 ? t.substring(0, 3000) : t;
+    }
+
+    private boolean allowedNow(AccessibilityNodeInfo root) {
+        if (root == null || root.getPackageName() == null) return false;
+        String saved = getSharedPreferences("nova_policy", Context.MODE_PRIVATE).getString("allowed", null);
+        return AppPolicy.INSTANCE.isAllowed(AppPolicy.INSTANCE.parse(saved), root.getPackageName().toString());
+    }
+
+    /**
+     * Screen as numbered text lines, rendered by ScreenDsl: secret-looking text is masked before
+     * any model can see it, lines are clipped and the tree is capped. Policy answer if the app is off.
+     */
+    public synchronized String screenText() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return "الشاشة مش متاحة";
+        if (!allowedNow(root)) return "التطبيق ده مش مسموح لنوفا. فعّله من شاشة تحكم نوفا.";
+        return renderLocked(root).getText();
+    }
+
+    /**
+     * Renders the screen through ScreenDsl and remembers the indexed nodes for tap(index).
+     * Null when the screen is unreadable or the foreground app is not allowed.
+     */
+    public synchronized ScreenDsl.Rendered dumpScreen() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !allowedNow(root)) return null;
+        return renderLocked(root);
+    }
+
+    /** Which read of the screen this is; bumped by every render. */
+    private long renderVersion = 0;
+
+    private ScreenDsl.Rendered renderLocked(AccessibilityNodeInfo root) {
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        /* Every read gets its own number, so a press can say which read it was aimed at. */
+        renderVersion++;
+        ScreenDsl.Rendered r = ScreenDsl.INSTANCE.render(
+                new A11yDslNode(root), dm.widthPixels, dm.heightPixels,
+                ScreenDsl.MAX_LINES, ScreenDsl.MAX_TEXT, renderVersion);
+        indexed.clear();
+        indexedIds.clear();
+        for (DslNode d : r.getNodes()) {
+            AccessibilityNodeInfo n = ((A11yDslNode) d).node();
+            indexed.add(n);
+            indexedIds.add(identityOf(n, dm.widthPixels, dm.heightPixels));
+        }
+        return r;
+    }
+
+    /**
+     * Waits until the screen stops changing. Returns as soon as two reads in a row match, so a screen
+     * that is already still costs one interval; [timeoutMs] is the ceiling for one that never settles.
+     */
+    public boolean awaitSettle(long timeoutMs) {
+        return com.builder.htmlapp.engine.Settle.await(
+                this::screenText,
+                android.os.SystemClock::uptimeMillis,
+                android.os.SystemClock::sleep,
+                timeoutMs,
+                com.builder.htmlapp.engine.Settle.INTERVAL_MS);
+    }
+
+    /** The number of the last screen read. A press carries it back, see [tap(int, long)]. */
+    public long screenVersion() { return renderVersion; }
+
+    /** Presses against whatever the screen is now. Kept for callers that do not number their reads. */
+    public synchronized boolean tap(int index) { return tap(index, renderVersion); }
+
+    /**
+     * Presses the control the number referred to in the read it came from.
+     *
+     * The numbers only mean something against the read they were taken from: if the screen has been
+     * read again since, the same number can be a different control, so a press from an older read is
+     * refused by name instead of being aimed at whatever now sits in that place.
+     */
+    public synchronized boolean tap(int index, long version) {
+        TapChoice stale = TapGuard.INSTANCE.refuseStale(version, renderVersion);
+        if (stale instanceof TapChoice.Refused) {
+            Log.i(TAG, "tap refused: " + ((TapChoice.Refused) stale).getReason() + " - " +
+                    ((TapChoice.Refused) stale).getDetail());
+            return false;
+        }
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !allowedNow(root)) return false;
+        if (index < 0 || index >= indexedIds.size()) return false;
+        TapIdentity want = indexedIds.get(index);
+        /* The screen may have moved since it was read. Wait for it to stop, read it again, and look
+           the control up by what it is and where it sits - not by the position it had in a list that
+           described a screen that is no longer there. */
+        awaitSettle(700);
+        root = getRootInActiveWindow();
+        if (root == null) { Log.i(TAG, "tap refused: " + TapGuard.DISAPPEARED + " (no screen)"); return false; }
+        if (!allowedNow(root)) return false;
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        renderLocked(root);
+        List<TapCand> screen = new ArrayList<TapCand>();
+        for (int i = 0; i < indexed.size(); i++) {
+            screen.add(candOf(indexed.get(i), dm.widthPixels, dm.heightPixels));
+        }
+        TapChoice choice = TapGuard.INSTANCE.choose(want, screen);
+        if (choice instanceof TapChoice.Refused) {
+            TapChoice.Refused no = (TapChoice.Refused) choice;
+            Log.i(TAG, "tap refused: " + no.getReason() + " - " + no.getDetail());
+            return false;
+        }
+        int at = ((TapChoice.Hit) choice).getIndex();
+        AccessibilityNodeInfo n = indexed.get(at);
+        while (n != null && !n.isClickable()) n = n.getParent();
+        return n != null && n.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+    }
+
+    /** What a node is, in the terms a later press can look it up by. Percentages of the screen. */
+    private static TapIdentity identityOf(AccessibilityNodeInfo n, int w, int h) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        n.getBoundsInScreen(b);
+        return new TapIdentity(
+                n.getPackageName() == null ? "" : n.getPackageName().toString(),
+                n.getViewIdResourceName(),
+                n.getText() == null ? "" : n.getText().toString(),
+                n.getClassName() == null ? "" : n.getClassName().toString(),
+                pct(b.left, w), pct(b.top, h), pct(b.right, w), pct(b.bottom, h));
+    }
+
+    /** The same node as a candidate the guard can weigh without touching Android. */
+    private static TapCand candOf(AccessibilityNodeInfo n, int w, int h) {
+        android.graphics.Rect b = new android.graphics.Rect();
+        n.getBoundsInScreen(b);
+        return new TapCand(
+                n.getPackageName() == null ? "" : n.getPackageName().toString(),
+                n.getViewIdResourceName(),
+                n.getText() == null ? "" : n.getText().toString(),
+                n.getClassName() == null ? "" : n.getClassName().toString(),
+                pct(b.left, w), pct(b.top, h), pct(b.right, w), pct(b.bottom, h),
+                n.isVisibleToUser(),
+                n.isClickable());
+    }
+
+    private static int pct(int v, int whole) {
+        if (whole <= 0) return 0;
+        int p = (int) Math.round(v * 100.0 / whole);
+        return p < 0 ? 0 : (p > 100 ? 100 : p);
+    }
+
+    public boolean type(String text) {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !allowedNow(root)) return false;
+        AccessibilityNodeInfo f = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
+        if (f == null || f.isPassword()) return false;
+        Bundle a = new Bundle();
+        a.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+        return f.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, a);
+    }
+
+    /** Package of the app in front, for the share guard. */
+    public String captureForegroundPackage() {
+        return foregroundPackage();
+    }
+
+    /**
+     * Text of the visible screen for the floating share button, flattened to plain values.
+     * Not gated by the nova_policy allowlist: the user tapped the button himself, so this is one
+     * deliberate read. The privacy guard still refuses banking and password apps, and password
+     * fields are never read.
+     */
+    public java.util.List<com.builder.htmlapp.engine.CapturedNode> readCaptureNodes() {
+        java.util.ArrayList<com.builder.htmlapp.engine.CapturedNode> out =
+                new java.util.ArrayList<com.builder.htmlapp.engine.CapturedNode>();
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null) return out;
+        CharSequence p = root.getPackageName();
+        String pkg = p == null ? "" : p.toString();
+        if (!com.builder.htmlapp.engine.CapturePolicy.INSTANCE.allows(pkg, getPackageName())) {
+            return out;
+        }
+        collectCapture(root, out, 0);
+        return out;
+    }
+
+    private void collectCapture(AccessibilityNodeInfo node,
+                                java.util.List<com.builder.htmlapp.engine.CapturedNode> out,
+                                int depth) {
+        if (node == null || depth > 40 || out.size() >= 400) return;
+        if (!node.isPassword()) {
+            String text = "";
+            CharSequence t = node.getText();
+            if (t != null) text = t.toString();
+            if (text.trim().isEmpty()) {
+                CharSequence d = node.getContentDescription();
+                if (d != null) text = d.toString();
+            }
+            if (!text.trim().isEmpty()) {
+                android.graphics.Rect r = new android.graphics.Rect();
+                node.getBoundsInScreen(r);
+                CharSequence cls = node.getClassName();
+                String id = node.getViewIdResourceName();
+                out.add(new com.builder.htmlapp.engine.CapturedNode(
+                        text,
+                        cls == null ? "" : cls.toString(),
+                        id == null ? "" : id,
+                        node.isClickable(),
+                        r.top));
+            }
+        }
+        for (int i = 0; i < node.getChildCount(); i++) {
+            collectCapture(node.getChild(i), out, depth + 1);
+        }
+    }
+
+    /** One frame of the screen as a bitmap, or null. Used when the tree exposes no link. */
+    public Bitmap captureScreenshotBitmap() {
+        if (Build.VERSION.SDK_INT < 30) return null;
+        final Bitmap[] shot = new Bitmap[1];
+        final CountDownLatch latch = new CountDownLatch(1);
+        takeScreenshot(Display.DEFAULT_DISPLAY, shotExecutor, new AccessibilityService.TakeScreenshotCallback() {
+            @Override public void onSuccess(AccessibilityService.ScreenshotResult r) {
+                try {
+                    Bitmap hw = Bitmap.wrapHardwareBuffer(r.getHardwareBuffer(), r.getColorSpace());
+                    if (hw != null) shot[0] = hw.copy(Bitmap.Config.ARGB_8888, false);
+                    r.getHardwareBuffer().close();
+                } catch (Throwable ignored) {
+                }
+                latch.countDown();
+            }
+            @Override public void onFailure(int errorCode) { latch.countDown(); }
+        });
+        try {
+            if (!latch.await(8, TimeUnit.SECONDS)) return null;
+        } catch (InterruptedException e) {
+            return null;
+        }
+        return shot[0];
+    }
+
+    public boolean back() { return performGlobalAction(GLOBAL_ACTION_BACK); }
+
+    public boolean home() { return performGlobalAction(GLOBAL_ACTION_HOME); }
+
+    public boolean scroll() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || !allowedNow(root)) return false;
+        return scrollFirst(root);
+    }
+
+    private boolean scrollFirst(AccessibilityNodeInfo n) {
+        if (n == null) return false;
+        if (n.isScrollable() && n.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) return true;
+        for (int i = 0; i < n.getChildCount(); i++) if (scrollFirst(n.getChild(i))) return true;
+        return false;
+    }
+}

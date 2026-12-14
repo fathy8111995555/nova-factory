@@ -1,0 +1,134 @@
+diff --git a/ai-agent/index.html b/ai-agent/index.html
+index 55cf61d..42d512c 100644
+--- a/ai-agent/index.html
++++ b/ai-agent/index.html
+@@ -792,17 +792,30 @@ function nvSendReq(){var rep=nvReport();var txt='طلب تعديل لـ Nova (م
+ function nvUpMsg(s){var e=document.getElementById('upNote');if(e){e.textContent=s;}}
+ function nvUpSaveTok(){var v=document.getElementById('upTok').value.trim();if(v){localStorage.setItem('aiGhTok',v);document.getElementById('upTok').value='';nvUpMsg('التوكن اتحفظ على الموبايل ده بس.');}}
+ async function nvUpFind(H){
+-  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?name=Nova-apk&per_page=10',{headers:H});
++  var r=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts?name=Nova-apk&per_page=15',{headers:H});
+   if(!r.ok){throw new Error('GitHub رد '+r.status+(r.status===401||r.status===404?' (التوكن غلط أو من غير صلاحية Actions read)':''));}
+   var arts=((await r.json()).artifacts||[]).filter(function(a){return a.name==='Nova-apk'&&!a.expired;});
+   if(!arts.length){throw new Error('مفيش ملف Nova-apk صالح في GitHub');}
+-  var a=arts[0],runId=a.workflow_run&&a.workflow_run.id,num='?',url='https://github.com/fathyoman/app-factory/actions';
+-  if(runId){url=url+'/runs/'+runId;try{var rr=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/runs/'+runId,{headers:H});if(rr.ok){var rj=await rr.json();num=rj.run_number;url=rj.html_url||url;}}catch(e){}}
+-  return {art:a,runId:String(runId||''),num:num,url:url};
++  /* الاختيار برقم الـ run نفسه (بيزيد مع كل بيلد في الريبو) مش بأي رقم متكتب على الملف، وبشرط يكون بيلد ناجح على main */
++  var best=null;
++  for(var i=0;i<arts.length;i++){
++    var a=arts[i],runId=a.workflow_run&&a.workflow_run.id;
++    if(!runId){continue;}
++    try{
++      var rr=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/runs/'+runId,{headers:H});
++      if(!rr.ok){continue;}
++      var rj=await rr.json();
++      if(rj.head_branch!=='main'||rj.conclusion!=='success'){continue;}
++      if(!best||rj.id>best.rid){best={art:a,rid:rj.id,num:rj.run_number,url:rj.html_url||('https://github.com/fathyoman/app-factory/actions/runs/'+runId)};}
++    }catch(e){}
++  }
++  if(!best){throw new Error('مفيش بيلد ناجح على main باسم Nova-apk');}
++  /* رقم النسخة اللي بيتعرض = نفس الـ versionCode المخبوز جوه الـ APK (run_number + 1000 في الووركفلو) */
++  return {art:best.art,runId:String(best.rid),num:best.num,vc:(best.num||0)+1000,url:best.url};
+ }
+ async function nvUpCheck0(){var t=localStorage.getItem('aiGhTok');if(!t){nvUpMsg('الصق التوكن الأول واضغط حفظ.');return;}nvUpMsg('بشيك على آخر نسخة Nova...');
+  try{var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};var f=await nvUpFind(H);var seen=localStorage.getItem('aiBuildSeen')||'';var d=new Date(f.art.created_at).toLocaleString('ar-EG');window.__upUrl=f.url;window.__upId=f.runId;
+-  nvUpMsg((f.runId===seen?'دي نفس آخر نسخة نزّلتها. ':'في نسخة جديدة. ')+'آخر نسخة Nova: بيلد رقم '+f.num+' ('+d+'). اضغط "حمّل وثبّت مباشرة".');
++  nvUpMsg((f.runId===seen?'دي نفس آخر نسخة نزّلتها. ':'في نسخة جديدة. ')+'آخر نسخة Nova: نسخة '+f.vc+' (بيلد '+f.num+'، '+d+'). اضغط "حمّل وثبّت مباشرة".');
+  }catch(e){nvUpMsg('فشل التشيك: '+((e&&e.message)||e));}}
+ async function nvUnzipFirst(ab){var dv=new DataView(ab),u8=new Uint8Array(ab),e=-1;for(var i=ab.byteLength-22;i>=Math.max(0,ab.byteLength-70000);i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}if(e<0){throw new Error('الملف مش zip');}
+  var cd=dv.getUint32(e+16,true);if(dv.getUint32(cd,true)!==0x02014b50){throw new Error('zip تالف');}
+@@ -815,9 +828,9 @@ function nvB64(u8){var s='',ch=0x8000;for(var i=0;i<u8.length;i+=ch){s+=String.f
+ async function nvUpInstall(){var t=localStorage.getItem('aiGhTok');if(!t){nvUpMsg('الصق التوكن الأول واضغط حفظ.');return;}if(!(window.Android&&Android.installApk)){nvUpMsg('التثبيت المباشر مش متاح هنا. استخدم افتح التحميل.');return;}
+  var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};var stage='بدور على آخر نسخة Nova';
+  try{nvUpMsg(stage+'...');var f=await nvUpFind(H);var a=f.art;
+-  stage='بنزّل Nova بيلد '+f.num+' ('+Math.round(a.size_in_bytes/1048576)+' ميجا)';nvUpMsg(stage+'...');var rz=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+a.id+'/zip',{headers:H});if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
++  stage='بنزّل Nova نسخة '+f.vc+' ('+Math.round(a.size_in_bytes/1048576)+' ميجا)';nvUpMsg(stage+'...');var rz=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+a.id+'/zip',{headers:H});if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
+   var zab=await rz.arrayBuffer();stage='بفك الضغط';nvUpMsg(stage+'...');var fl=await nvUnzipFirst(zab);if(!/\.apk$/i.test(fl.name)){throw new Error('اللي جوه الملف مش APK: '+fl.name);}
+-  stage='بفتح شاشة التثبيت';nvUpMsg(stage+'...');localStorage.setItem('aiBuildSeen',f.runId);Android.installApk(nvB64(fl.bytes),'Nova-update.apk');nvUpMsg('اتبعت لشاشة التثبيت (Nova بيلد '+f.num+'). لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');
++  stage='بفتح شاشة التثبيت';nvUpMsg(stage+'...');localStorage.setItem('aiBuildSeen',f.runId);Android.installApk(nvB64(fl.bytes),'Nova-update.apk');nvUpMsg('اتبعت لشاشة التثبيت (Nova نسخة '+f.vc+'). لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');
+  }catch(e){var m=(e&&e.message)||String(e);if(e instanceof TypeError){m+=' (غالبا المتصفح منع التنزيل المباشر، استخدم "افتح التحميل")';}nvUpMsg('وقف عند "'+stage+'": '+m);}}
+ function nvUpOpen(){if(!window.__upUrl){nvUpMsg('اضغط تشيك الأول.');return;}localStorage.setItem('aiBuildSeen',window.__upId||'');if(window.Android&&Android.openInBrowser){Android.openInBrowser(window.__upUrl);}else{window.open(window.__upUrl,'_blank');}}
+ 
+@@ -1525,15 +1538,16 @@ function sqReset(){sq=[];sqBuf='';sqActive=false;sqSpeaking=false;sqDone=false;s
+ function sqBegin(){if(sqActive){return;}sq=[];sqBuf='';sqActive=true;sqSpeaking=false;sqDone=false;sqStarted=false;}
+ function sqPump(){
+   if(!sq.length){return;}
+-  var t=sq.splice(0).join(' ');sqSpeaking=true;
++  var t=sq.shift();sqSpeaking=true;
+   if(!sqStarted){sqStarted=true;spokeThisReply=true;tmDisp=Date.now();dbg();}
+   speakReply(t);
+ }
+ function sqPush(s){sq.push(s);if(!sqSpeaking){sqPump();}}
+ function sqFeed(txt){
+   sqBuf+=txt;
+-  var re=/[.!?\u061F\u2026\n]+(?=\s)/g,m,cut=-1;
+-  while((m=re.exec(sqBuf))){var e=m.index+m[0].length;if(e>=14){cut=e;break;}}
++  var min=(sqStarted||sq.length)?14:8;
++  var re=/[.!?\u061F\u2026\n,\u060C]+(?=\s)/g,m,cut=-1;
++  while((m=re.exec(sqBuf))){var e=m.index+m[0].length;if(e>=min){cut=e;break;}}
+   if(cut>0){var s=sqBuf.slice(0,cut).trim();sqBuf=sqBuf.slice(cut);if(s){sqPush(s);sqFeed('');}}
+ }
+ function sqFinish(){
+@@ -1597,7 +1611,8 @@ async function chatGemini(sys,msgs,key){
+   try{return await chatGeminiInner(sys,msgs,key);}
+   finally{sqFinish();}
+ }
+-var GBAD={};
++var GBAD={};try{var __g=JSON.parse(localStorage.getItem('aiGbad')||'{}');for(var __k in __g){if(typeof __g[__k]==='number'&&Date.now()-__g[__k]<1800000&&__g[__k]<=Date.now()){GBAD[__k]=__g[__k];}}}catch(e){}
++function gbadMark(m){GBAD[m]=Date.now();try{localStorage.setItem('aiGbad',JSON.stringify(GBAD));}catch(e){}}
+ async function chatGeminiInner(sys,msgs,key){
+   key=cleanKey(key);
+   if(!modelsChecked){
+@@ -1606,35 +1621,36 @@ async function chatGeminiInner(sys,msgs,key){
+     if(lr.ok&&lr.list.length){GMODELS=lr.list;gmIdx=0;localStorage.setItem('aiGModels2',JSON.stringify(lr.list));addStep('🤖 '+lr.list[0]);}
+     else if(!lr.ok&&lr.status>0){return {ok:false,err:'Gemini '+lr.msg};}
+   }
+-  (function(){var gk2=liveOn?'aiGoodLive':'aiGoodChat';var gm=localStorage.getItem(gk2);if(gm&&/preview|exp/.test(gm)&&!liveOn){gm=null;}if(gm&&!liveOn&&Date.now()-(+localStorage.getItem(gk2+'Ts')||0)>600000){gm=null;}var gi=gm?GMODELS.indexOf(gm):-1;
++  (function(){var gk2=liveOn?'aiGoodLive':'aiGoodChat';var gm=localStorage.getItem(gk2);if(gm&&/preview|exp/.test(gm)&&!liveOn){gm=null;}if(gm&&!liveOn&&Date.now()-(+localStorage.getItem(gk2+'Ts')||0)>21600000){gm=null;}var gi=gm?GMODELS.indexOf(gm):-1;
+     if(gi>=0){gmIdx=gi;}
+     else if(liveOn||(window.__nvQuick&&getMode()==='auto')){var li=GMODELS.findIndex(function(n){return /lite/.test(n)&&!/latest/.test(n);});if(li>=0){gmIdx=li;}}})();
+   (function(){var k=modeIdx();if(k>=0){gmIdx=k;}})();
+-  (function(){for(var q=0;q<GMODELS.length&&GBAD[GMODELS[gmIdx]]&&Date.now()-GBAD[GMODELS[gmIdx]]<300000;q++){gmIdx=(gmIdx+1)%GMODELS.length;}})();
++  (function(){for(var q=0;q<GMODELS.length&&GBAD[GMODELS[gmIdx]]&&Date.now()-GBAD[GMODELS[gmIdx]]<1800000;q++){gmIdx=(gmIdx+1)%GMODELS.length;}})();
+   var conv=msgs.map(function(m){return {role:m.role,parts:[{text:m.text}]};});
+   var reply='';
+   try{
+   for(var round=0;round<5;round++){
+-    var r=null,tx='',sres=null;
++    var r=null,tx='',sres=null;var __t0=Date.now();
+     for(var mi=0;mi<GMODELS.length;mi++){
++      if(mi>0&&Date.now()-__t0>8000){return {ok:false,err:'جوجل زحمة دلوقتي. جرب تاني بعد شوية.'};}
+       try{
+-        var ac9=new AbortController();window.__nvTmo=setTimeout(function(){ac9.abort();},liveOn?6000:(window.__nvQuick?4000:(mi<2?4500:9000)));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
++        var ac9=new AbortController();window.__nvTmo=setTimeout(function(){ac9.abort();},liveOn?6000:Math.min((window.__nvQuick?4000:(mi<2?4500:9000)),Math.max(1500,8000-(Date.now()-__t0))));r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+GMODELS[gmIdx]+':streamGenerateContent?alt=sse',{
+           method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+           body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:conv,tools:(window.__nvQuick&&!liveOn?undefined:TOOLS),generationConfig:nvGC(GMODELS[gmIdx])})
+         ,signal:ac9.signal});
+       }catch(fe){clearTimeout(window.__nvTmo);
+         if(spokeThisReply){return {ok:true,reply:reply};}
+-        if(fe&&fe.name==='AbortError'&&mi<GMODELS.length-1){GBAD[GMODELS[gmIdx]]=Date.now();addStep('⏱️ '+GMODELS[gmIdx]+' اتأخر، بجرب غيره');gmIdx=(gmIdx+1)%GMODELS.length;continue;}
++        if(fe&&fe.name==='AbortError'&&mi<GMODELS.length-1){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;addStep(__old+' اتأخر، بجرب '+GMODELS[gmIdx]);continue;}
+         return {ok:false,err:'network '+(fe&&fe.name==='AbortError'?'انتهت المهلة':fe.message)};
+       }
+       if(!r.ok||liveOn){clearTimeout(window.__nvTmo);}
+       if(r.ok){
+-        {try{sres=await (liveOn?readSSE(r):readSSE2(r));}catch(se){clearTimeout(window.__nvTmo);GBAD[GMODELS[gmIdx]]=Date.now();nvLog('warn','stream '+GMODELS[gmIdx]+' '+((se&&se.name)||''));if(mi<GMODELS.length-1){addStep('⏱️ '+GMODELS[gmIdx]+(se&&se.name==='AbortError'?' اتأخر':' وقف')+', بجرب غيره');gmIdx=(gmIdx+1)%GMODELS.length;continue;}return {ok:false,err:'stream '+((se&&se.message)||se)};}}
++        {try{sres=await (liveOn?readSSE(r):readSSE2(r));}catch(se){clearTimeout(window.__nvTmo);var __old=GMODELS[gmIdx];gbadMark(__old);nvLog('warn','stream '+__old+' '+((se&&se.name)||''));if(mi<GMODELS.length-1){gmIdx=(gmIdx+1)%GMODELS.length;addStep(__old+(se&&se.name==='AbortError'?' اتأخر':' مش راضي يرد')+'، بجرب '+GMODELS[gmIdx]);continue;}return {ok:false,err:'stream '+((se&&se.message)||se)};}}
+         clearTimeout(window.__nvTmo);try{localStorage.setItem(liveOn?'aiGoodLive':'aiGoodChat',GMODELS[gmIdx]);localStorage.setItem((liveOn?'aiGoodLive':'aiGoodChat')+'Ts',String(Date.now()));}catch(e){}break;}
+       tx=await r.text();
+       if(r.status===400&&/thinking/i.test(tx)&&!window.__noThink){window.__noThink=true;nvLog('warn','thinking config rejected by '+GMODELS[gmIdx]);mi--;continue;}
+       if(spokeThisReply){return {ok:true,reply:reply};}
+-      if(/^(404|429|500|502|503|504)$/.test(String(r.status))||(r.status===400&&/model/i.test(tx))){GBAD[GMODELS[gmIdx]]=Date.now();gmIdx=(gmIdx+1)%GMODELS.length;if(mi<GMODELS.length-1){addStep('🔁 '+GMODELS[(gmIdx+GMODELS.length-1)%GMODELS.length]+': '+gerr(r.status,tx)+' | بجرب '+GMODELS[gmIdx]);continue;}}
++      if(/^(404|429|500|502|503|504)$/.test(String(r.status))||(r.status===400&&/model/i.test(tx))){var __old=GMODELS[gmIdx];gbadMark(__old);gmIdx=(gmIdx+1)%GMODELS.length;if(mi<GMODELS.length-1){addStep(__old+' '+(r.status===503?'زحمة':(r.status===429?'وصل حده':'مش راضي يرد'))+'، بجرب '+GMODELS[gmIdx]);continue;}}
+       break;
+     }
+     if(!r.ok){return {ok:false,err:'Gemini '+gerr(r.status,tx)};}
+@@ -2208,6 +2224,7 @@ if(navigator.getBattery){navigator.getBattery().then(function(b){
+ var busy=false;
+ function humanErr(s){
+   s=String(s||'');
++  if(s.indexOf('جوجل زحمة')===0){return s;}
+   if(/402|FREE_LIMIT|free limit/i.test(s)){return 'المزود المجاني بدون مفتاح وصل للحد المسموح دلوقتي. الأحسن تحط مفتاح Gemini المجاني من ⚙️ (بياخد دقيقة) وبعدها نوفا هتشتغل بسرعة وثبات.';}
+   if(/429|quota|rate/i.test(s)){return 'المزود زحمة أو وصلت لحد الاستخدام. استنى شوية وجرب تاني، أو غيّر المزود من ⚙️.';}
+   if(/401|403|API key|invalid|permission/i.test(s)){return 'المفتاح مش مقبول. تأكد إنك لصقت المفتاح الصح في ⚙️ وضغطت حفظ.';}

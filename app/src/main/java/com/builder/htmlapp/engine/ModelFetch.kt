@@ -1,0 +1,104 @@
+package com.builder.htmlapp.engine
+
+import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Real network opener for [ModelDownloader]. https only. Redirects are followed by hand and only
+ * to huggingface.co or hf.co hosts, so a redirect can never move the download somewhere else.
+ */
+object HttpModelOpener {
+    fun hostAllowed(host: String): Boolean {
+        val h = host.lowercase()
+        return h == "huggingface.co" || h.endsWith(".huggingface.co") || h == "hf.co" || h.endsWith(".hf.co")
+    }
+
+    /** True only for an https URL on an allowed host. */
+    fun urlAllowed(url: String): Boolean = try {
+        val u = URL(url)
+        u.protocol == "https" && hostAllowed(u.host)
+    } catch (e: Exception) { false }
+
+    fun open(url: String): InputStream {
+        var current = url
+        for (hop in 0..5) {
+            if (!urlAllowed(current)) throw java.io.IOException("redirect not allowed")
+            val c = URL(current).openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 20000
+            c.readTimeout = 30000
+            c.setRequestProperty("User-Agent", "Nova")
+            val code = c.responseCode
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
+                current = URL(URL(current), loc).toString()
+                c.disconnect()
+                continue
+            }
+            if (code != 200) { c.disconnect(); throw java.io.IOException("HTTP $code") }
+            return c.inputStream
+        }
+        throw java.io.IOException("too many redirects")
+    }
+}
+
+/**
+ * Background download state for the `/model` command. One download at a time. The owner starts it
+ * (start = the tap); nothing starts by itself. All network and disk access is injected for tests.
+ */
+object ModelDownloadController {
+    @Volatile private var running = false
+    @Volatile private var cancel = false
+    @Volatile private var bytes = 0L
+    @Volatile private var last = "لسه مفيش تنزيل."
+
+    @JvmStatic fun isRunning(): Boolean = running
+
+    @JvmStatic fun status(dest: File, size: Long = LlamaModel.SIZE_BYTES): String {
+        if (running) return "بينزّل: " + (bytes * 100 / maxOf(size, 1)) + "% (" + (bytes / 1048576) + " MB)"
+        if (ModelDownloader.readyToLoad(dest)) return "الموديل موجود ومتحقق منه."
+        return last
+    }
+
+    @JvmStatic fun cancel(): String { cancel = true; return if (running) "بلغي التنزيل." else "مفيش تنزيل شغال." }
+
+    /** Starts the download on a worker thread. [sync] runs it inline (tests). */
+    @JvmStatic fun start(
+        dest: File,
+        open: (String) -> InputStream = { HttpModelOpener.open(it) },
+        freeBytes: () -> Long = { (dest.absoluteFile.parentFile ?: dest).let { d -> d.mkdirs(); d.usableSpace } },
+        size: Long = LlamaModel.SIZE_BYTES,
+        sha256: String = LlamaModel.SHA256,
+        sync: Boolean = false,
+    ): String {
+        if (running) return "فيه تنزيل شغال بالفعل."
+        running = true; cancel = false; bytes = 0L
+        val job = Runnable {
+            try {
+                val r = ModelDownloader.download(true, dest, open, freeBytes, size = size, sha256 = sha256,
+                    onProgress = { bytes = it }, cancelled = { cancel })
+                last = when (r) {
+                    is ModelDownloader.Result.Done -> "تم. الموديل اتحقق منه."
+                    is ModelDownloader.Result.Refused -> "اترفض: " + r.reason
+                    is ModelDownloader.Result.Failed -> "فشل: " + r.reason
+                }
+            } finally { running = false }
+        }
+        if (sync) job.run() else Thread(job, "nova-model-dl").start()
+        return if (sync) last else "بدأ التنزيل. اكتب /model status تشوف التقدم."
+    }
+
+    @JvmStatic fun destFor(filesDir: File): File = File(File(filesDir, "models"), LlamaModel.FILE_NAME)
+
+    /** Text for the `/model` command. [filesDir] is the app-private files directory. */
+    @JvmStatic fun command(filesDir: File, arg: String?): String {
+        val a = (arg ?: "").trim().lowercase()
+        val d = destFor(filesDir)
+        if (a == "download" || a == "تنزيل") return start(d)
+        if (a == "cancel") return cancel()
+        return status(d) + "\nللتنزيل: /model download (حوالي " + (LlamaModel.SIZE_BYTES / 1048576) +
+            " MB، من huggingface.co بس، بيتحقق من sha256)"
+    }
+}

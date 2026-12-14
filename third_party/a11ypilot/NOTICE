@@ -1,0 +1,10 @@
+Nova uses ideas and adapted code from a11ypilot.
+
+a11ypilot
+Source: https://github.com/azizahmed45/a11ypilot (commit 66bb271)
+License: Apache License 2.0 (see LICENSE in this directory)
+Upstream ships no NOTICE file.
+
+Adapted into: app/src/main/java/com/builder/htmlapp/engine/ScreenDsl.kt
+Changes: rewritten in Nova's package behind a DslNode interface; added masking of
+secret-looking text before any model sees it; no MCP server, no network code.

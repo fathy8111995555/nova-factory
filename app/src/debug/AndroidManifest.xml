@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- debug builds only: emulator OCR self-test, never in release -->
+        <receiver android:name="com.builder.htmlapp.OcrSelfTestReceiver" android:exported="true"/>
+        <!-- debug builds only: emulator llama load/infer timing, never in release -->
+        <receiver android:name="com.builder.htmlapp.LlamaInferTestReceiver" android:exported="true"/>
+        <!-- debug builds only: developer test screen for the local brain (own launcher entry, not in release) -->
+        <activity android:name="com.builder.htmlapp.LocalBrainDevActivity" android:exported="true" android:label="Nova Brain Dev">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,83 @@
+#pcBar{display:none}
+@media (min-width:820px){
+  body{background:#0b1220;font-size:15px}
+  header{position:sticky;top:0;z-index:30;background:rgba(11,18,32,.86);backdrop-filter:blur(10px)}
+  #chat{width:100%;max-width:920px;margin:0 auto;padding:18px 22px 150px}
+  #inputRow{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;width:min(920px,94vw);margin:0;border-radius:18px;box-shadow:0 12px 34px rgba(0,0,0,.5);background:#1b2436}
+  #input{font-size:15px;min-height:46px;max-height:180px;resize:none;line-height:1.55;overflow-y:auto}
+  #settings{right:0;left:auto;inset:0 0 0 auto;width:min(620px,96vw);border-radius:16px 0 0 16px;box-shadow:-24px 0 70px rgba(0,0,0,.55)}
+  #settings.open{transform:none}
+  #drawer{width:320px;border-radius:18px 0 0 18px}
+  #pcBar{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 12px;background:#0b1220;border-bottom:1px solid #1e293b}
+  #pcBar button{background:#1b2436;color:#cbd5e1;border:1px solid #24314a;border-radius:10px;padding:7px 12px;font-size:13px;cursor:pointer}
+  #pcBar button:hover{background:#22304a;color:#fff}
+  #pcTip{position:fixed;left:16px;bottom:100px;z-index:35;background:#111a2b;border:1px solid #24314a;color:#94a3b8;font-size:12px;padding:8px 12px;border-radius:10px;transition:opacity .8s}
+}
+#pcPal,#pcKeysBox{position:fixed;inset:0;background:rgba(2,6,23,.72);display:none;z-index:60;align-items:flex-start;justify-content:center;padding-top:12vh}
+#pcPal .box,#pcKeysBox .box{width:min(560px,92vw);background:#111a2b;border:1px solid #24314a;border-radius:14px;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+#pcPal input,#pcKeysBox input{width:100%;padding:14px 16px;background:#0b1220;color:#e2e8f0;border:0;outline:0;font-size:15px;direction:rtl;box-sizing:border-box}
+#pcPal .it,#pcKeysBox .it{padding:11px 16px;color:#cbd5e1;font-size:14px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+#pcPal .it:hover,#pcPal .it.sel,#pcKeysBox .it:hover{background:#1b2436;color:#fff}
+#pcPal .k,#pcKeysBox .k{color:#64748b;font-size:12px}
+
+
+/* files panel */
+#pcFilesPanel{display:none;position:fixed;right:16px;bottom:96px;width:340px;max-height:52vh;overflow:auto;z-index:40;background:#141517;border:1px solid #2a2b2d;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.5);direction:rtl}
+#pcFilesPanel .hd{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid #2a2b2d;font-size:14px;color:#e3e3e3}
+#pcFilesPanel .hd button{background:#2a2b2d;color:#e3e3e3;border:0;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer}
+#pcFilesBox{padding:6px 8px}
+#pcFilesBox .row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid #202124;font-size:12px;color:#cfd3d8}
+#pcFilesBox .row span:first-child{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:left}
+#pcFilesBox .sz{color:#8b9096;flex:0 0 auto}
+#pcFilesBox .row button{background:#3a2224;color:#f0b4b4;border:0;border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer}
+#pcFilesBox .empty{color:#8b9096;font-size:12px;padding:10px 4px}
+#pcFilesBox .note{color:#8b9096;font-size:11px;line-height:1.5;padding:8px 4px 10px;border-bottom:1px solid #202124}
+
+/* rendered markdown inside answer bubbles */
+.msg.bot p{margin:0 0 8px}
+.msg.bot p:last-child{margin-bottom:0}
+.msg.bot h3,.msg.bot h4,.msg.bot h5{margin:10px 0 6px;font-size:15px;line-height:1.4}
+.msg.bot ul,.msg.bot ol{margin:6px 0 8px;padding-inline-start:22px}
+.msg.bot li{margin:3px 0}
+.msg.bot code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;background:rgba(148,163,184,.18);padding:1px 5px;border-radius:6px;direction:ltr;display:inline-block}
+.msg.bot pre{margin:8px 0;padding:10px 12px;background:#0b1120;border:1px solid #27334a;border-radius:10px;overflow:auto;direction:ltr;text-align:left;max-width:100%}
+.msg.bot pre code{background:none;padding:0;display:block;white-space:pre;font-size:12.5px;line-height:1.5}
+.msg.bot blockquote{margin:6px 0;padding:4px 10px;border-inline-start:3px solid #4f8cff;color:#c7d2e4}
+.msg.bot a{color:#7fb0ff;text-decoration:underline;word-break:break-all}
+.msg.bot hr{border:0;border-top:1px solid #27334a;margin:10px 0}
+
+/* PC: keep reading columns comfortable on a wide screen instead of full-bleed text */
+@media (min-width:760px){
+  #memPage .sbody{max-width:760px;margin-inline:auto;width:100%}
+  #settings .sbody{max-width:820px;margin-inline:auto;width:100%}
+}
+@media (min-width:1100px){
+  #chat{max-width:900px;margin-inline:auto;width:100%}
+}
+
+/* PC: task and routine lists as a readable card instead of a wall of text */
+.pcCard{max-width:min(88%,720px)!important}
+.pcCard .pcCardH{font-size:14px;color:#9fb2cc;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #27334a}
+.pcCard .pcCardR{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-bottom:1px solid rgba(39,51,74,.55);font-size:14px;line-height:1.6}
+.pcCard .pcCardR:last-child{border-bottom:0}
+.pcCard .pcCardR .t{flex:1;color:#e2e8f0}
+.pcCard .pcCardR .m{flex:0 0 auto;color:#8fa3bd;font-size:12px;white-space:nowrap}
+.pcCard .pcCardE{color:#8fa3bd;font-size:13px;padding:6px 0}
+@media (min-width:760px){.msg{max-width:min(85%,720px)}}
+
+/* light theme (experimental): invert the dark UI, keep pictures as they are */
+html.auraLight{filter:invert(1) hue-rotate(180deg);background:#fff}
+html.auraLight img,html.auraLight video,html.auraLight canvas{filter:invert(1) hue-rotate(180deg)}
+
+/* Keep long command lists reachable on short desktop windows. */
+#pcPal .box{max-height:76vh;display:flex;flex-direction:column}
+#pcPal input{flex-shrink:0}
+#pcPalList{overflow-y:auto;min-height:0}
+#pcAttachWrap{display:none;position:fixed;left:50%;transform:translateX(-50%);width:min(920px,94vw);box-sizing:border-box;z-index:36;align-items:center;gap:10px;padding:8px 12px;background:#1e293b;border:1px solid #334155;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.3);direction:rtl}
+#pcAttachWrap #attachChip{flex:1;min-width:0;padding:0!important;overflow-wrap:anywhere;max-height:72px;overflow-y:auto;line-height:1.5}
+#pcAttachRemove{flex-shrink:0;width:36px;height:36px;border-radius:9px;border:1px solid #64748b;background:#334155;color:#fff;cursor:pointer;font-size:24px;line-height:1}
+
+html.auraLight #pcSkillsPreview{filter:invert(1) hue-rotate(180deg);background:rgba(240,244,255,.8)!important}
+html.auraLight #pcSkillsPreview .pcSkillsPreviewBox{background:#eef2ff!important;color:#182238!important}
+html.auraLight #pcSkillsPreviewText{background:#fff!important;color:#182238!important;border-color:#a7b5cc!important}
+html.auraLight #pcSkillsPreview button{background:#dbe4f5!important;color:#182238!important}

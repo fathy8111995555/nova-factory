@@ -1,0 +1,271 @@
+security-audit-skill	https://github.com/cloudflare/security-audit-skill	c1c8a8c1471069fb0e188eeaff69b8e8db6564a8	MIT	CLEAN	skills/security-audit/ (markdown)
+skills-emilkowalski	https://github.com/emilkowalski/skills	cdc447ac47ade70daa931b5134a56f9ba0b26e95	MIT	CLEAN	skills/*/SKILL.md
+appllama-skills	https://github.com/Appllama/appllama-skills	7682d2c38224e35366029dfac57e22d64d17f9f8	MIT	CLEAN	skills/*/SKILL.md and references
+awesome-android-agent-skills	https://github.com/new-silvermoon/awesome-android-agent-skills	82900eacc8dbe13de93c6310af27b9df4b2bd2f6	Apache-2.0	CLEAN	All SKILL.md files under .github/skills/
+safe-anything	https://github.com/erkamyaman/safe-anything	a3a6ae38a35c91b2563cb1efb5d2019396000262	MIT	CLEAN	plugin/skills/safe-anything/ (markdown)
+claude-mem	https://github.com/thedotmack/claude-mem	30c66f3b25416fc376a7044c923eed65a42003bb	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+open-design	https://github.com/nexu-io/open-design	556ccc524a803e5d914883d888ee7e15c46b42ce	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+hyperframes	https://github.com/heygen-com/hyperframes	ef8726bc39a62f735b013b8f8b935f0ce6261990	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+omniroute	https://github.com/cheaper-inference/OmniRoute	cc595e50e1186e5024cd33fe43d7a7ef8b4375dd	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+deeptutor	https://github.com/HKUDS/DeepTutor	122cd9846e692fe8e5637815a626e906d4f7dc9c	Apache-2.0	CLEAN-TEXT-ONLY	deeptutor/skills/ markdown only; ignore cli_apps vendor catalog
+agentic-awesome-skills	https://github.com/sickn33/agentic-awesome-skills	9dc56ec0f7bfa736d80e78f53e0d31d7692c2808	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+librechat	https://github.com/LibreChat-AI/LibreChat	4700c44eb77c142b4f9f8b87476924f22890eb39	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+reactive-resume	https://github.com/reactive-resume/reactive-resume	eaef632040c2544bd78cbec96ae604972d5cbb03	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+openmaic	https://github.com/THU-MAIC/OpenMAIC	e583e163eb58fbd00ecab5f375ef945586bb379c	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+agno	https://github.com/agno-agi/agno	39623333c1ebb8f8dbcb03dc4139502a4168cd92	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-code-templates	https://github.com/davila7/claude-code-templates	4ef9bd3dba766492a4cdf49c58dc1170444e799f	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+gbrain	https://github.com/garrytan/gbrain	d65eab4ad0abad345fe2b2123862840911dff4ca	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+cognee	https://github.com/topoteretes/cognee	f63e43e4bc7df671ed3ca32a3dc4cdec616fb805	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+qwen-code	https://github.com/QwenLM/qwen-code	e35f2ce0d71aade418a0d1104351c3d8b5c5692a	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+picoclaw	https://github.com/sipeed/picoclaw	bbf6893ca7afad27f1d00a0f5a45982a549c6ed6	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+aitoearn	https://github.com/yikart/AiToEarn	9305837aa4ebaec06bf6cd7f95d113bec9c89ae4	MIT	CLEAN-TEXT-ONLY	README/docs only
+baoyu-skills	https://github.com/JimLiu/baoyu-skills	bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+unigetui	https://github.com/Devolutions/UniGetUI	01422214dc9d37cbc387e06d6c66d7ddbd19e670	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+editor	https://github.com/pascalorg/editor	d1a23f1d2fff6fd1c6ef26c474daf319c82894b5	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+elephant-goldfish-model	https://github.com/google/elephant-goldfish-model	46933754e63c0424daa9c270d7e0734245d79560	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+vibe-coding-cn	https://github.com/2025Emma/vibe-coding-cn	9b42dd10ddf3fff58f8c7a4d347175db107d7bf9	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+notebooklm-py	https://github.com/teng-lin/notebooklm-py	159414513d6ce2bfcc22401b3f7c3ab9e7d9ccc1	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+openmotion	https://github.com/nexu-io/openmotion	895ce6ba53627e11e3ecac4376ac0254051c3b8c	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+vphone-cli	https://github.com/Lakr233/vphone-cli	5dfd335a3a39ad7e5d1a24da80fbaa1a6c251aaa	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; Research/ docs only, not operational playbooks
+skill_seekers	https://github.com/yusufkaraaslan/Skill_Seekers	4aed91194d309e0323d5a5904f09a3ef0a3bf07e	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+dozzle	https://github.com/amir20/dozzle	140c699192f7b99a30b712167f2241a57320708b	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+opencreator	https://github.com/krillinai/OpenCreator	532c18da0bfc4f1b02fca357cfc3a2b9231334e7	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+context-hub	https://github.com/andrewyng/context-hub	67dcbeb2eb42c808549f08397920ad58be7c2206	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-skills	https://github.com/Jeffallan/claude-skills	1a775596d759afe95f8da46408972bc551af38b5	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+awesome-gamedev-agent-skills	https://github.com/gamedev-skills/awesome-gamedev-agent-skills	93d39af1870675611f2542b4aa417cd42b2314a0	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+rust-anything	https://github.com/erkamyaman/rust-anything	1cc3cd4f618cc0f07305d901122240732fce4098	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; ignore demo/ binaries
+trail-code	https://github.com/trailhq/Trail-Code	d8a59c17cf58abdbbaa2ba310c103b2fb38ca802	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+hive	https://github.com/aden-hive/hive	5ce5c5c218c97bd21f38f1d5baddf7ef009a3661	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+mobile-mcp	https://github.com/mobile-next/mobile-mcp	d1e946953e533dfa047932b2b1b998fe944323e7	Apache-2.0	CLEAN-TEXT-ONLY	skills/mobile-automation/SKILL.md (text); note telemetry if server is run
+cindy	https://github.com/makecindy/cindy	605fb89e9b316c6bbf86e3222d8e1cbfa6635260	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+adk-recipes	https://github.com/google/adk-recipes	252a57c445f26e4ded6401c5f3de90e4987ddc09	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+anti-slop	https://github.com/miqdadbadjuber/anti-slop	6437589dbe16b664f2f4e09ec93d66ab3452b3b5	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+pixelfx	https://github.com/patch-gg/pixelfx	5294518ce7c72e48b6100a744596e0acf57f2826	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+universal-modder	https://github.com/rehan-remade/universal-modder	a34eae75732d7fd5e7810abde188063e72829525	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+clawhub	https://github.com/openclaw/clawhub	3ddfa3d2d4ded57c05c394b3229064a720d31745	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+atlas	https://github.com/tryatlas/atlas	4612e370b6b82be31b0e395ddcc5de883ac503d1	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+openrig	https://github.com/mvschwarz/openrig	47650ba171b92713263a0d2535b0b6fcd8ca3de8	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+flue	https://github.com/withastro/flue	129c6796fca8ea9b64fcfc86211b0dff5cfe05df	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+logo-design-skill	https://github.com/kaankiziltug/logo-design-skill	e9eaddc07895575253d6663320354a708f53e955	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+skills-manager	https://github.com/xingkongliang/skills-manager	8bce085df8c209923a1dd79dc5777d5ca8a1cf5d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+skills-dotnet	https://github.com/dotnet/skills	9eaf7c5a06c28df63e70268ea9c9363c20a7ca04	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+gpt-image2-skill	https://github.com/wuyoscar/GPT-Image2-Skill	8a1e114104a5c0eb4cdccaad21d90ba7819379a5	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+mirrord	https://github.com/metalbear-co/mirrord	12f4c6284dd38a7486dfb2e4cb93e5736e0ba22b	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+design-extract	https://github.com/Manavarya09/design-extract	25fa810ba893142b21b1a9b93122403be19574f6	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+terminal-browser	https://github.com/zenbu-labs/terminal-browser	e29840d6eced0c4adea78f7bb85c7b3a4eab7f07	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+fast-anything	https://github.com/EL4CTEO/fast-anything	53161c9c9351e90c8fff2fcd8eb2bc31b0b79ef0	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-octopus	https://github.com/nyldn/claude-octopus	34b6725684e01acd16182189a3c8d18b7e5978f2	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+effective-html	https://github.com/plannotator/effective-html	5ce160a3e76dc1c0f9301f8a1903704ec607636a	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+skills-microsoft	https://github.com/microsoft/skills	47eb3888eb42aef074fcb617931bf6e5934e45d9	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+argent	https://github.com/software-mansion/argent	6f98668a23b0072e8edeffd8b42aaa72d2d2887f	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ux-ui-agent-skills	https://github.com/plugin87/ux-ui-agent-skills	d0ee2fa38edea5eba0b3d3a4a43f6b7e9ab923a6	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+deepcamera	https://github.com/SharpAI/DeepCamera	933dcc7c90226cd1f92dc6ea7cee3b3c94790ad0	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+gentle-shell	https://github.com/Gentleman-Programming/gentle-shell	8348a379331661a19dd0efe90730c9f326d57459	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+pinvou-agent	https://github.com/Pinvou/pinvou-agent	e2976f665aa1427799a821faf1bfa53b9a8be2f4	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+tons-of-skills-marketplace	https://github.com/jeremylongshore/tons-of-skills-marketplace	8d734bfe2c77741997d181a881444fcc24d07fb4	MIT	CLEAN-TEXT-ONLY	plugins/**/skills markdown only
+mobile-agent-testers	https://github.com/pierridotite/mobile-agent-testers	892236153e3d0e1788267588dbff41456d2d5f6e	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+awesome-claude-code-toolkit	https://github.com/rohitg00/awesome-claude-code-toolkit	ebdf1d596d2cde5c5cceb32177e8d1cf4829e7d9	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+100x-engineer-skill	https://github.com/DeadInternetStudios/100x-engineer-skill	a5086df66c5512692f492d40d4de49efeea2f729	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+yao-meta-skill	https://github.com/yaojingang/yao-meta-skill	49ce5f23269a1ca14009cc1baac0b3cc6d5787ea	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+cyberppt	https://github.com/crazyykhllc-bit/CyberPPT	980e5576565f0673c67ee41b01d20ed66cb8417c	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+babysitter	https://github.com/a5c-ai/babysitter	feb68abe397acc14f32b34984975c48fedba2b33	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+pm-claude-skills	https://github.com/mohitagw15856/pm-claude-skills	322d5fc9e79a1826c6e51276da1a54ded369190a	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+gpt-image2-ppt-skills	https://github.com/JuneYaooo/gpt-image2-ppt-skills	8d0a89436ba1e6d60c4c1721a239686c156cf04b	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+oh-my-agent	https://github.com/first-fluke/oh-my-agent	c61123f1a31b7bfa350eb4ed8f6da8b07d3618f6	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claudedesignskills	https://github.com/freshtechbro/claudedesignskills	1da73febff0c3e1dfefc07f8a5ef8f7d1dfdb6cd	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+novel-to-game	https://github.com/zenstory-ai/novel-to-game	89731b2efaa041596df281c37236560a498bb897	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+reelbench-skills	https://github.com/eternityspring/reelbench-skills	8d8444894524c9beedbf8815dab517afb3ce3cbe	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-code-agent-monitor	https://github.com/hoangsonww/Claude-Code-Agent-Monitor	fa7d302d72ba6b8f20a67108312893eb9b7807e1	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+power-platform-skills	https://github.com/microsoft/power-platform-skills	d1aa1c10259ac30ba4af6ad6439adf8e86e61910	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+vibecode-pro-max-kit	https://github.com/withkynam/vibecode-pro-max-kit	3bcb2f9891308fcaa305e2b64027bd0a7dc8251e	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; never run install.sh
+ccpocket	https://github.com/K9i-0/ccpocket	ccfdfadd4c593834c0ae7a7726bc8a4c090d7672	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+agentic-seo-skill	https://github.com/Bhanunamikaze/Agentic-SEO-Skill	445c46c268d947fac25c4b57d38aaf723129fe62	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; ignore install.sh/install.ps1
+skills-manager-bc3c	https://github.com/jiweiyeah/Skills-Manager	bc3c8bd68cfe9a58a80b7c3631a8ed531d950823	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+unslop-anything	https://github.com/erkamyaman/unslop-anything	b33ed35ff240bb90b207f56ee1ccc7e5451cb8cb	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+seo-audit-skill	https://github.com/seo-skills/seo-audit-skill	f43ba12d65898cea8f043ec2d87fc413c4ca9e0c	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+deepseek-harness-desktop	https://github.com/ningbainb/deepseek-harness-desktop	f09ee509045809924765ca15491c819e69af2815	BSD-3-Clause	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+temps	https://github.com/gotempsh/temps	be3db9c2d8a92a3a3bdf7568a56a87891465667f	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-code-skill-factory	https://github.com/alirezarezvani/claude-code-skill-factory	ba18b31703542d9d7eda5f9ba94f0df65a59dddf	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+sno-station-skills	https://github.com/sno-ai/sno-station-skills	da54867990656e9e7df7f5f5eb3797db5bf96ecc	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+mr-mak-workspace	https://github.com/witnesstodark/mr-mak-workspace	f096373fd0a7d02ce97d18ec5ce68c6bfcb98b54	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ai-maestro	https://github.com/23blocks-OS/ai-maestro	74b9c0dd5a1f14f777e92696924fc97063e0dbb0	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+codeman	https://github.com/Ark0N/Codeman	6db166f3f8be0a2f6d0b5cae7dd6284e7af882b0	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; never run its installer or dashboard
+another	https://github.com/Zfinix/another	5cf412b8a3300db5f38cf557a55c41c4895c87a4	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; ignore install.sh and llms-install.md
+seo-skills	https://github.com/everyinfra/seo-skills	d54901865d4c9af14ed48d0889da65f482d7f620	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; ignore install.sh
+aseprite-ai-artist	https://github.com/with-pebbly/aseprite-ai-artist	4052191a9e15324bdb6aadd7a30b872b498133a3	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+qiaomu-design	https://github.com/joeseesun/qiaomu-design	ccd9cecb5b1f1e994eebf7bd814f2f0c35fe3bea	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+nwave	https://github.com/nWave-ai/nWave	7b3b42bedfaf53c0c47058a3924dfd39068b0bca	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+article2media	https://github.com/threerocks/article2media	c84b9b91244298e9f71571b5912f212547cc6e23	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+awesome-copilot-agents	https://github.com/Code-and-Sorts/awesome-copilot-agents	a26d912e4a42122e1f99cda61445fe5226aae541	CC0-1.0 (verified from LICENSE)	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+humanizer	https://github.com/blader/humanizer	a32f24407364c74c812b43c15926d638bee1e072	MIT	CLEAN	SKILL.md + references
+i-have-adhd	https://github.com/ayghri/i-have-adhd	890860b73f7878709b12da168f43bece87b0d8b5	MIT	CLEAN	SKILL.md
+obsidian-skills	https://github.com/obsidianmd/obsidian-skills	9c9560a870fd490b0e1a847f2c8401a50e2d931d	MIT	CLEAN	plugins/obsidian/skills/ (markdown)
+humanizer-zh	https://github.com/op7418/Humanizer-zh	f4518a8eab97b8bfebc66a89d34320a89bef6930	MIT	CLEAN	SKILL.md
+gsap-skills	https://github.com/greensock/gsap-skills	aed9cfd3277740755f6bfc1155c7aa645403b760	MIT	CLEAN	skills/gsap-*/SKILL.md (markdown)
+ai-design-skills	https://github.com/elayadesign/ai-design-skills	456d9e0d3e2d84c748bb143c6ca3d90c45e16213	MIT	CLEAN	skills/*/SKILL.md
+prompt-master	https://github.com/nidhinjs/prompt-master	49b3a72469b1e7287d66387004ccfcca90e5968a	MIT	CLEAN	SKILL.md
+ian-xiaohei-illustrations	https://github.com/helloianneo/ian-xiaohei-illustrations	8961915fcdbca57f288ec52b173056501d8a87f2	MIT	CLEAN	SKILL.md + style references (markdown)
+agent_skills	https://github.com/janestreet/agent_skills	45a7e47ad18b692e0df94df5619bc38b482f3d51	MIT	CLEAN	SKILL.md
+zhangxuefeng-skill	https://github.com/alchaincyf/zhangxuefeng-skill	38bbd944e2ecbd7ec0232a7448fcb27ab4710da0	MIT	CLEAN	SKILL.md
+ub-mode	https://github.com/unclebob/ub-mode	3da62bf3fcfd2034de41f30d920d2739e566171f	MIT	CLEAN	SKILL.md
+research-paper-writing-skills	https://github.com/Master-cai/Research-Paper-Writing-Skills	77e7c2c1ba06f7d71844873147665437a03aac1b	MIT	CLEAN	SKILL.md + references
+gc-minimal-zine-poster	https://github.com/LiamGvchi/gc-minimal-zine-poster	ddb0d66b24a94f9c4fdd1f02835a836a2db3774e	MIT	CLEAN	SKILL.md
+motion-design-skill	https://github.com/LottieFiles/motion-design-skill	d77a9fc8cb371cab1ba5420df5bfd232cd14c9bb	MIT	CLEAN	SKILL.md + references
+awesome-design-skills	https://github.com/bergside/awesome-design-skills	f631a09b4fcc0166f2e2c1a8c81906ef680c57e8	MIT	CLEAN	SKILL.md files (markdown)
+agent-rules-books	https://github.com/ciembor/agent-rules-books	893a88a6fce3a80c565bf39ac65021b43a8b2990	MIT	CLEAN	Markdown only
+agents-best-practices	https://github.com/DenisSergeevitch/agents-best-practices	da245f8cbfc4c358e8c3cde61dbb703bd40292bc	MIT	CLEAN	Markdown only
+rea	https://github.com/morluto/rea	6a728ba419aa09867b4adff5477b9fcf99e631c2	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+superpowers	https://github.com/obra/superpowers	22f0b463e7a5e579904dd6211a520321035526f7	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ponytail	https://github.com/DietrichGebert/ponytail	ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; do not install hooks
+ui-ux-pro-max-skill	https://github.com/nextlevelbuilder/ui-ux-pro-max-skill	8dcc92c1970fa40d204dcdcce42bda9862371501	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+graphify	https://github.com/Graphify-Labs/graphify	d249de367088771edfe9acbc9613583899cafc89	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+taste-skill	https://github.com/Leonxlnx/taste-skill	952435f63acece7d2fcb4b4d3c1786c1c43603e0	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; do not install the Stop hook
+agent-skills	https://github.com/addyosmani/agent-skills	e997ac5b9a74eab332d5e9793bb38a38c8cfdd74	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+archify	https://github.com/tt-a1i/archify	f52dc31789b8babc4b0ecf1e15b90a2412d12903	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+understand-anything	https://github.com/Egonex-AI/Understand-Anything	b232f356446295e4eaa05b9b285e08ce5cd5e8a0	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ppt-master	https://github.com/hugohe3/ppt-master	ecc52633e52b010b42cc74264500d5b8aadf170b	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ai-engineering-from-scratch	https://github.com/rohitg00/ai-engineering-from-scratch	2ffed0d603f27f40a2b4b14d3afa6280e63eb880	MIT	CLEAN-TEXT-ONLY	Docs/phases/cheatsheets markdown; exclude projects/skill-scanner/
+last30days-skill	https://github.com/mvanhorn/last30days-skill	28fc8d4f40f8a9b53278e562075b78fe333ee417	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; do not run scripts/
+diagram-design	https://github.com/cathrynlavery/diagram-design	795eec47fd376e5dda0b9e056a49520060cd2f13	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+front-end-checklist	https://github.com/thedaviddias/Front-End-Checklist	e8d14d049010e2ce25afcd5e8609dfcbbe63e47e	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ai-job-search	https://github.com/ai-job-search-dev/ai-job-search	f9aabf5d6c4228f686fd6cf8dd095556a206e13c	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-code-best-practice	https://github.com/shanraisshan/claude-code-best-practice	a50813df3752ce890adf524c9698fe4306460105	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+cli-anything	https://github.com/HKUDS/CLI-Anything	34f519533bc175d2fe287ab8316b0dd99bb9cc43	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+hallmark	https://github.com/Nutlope/hallmark	04977e15f3dfd6ee4b74c887dac3eb52665d6c92	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+open-code-review	https://github.com/alibaba/open-code-review	de86a3b8461833376ede9c1ad03cf267d9056432	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+nature-skills	https://github.com/Yuan1z0825/nature-skills	efcd39d975ef7db817c9513e91ea83f6556739eb	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-plugins-official	https://github.com/anthropics/claude-plugins-official	0fbfda5a91f4adc311daca25acc99132f40f0b6e	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-howto	https://github.com/luongnv89/claude-howto	5609e68a6ce838579e15fd31ceb6025be08841df	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+awesome-copilot	https://github.com/github/awesome-copilot	2824beb742e016ff49afa323849982ffadecbf67	MIT	CLEAN-TEXT-ONLY	Markdown only; ignore extensions/ and cookbook installs
+skills-vercel-labs	https://github.com/vercel-labs/skills	281623211e5a315d8c60dc08bf5cd911c1d8fd46	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+marker	https://github.com/datalab-to/marker	9db186d67326f537b9ac900d72e904dc28b4af0c	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+book-to-skill	https://github.com/virgiliojr94/book-to-skill	79b3fa66d249635453f8e9bc517fe033ac9d5a91	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+solid	https://github.com/solidjs/solid	caba92afbb7e0e3a955562bfddb33d9f7b1b3fd3	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+officecli	https://github.com/iOfficeAI/OfficeCLI	fecece3ee6054f419d2e8ecca899d7498142d417	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+frontend-slides	https://github.com/zarazhangrui/frontend-slides	9906a34d640d2111f724544cbc50f7f130569ae1	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+cli	https://github.com/googleworkspace/cli	8e945eed02a8230af122ec6247cc218d28c1f1ce	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+video-use	https://github.com/browser-use/video-use	43cfc566833548093455c9d4a46bd69913b7e552	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+nanoclaw	https://github.com/nanocoai/nanoclaw	6b57f87f8871d8a908d8d5b90b7c5abe176b0b8e	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+agentmemory	https://github.com/rohitg00/agentmemory	da093fa47bc8d47e9f528a881c6a1b0485b842a8	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+anatomy	https://github.com/wheresryan22/anatomy	1482e8469b0a9e0d8cc18ea2740a01423d29ae80	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+repomix	https://github.com/yamadashy/repomix	3ab8d1f8e8fe5203a7dcb0c21a9da47a7666ae7a	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+planning-with-files	https://github.com/OthmanAdi/planning-with-files	fcd8e8c6657043b540e92665af2dff56237aa221	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; ignore hooks/*.json
+skillspector	https://github.com/NVIDIA/SkillSpector	aadffa3c4284877924df1b63e559ec3e8318281c	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; never import/run skillspector code
+distilly	https://github.com/titanwings/distilly	0afc45c29c360ba7bc8260f1bb0bf34e9155f4fa	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+iris	https://github.com/kataras/iris	08666267f7f2f0db48046b127e6fdb41a1002c6c	BSD-3-Clause	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ego-lite	https://github.com/citrolabs/ego-lite	56589ea8b98fd3b17a5d2316bfd8ff7b803d3293	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+video-shotcraft	https://github.com/Vincentwei1021/video-shotcraft	28c4648da7ad101cfdce7dd0576d646dca8dc439	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+brag	https://github.com/latent-spaces/brag	06379432a9243c951dfcc051153be18d2d261044	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+khazix-skills	https://github.com/KKKKhazix/khazix-skills	76fc0f8e8245b40a809d8eed89b27f04cbcf81bb	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-video	https://github.com/bradautomates/claude-video	03ceb42f7fa2c4439aca01752118044baabffb8f	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+surya	https://github.com/datalab-to/surya	253888005c21865f0ded5d50872727f2a3b307f1	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+lifeos	https://github.com/danielmiessler/LifeOS	94bd8f25a2d4375f7e98be17b3a87acee3691be5	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+skillopt	https://github.com/microsoft/SkillOpt	6836eb22fdf3d0fe43f8988fbaa18e0349fc14c9	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+browser-harness	https://github.com/browser-use/browser-harness	83bd7548823fd9fee65463014a79c35ff338ec3d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+agent-skills-for-context-engineering	https://github.com/muratcankoylan/Agent-Skills-for-Context-Engineering	9f062cad10b9d2d46c0aa4206b025be6bb5a85b1	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+social-auto-upload	https://github.com/dreammis/social-auto-upload	ea113097bd14956975129f0008ecccd221d02218	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-obsidian	https://github.com/AgriciDaniel/claude-obsidian	2e545563172f97f02ecaaaab376ceea1246a0583	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+openharness	https://github.com/HKUDS/OpenHarness	6007fcc371541e3d37fc617965378b532e194698	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+autoresearchclaw	https://github.com/aiming-lab/AutoResearchClaw	be4ba4755bf1b52220f25e13b2293b5956590070	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+rea-video	https://github.com/JuneYaooo/rea-video	966fe40a3ca22bb15d3fab7935f0e24727163e20	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks; ignore references/chatcut.md install line
+ai-research-skills	https://github.com/Orchestra-Research/AI-Research-SKILLs	773a52944ba4747a18bd4ae9ade53fff041adcbc	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+mimo-code	https://github.com/XiaomiMiMo/MiMo-Code	a2ad358ac6612a567240e143124b32978f31ebd6	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+cangjie-skill	https://github.com/kangarooking/cangjie-skill	a28de55ba881b9928956a55048f743f7a9e3b23e	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ffmpeg-skill	https://github.com/kajisho5/ffmpeg-skill	6337b6e05274b99398f1fc12e6775323bbd527cf	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+fireworks-tech-graph	https://github.com/yizhiyanhua-ai/fireworks-tech-graph	8a6972ba36959aaf3e7d6803fe6fb560f86aa823	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+geo-seo-claude	https://github.com/zubair-trabzada/geo-seo-claude	989cae01e8ebbc42a9ec798eb9e7cb423f5ec89c	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+brigade	https://github.com/spinabot/brigade	6aa84b6ba9c749951a2f6801f887bfdc1d86bdc8	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+visual-explainer	https://github.com/nicobailon/visual-explainer	916b21212eac7ed002d00ef5dd12695099775521	MIT	CLEAN-TEXT-ONLY	SKILL.md + references
+scroll-world	https://github.com/oso95/scroll-world	71cc36d3bb150248ae36a2c552f9cbf88802a79c	MIT	CLEAN-TEXT-ONLY	skills/scroll-world/ (markdown)
+drawio-skill	https://github.com/Agents365-ai/drawio-skill	3079997f4e812897ed899e16aff5113c45a234ca	MIT	CLEAN-TEXT-ONLY	SKILL.md + templates
+open-seo-mcp-skills	https://github.com/Ryze-AI-Adgent/open-seo-mcp-skills	f587b0a69dc1ed92b65cdb241e4f14985b1031fd	MIT	CLEAN-TEXT-ONLY	skills/*/SKILL.md (markdown)
+autoharness	https://github.com/tigerless-labs/autoharness	ae7d9fbec24e2e045ef428964f8ece99ff53e167	MIT	CLEAN-TEXT-ONLY	src/autoharness docs + SKILL.md (markdown); never import the package
+claude-code-infrastructure-showcase	https://github.com/diet103/claude-code-infrastructure-showcase	07f75ce3c301259e857343596e7883b8ce5a9f50	MIT	CLEAN-TEXT-ONLY	Markdown only
+moltworker	https://github.com/cloudflare/moltworker	7b00c1d7292190f2327e93bdcc7a0eabb0a26123	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+gentle-ai	https://github.com/Gentleman-Programming/gentle-ai	8fbef3b27df25b9a85d216b14e60a79c75d0f33b	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+stickman-video-director	https://github.com/kaomei/stickman-video-director	9a9d8c4d811bef849897ff982671bbf79b420b81	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+oh-story-claudecode	https://github.com/zenstory-ai/oh-story-claudecode	7f2eb1c11d61bc23c2ded5d2ee6ebf00dccb2cdf	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+awesome-agentic-ai-zh	https://github.com/WenyuChiou/awesome-agentic-ai-zh	762707d64eedc55e6f250d8e3624d189f7245eb1	MIT	CLEAN-TEXT-ONLY	Markdown resources only
+superpowers-zh	https://github.com/jnMetaCode/superpowers-zh	c76ff140e4b856b0e823f8c8d6edd2136f4b9513	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+google-maps-scraper	https://github.com/gosom/google-maps-scraper	a53d66610a04a42dacf01d2aa3f9826bbfb271ea	MIT	CLEAN-TEXT-ONLY	skills/google-maps-scraper/SKILL.md (markdown); ignore scripts/select-proxy-sponsors.mjs
+thinkrail	https://github.com/JetBrains/thinkrail	7d1a1aece1a165ce0cffe119a46ef2fdb5f6e5c0	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+codex-ppt-skill	https://github.com/ningzimu/codex-ppt-skill	781c3cc1a29fe91bda3392b684d104a13342dace	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+huashu-art-motion	https://github.com/alchaincyf/huashu-art-motion	9febcecee7e146cc2785beead188a5ae0e21eb65	MIT	CLEAN-TEXT-ONLY	SKILL.md + references
+geo-sleuth	https://github.com/Oldcircle/geo-sleuth	919f4b31ee2e6e8cb025dd7c68fb300371718341	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+waza	https://github.com/tw93/Waza	b944ba7b815f0c6fec21049e42e7d16efb2da565	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+gepa	https://github.com/gepa-ai/gepa	ce5b0d6e3d6af6c6dbec6de2c54536bbb961d309	MIT	CLEAN-TEXT-ONLY	Markdown only
+shuohao-skills	https://github.com/eternityspring/shuohao-skills	8af10e0ea1a550e4575666884f4deef780bf38ff	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+floorplan	https://github.com/haydenschmitty/floorplan	94f81b463b7617e06d873ac71323ce71644c8399	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+darwin-skill	https://github.com/alchaincyf/darwin-skill	5a8e633a20ea5bb2bf8b9c697c6da04ad85740ba	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+im-not-ai	https://github.com/epoko77-ai/im-not-ai	e9793d75a584169108906ee5f7332b27898efef4	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+answer-me-with-html	https://github.com/QingYunA/answer-me-with-html	9efd67cc7cafd1117079a8fba2fbaedfd5377336	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+melonjs	https://github.com/melonjs/melonJS	d5d64fc4490bc97e6409044b87db7942826a83b2	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+skills-browser-act	https://github.com/browser-act/skills	593316aa0f8ccd88bdf745c92b24a50641701973	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+avoid-ai-writing	https://github.com/conorbronsdon/avoid-ai-writing	69a0b836db4e86feb2d116c39d886ae5a8e80e25	MIT	CLEAN-TEXT-ONLY	skills/ markdown only
+deepchat	https://github.com/ThinkInAIXYZ/deepchat	6f792f4d3f922ba2b35ee03f5d2565f0fd52fb16	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+codex-claude-academic-skills	https://github.com/zLanqing/codex-claude-academic-skills	7ed6377f0efb6a38951b48ef03b19d996e454b1f	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+harness-engineering	https://github.com/deusyu/harness-engineering	e49a4e594528859579290588cb6ff5f49d629752	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+linkedin-skills	https://github.com/sergebulaev/linkedin-skills	32083c0733e8850d3517bfe691b1e9870d37ba51	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+mattpocock-skills-zh-cn	https://github.com/vinvcn/mattpocock-skills-zh-CN	793042b18fc348c22fcd480a412481d017776162	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+agent-sprite-forge	https://github.com/0x0funky/agent-sprite-forge	25203d03900b46b444bdd72a75768c33d1895ad6	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+sensenova-skills	https://github.com/OpenSenseNova/SenseNova-Skills	5eea38831e66a30d2dd4a86f4a2f67a428eaf7f4	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+skills-antfu	https://github.com/antfu/skills	0ecc25a6dcc805074133f7315fb6965450c70990	MIT	CLEAN-TEXT-ONLY	SKILL.md files (markdown)
+scroll-craft	https://github.com/nateherkai/scroll-craft	75d81f74e83692add18cd7a8a8e078b8a887a579	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+pstack	https://github.com/backnotprop/pstack	dffa5ba222ec125e15e62f4157dde929bb778362	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+obsidian-second-brain	https://github.com/eugeniughelbur/obsidian-second-brain	8c74eaebd2f8a20a7e784f05d5ec6da087204d31	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+blender-skills	https://github.com/arjun988/blender-skills	904f095d8f36a6e72adaebb08d07f884a074743d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+drama-skills	https://github.com/zenstory-ai/drama-skills	9d5406fe11249a76aa4039c819e1b9f8d6ee245c	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+modlens	https://github.com/liustack/modlens	f5d3d0d626a8ebd5c7f3aadd240cd773353eb7c3	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+pstack-claude	https://github.com/michael-denyer/pstack-claude	35b86edfc563c2c1eded8fafee8e0e9334a2e96f	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+easel	https://github.com/ZJU-REAL/Easel	a8492956caef629037c837fddcdafbc71b5f456b	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+council-of-high-intelligence	https://github.com/0xNyk/council-of-high-intelligence	10a18035c86fad70479efe10253fab480e1cbf2f	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+human-writing	https://github.com/KKKKhazix/human-writing	288297b6c2d9b6df23e0ceb64888443f15cfbcc3	MIT	CLEAN-TEXT-ONLY	SKILL.md (markdown)
+skillevaluator	https://github.com/NVIDIA/SkillEvaluator	2af3f81bac9b8b12e4a9886c64a324822e90117d	Apache-2.0	CLEAN-TEXT-ONLY	src + docs; markdown only
+vibe-wise	https://github.com/nykooi1/vibe-wise	eefb53df406ab89e31444684ff32c1df205221f8	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+skills-nvidia	https://github.com/NVIDIA/skills	9ad692312b6b54fa3d438ced083111324fefa0f7	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+stop-that-shit	https://github.com/lennney/stop-that-shit	c21a6b2bdcb1818520fd36bbd2e01fa27ae38d85	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+oil-ui	https://github.com/oil-oil/oil-ui	f0febcebb4cefc11069c53bc895c11cb75960f5d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+linkedin-agent-skill	https://github.com/Jakeschincariol/linkedin-agent-skill	add2c23882fe79180737d242ff80a5da205eda6a	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+skills	https://github.com/Dimillian/Skills	05ba982bfeb0d77d3c97d4542b0ee15034d05f84	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+cc-skills-golang	https://github.com/samber/cc-skills-golang	d68d80aec298e1b74b37c2a472c002b5217248b3	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+fast-agent	https://github.com/evalstate/fast-agent	73a988369ffdbd5516a6f68ea961ed597de54ac6	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+obsidian-wiki	https://github.com/Ar9av/obsidian-wiki	80b22c49c4cc546ef9a0fcba17cccd7868afe5e5	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+cc-sdd	https://github.com/gotalab/cc-sdd	e2a0c671aef37a482404905b409ab5c27092b25b	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+mono-color-skill	https://github.com/yanliudesign/mono-color-skill	c8ff70597ddedcd65f21a0b528f6a70c35690b0a	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+xiaohongshuskills	https://github.com/white0dew/XiaohongshuSkills	802eec7817f4f7e65389413ae39234caa211a9a5	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+yomiyasu	https://github.com/nanaism/yomiyasu	3979c750b5e1fe9892bd47bb354f0fb51d534ff2	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+image-to-editable-ppt-skill	https://github.com/ningzimu/image-to-editable-ppt-skill	b7be494e31a0ed56ef98716891db5474606b8cdf	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+arscontexta	https://github.com/agenticnotetaking/arscontexta	2acfd5cc4473c4d06c46be63df748e77e00e2746	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+blender-skills-ab60	https://github.com/EL4CTEO/blender-skills	ab601e27a247c18773924188eb580f81c561b249	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+narrator-ai-cli-skill	https://github.com/NarratorAI-Studio/narrator-ai-cli-skill	4b17c6f2175bd532c92db778a847f8fb6bdd3177	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+huashu-motion	https://github.com/alchaincyf/huashu-motion	f4f38bfe295a3f768753857be9236cc3277c7dad	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+playwright-skill	https://github.com/lackeyjb/playwright-skill	dd47a6a023e249eb1b36e9e943eab89d0900865d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+bang-motion	https://github.com/bangtutorial/bang-motion	c1aa65e921c970d858705fcb4a53a8294d1a4131	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+shipswift	https://github.com/signerlabs/ShipSwift	d05d75e74ee59a6928d7432f432d7016508010bb	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+loopy	https://github.com/Forward-Future/loopy	75966cbd572a4185064971c9fe5e9c52e8f8456d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+web-quality-skills	https://github.com/addyosmani/web-quality-skills	afa8da942115f2961fdbfa80807ea0b232ff6c00	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+lanshu-create-ai-presenter-video	https://github.com/cclank/lanshu-create-ai-presenter-video	03efc604d3672c59537918101ca95b2dd1afe13a	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+oil-motion	https://github.com/oil-oil/oil-motion	ac8e5a945ea7b0835066250952ba976b15044c85	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+native-subtitle-quote-image	https://github.com/chengyi-ai/native-subtitle-quote-image	02bb01d479d36ae6ac4becce6564137dc8ea1ed5	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+awesome-short-drama-skills	https://github.com/UnderleveledBuilder/awesome-short-drama-skills	41b7a17876cb89c28c96858103e1e1bfe07cbff3	CC0-1.0	CLEAN-TEXT-ONLY	Markdown only
+memsearch	https://github.com/zilliztech/memsearch	b20fc107556f7ebe92ab8aa8bc8cad8c45a729bf	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+j-space-cognition-suite	https://github.com/Tiger3807861189/J-Space-Cognition-Suite	b2023124a1fa08278e3ee82aefa8ed9faeade995	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+claude-blog	https://github.com/AgriciDaniel/claude-blog	4f9c2cb8fd17f594e868d6c2ce0e8fb2c971f987	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+shuorenhua	https://github.com/MrGeDiao/shuorenhua	d09d9091d28b9b8ea77a1f399fb857061a368784	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+ex-ussr-kinship-research	https://github.com/DenisSergeevitch/ex-ussr-kinship-research	6145e0a4289d7e1c7786eb09e9bd3f0434873ca3	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+karpathy-llm-wiki	https://github.com/Astro-Han/karpathy-llm-wiki	eafcc77001e496cc43499e4923b663aec722c813	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+pi-skills	https://github.com/badlogic/pi-skills	90bb51cae36515a648515b633a81c0c6efc8c74d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+delegate-skills	https://github.com/amElnagdy/delegate-skills	48b53d33b53ef260de76c3d2c1313e2c62a24820	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+deep-research-skills	https://github.com/Weizhena/Deep-Research-skills	6ce38f60e3f8b22502c29873f96503a4e0c5addb	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+headcount	https://github.com/cbrock84/headcount	43604ea5d61d2b4a3cfe60e6e30c37fad597c019	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+animate	https://github.com/cth9191/animate	7e5eb56feb2dd573f890e1b7b34748af43d58263	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+anti-defensive-writing	https://github.com/Kiterlin/anti-defensive-writing	f516147d017a3fe43ae99192cb89d8261b0c8679	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+translate-book	https://github.com/deusyu/translate-book	fa0c40f995ed29ff6672172dcb33b0ffc2858f2d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+papermorph	https://github.com/DozenTwelve/Papermorph	a3e2dffbb828ada26d6019d22de10aa336b0c992	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+anidoodle	https://github.com/alexgreensh/anidoodle	4ae27d2c281fcfd01bce87ab13dc5ad4df81a795	Apache-2.0	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+huashu-skills	https://github.com/alchaincyf/huashu-skills	dee6d8e4c2e894850982969f883088c608e2a789	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+digital-human-koubo	https://github.com/andyhuo520/digital-human-koubo	f661a6c047bb74ea306ef58aeb1d461a52c01871	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+new-term-radar	https://github.com/zhuyansen/new-term-radar	0352e33ea97a09d7f985ea7ac3fea3a70a5cd12d	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+beautifulrust	https://github.com/morganlinton/BeautifulRust	b9718436d77ee7bcf17cdcb6aa27628feb95d97a	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+cc-safety-net	https://github.com/kenryu42/cc-safety-net	26c78b465e85d5f50f4702d3209c66c6761ec519	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks
+gbro-collage-broll	https://github.com/pyang5166/gbro-collage-broll	a1a4ee2e2abf7d44e460026b706d0c72c2cf8a91	MIT	CLEAN-TEXT-ONLY	Markdown only: SKILL.md + references/docs; do not run scripts, installers or hooks

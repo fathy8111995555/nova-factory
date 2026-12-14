@@ -1,0 +1,20 @@
+--- a/ai-agent/index.html
++++ b/ai-agent/index.html
+@@ -825,9 +825,16 @@
+  if(method!==8||typeof DecompressionStream==='undefined'){throw new Error('الموبايل مش بيدعم فك الضغط');}
+  var out=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();return {name:name,bytes:new Uint8Array(out)};}
+ function nvB64(u8){var s='',ch=0x8000;for(var i=0;i<u8.length;i+=ch){s+=String.fromCharCode.apply(null,u8.subarray(i,i+ch));}return btoa(s);}
+-async function nvUpInstall(){var t=localStorage.getItem('aiGhTok');if(!t){nvUpMsg('الصق التوكن الأول واضغط حفظ.');return;}if(!(window.Android&&Android.installApk)){nvUpMsg('التثبيت المباشر مش متاح هنا. استخدم افتح التحميل.');return;}
++async function nvUpInstall(){var t=localStorage.getItem('aiGhTok');if(!t){nvUpMsg('الصق التوكن الأول واضغط حفظ.');return;}if(!(window.Android&&(Android.installApk||Android.updateApkNative))){nvUpMsg('التثبيت المباشر مش متاح هنا. استخدم افتح التحميل.');return;}
+  var H={'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json'};var stage='بدور على آخر نسخة Nova';
+  try{nvUpMsg(stage+'...');var f=await nvUpFind(H);var a=f.art;
++  if(Android.updateApkNative){
++   window.__upProgress=function(p,st){nvUpMsg(st+' ('+p+'%)');};
++   window.__upDone=function(){localStorage.setItem('aiBuildSeen',f.runId);nvUpMsg('خلص التنزيل، بفتح شاشة التثبيت... لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');};
++   window.__upError=function(m){nvUpMsg('وقف التنزيل: '+m);};
++   stage='بنزّل في الخلفية';nvUpMsg('بنزّل Nova نسخة '+f.vc+' ('+Math.round(a.size_in_bytes/1048576)+' ميجا) في الخلفية...');
++   if(Android.updateApkNative('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+a.id+'/zip',t,'Nova-'+f.vc+'.apk')){return;}
++  }
+   stage='بنزّل Nova نسخة '+f.vc+' ('+Math.round(a.size_in_bytes/1048576)+' ميجا)';nvUpMsg(stage+'...');var rz=await fetch('https://api.github.com/repos/fathyoman/app-factory/actions/artifacts/'+a.id+'/zip',{headers:H});if(!rz.ok){throw new Error('GitHub رد '+rz.status);}
+   var zab=await rz.arrayBuffer();stage='بفك الضغط';nvUpMsg(stage+'...');var fl=await nvUnzipFirst(zab);if(!/\.apk$/i.test(fl.name)){throw new Error('اللي جوه الملف مش APK: '+fl.name);}
+   stage='بفتح شاشة التثبيت';nvUpMsg(stage+'...');localStorage.setItem('aiBuildSeen',f.runId);Android.installApk(nvB64(fl.bytes),'Nova-update.apk');nvUpMsg('اتبعت لشاشة التثبيت (Nova نسخة '+f.vc+'). لازم الشاشة تقول "Nova". لو قالت اسم تاني دوس إلغاء. لو طلب إذن "التثبيت من التطبيق ده" اسمح وجرب تاني.');

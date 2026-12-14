@@ -1,0 +1,35 @@
+--- a/ai-agent/index.html	2026-12-02 04:12:17.517765469 +0200
++++ b/ai-agent/index.html	2026-12-02 09:07:48.843755499 +0200
+@@ -1832,11 +1832,13 @@
+     },2000);
+   }
+ };
+-window.__onVoice=function(text){mqRestore();
++var NV_CONF_MIN=0.5;
++function nvConfLow(c){return typeof c==='number'&&c>0&&c<NV_CONF_MIN;}
++window.__onVoice=function(text,conf){mqRestore();
+   if(liveOn){
+     if(liveState!=='listening'){return;}
+     clearTimeout(livePT);liveErr=0;
+-    if(text&&text.trim()){liveSil=0;liveSend(text.trim());}else{setTimeout(liveListen,200);}
++    if(text&&text.trim()){if(nvConfLow(conf)){try{nvLog('warn','lowconf '+conf);}catch(e){}setCaption('مش متأكد إني سمعك صح، ممكن تعيد؟');setTimeout(liveListen,400);return;}liveSil=0;liveSend(text.trim());}else{setTimeout(liveListen,200);}
+     return;
+   }
+   if(wakeOn){listening=false;}else{setMic(false);}
+@@ -1844,6 +1846,7 @@
+     var t=(text||'').trim();
+     var m=t.match(/^(نوفا|نوفه|nova)(?:[\s،,.\-:]+|$)(.*)$/i);
+     if(m&&m[2]){
++      if(nvConfLow(conf)){try{nvLog('warn','lowconf '+conf);}catch(e){}addMsg('bot','مش متأكد إني سمعك صح، ممكن تعيد؟');wakeResume(900);return;}
+       document.getElementById('input').value=m[2];send();
+       wakeResume(25000);
+     }else{
+@@ -1851,7 +1854,7 @@
+     }
+     return;
+   }
+-  if(text){document.getElementById('input').value=text;send();}
++  if(text){if(nvConfLow(conf)){try{nvLog('warn','lowconf '+conf);}catch(e){}addMsg('bot','مش متأكد إني سمعك صح، ممكن تعيد اللي قلته؟');setMic(false);return;}document.getElementById('input').value=text;send();}
+ };
+ window.__onVoiceError=function(code){mqRestore();
+   if(liveOn){

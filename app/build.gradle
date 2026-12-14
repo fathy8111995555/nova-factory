@@ -1,0 +1,78 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+    namespace 'com.builder.htmlapp'
+    compileSdk 34
+    defaultConfig {
+        applicationId "__PACKAGE_NAME__"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+    kotlinOptions {
+        jvmTarget = '1.8'
+        // STAGE 1 ONLY, kept in its own commit so it can be reverted alone.
+        // litertlm-android 0.18.1 is compiled with a newer Kotlin metadata than this project reads; this project uses Kotlin 1.9.22,
+        // which reads up to 2.0.0. The flag lets 1.9.22 read that library metadata. Remove when Kotlin is upgraded.
+        freeCompilerArgs += ['-Xskip-metadata-version-check']
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_1_8; targetCompatibility JavaVersion.VERSION_1_8 }
+    // Shizuku loads the user service (app/src/main/aidl/.../INovaUserService.aidl) by name in the
+    // process it forks for the app, so the interface has to be generated and shipped. AGP 8 leaves
+    // AIDL off by default; this is the one switch that turns it on for that file.
+    buildFeatures { aidl true }
+    // Ship the local brain's x86_64 lib out of the APK: Fa's phone is arm64; x86_64 devices keep everything else.
+    packagingOptions {
+        jniLibs.excludes += ['lib/x86_64/liblitertlm_jni.so']
+        // bcpkix, bcutil and bcprov 1.78.1 each carry a multi-release OSGI manifest at this exact path, and
+        // the Java-resource merge refuses three files at one path. It is a manifest for OSGi tooling, it is
+        // not read on Android, and dropping it changes nothing the app uses.
+        resources.excludes += 'META-INF/versions/9/OSGI-INF/MANIFEST.MF'
+    }
+    testOptions {
+        unitTests.all { t ->
+            // The network harness (com.builder.htmlapp.harness) runs the real install path against the
+            // real pinned URLs. It needs the network and a few hundred megabytes, so it is off unless
+            // asked for: gradle testDebugUnitTest -Dnova.net.harness=1 --tests 'com.builder.htmlapp.harness.*'
+            t.systemProperty 'nova.net.harness', System.getProperty('nova.net.harness', System.getenv('NOVA_NET_HARNESS') ?: '')
+            // OtaVersionTest compares ota/ota.json's base against the versionCode being built; a -D on the
+            // Gradle launcher JVM does not reach the forked test JVM, so pass it through explicitly.
+            t.systemProperty 'nova.currentVersionCode', System.getProperty('nova.currentVersionCode', '')
+            if (System.getProperty('nova.net.harness') == '1') {
+                t.testLogging {
+                    events 'passed', 'failed', 'skipped'
+                    exceptionFormat 'full'
+                    showStandardStreams = true
+                }
+                t.maxHeapSize = '2g'
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation 'cz.adaptech.tesseract4android:tesseract4android:4.7.0'  // Apache-2.0, offline OCR
+    // Local brain: on-device Qwen3-1.7B via LiteRT-LM 0.18.1 (the Qwen3 litertlm file needs >= 0.18.0). Apache-2.0. Pulls gson 2.13.2 and kotlinx-coroutines-android 1.9.0.
+    implementation 'com.google.ai.edge.litertlm:litertlm-android:0.18.1'
+    // On-device speech recognition: ONNX Runtime. Apache-2.0. The model itself is downloaded
+    // on first use, never shipped in the APK.
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.17.1'
+    // ADB privilege bridge (wireless-debugging pairing, then shell-uid commands).
+    // libadb-android 3.1.1 and spake2-android 2.2.1 are vendored as plain jars in app/libs, not pulled
+    // from JitPack: their AAR manifests carry a `package` attribute that AGP 8 refuses to merge. A jar has
+    // no manifest, so the merge stays clean, and the build is reproducible without JitPack at build time.
+    // Licence: the projects are dual licensed GPL-3.0-or-later OR Apache-2.0, and Nova takes the
+    // Apache-2.0 arm only. See docs/nova-bridge.md.
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+    implementation 'org.conscrypt:conscrypt-android:2.5.3'
+    // Self-signed certificate for the ADB key pair. Bouncy Castle licence (MIT-style).
+    implementation 'org.bouncycastle:bcpkix-jdk18on:1.78.1'
+    // FileProvider for the diagnostics report file.
+    implementation 'androidx.core:core:1.12.0'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+    // JVM tests read the real books pack (assets/sufi/sufi_corpus.db.gz) with a plain SQLite engine,
+    // so the reader's SQL is proven against the same index the phone ships. Test-only: nothing of this
+    // reaches the APK.
+    testImplementation 'org.xerial:sqlite-jdbc:3.45.1.0'
+}
