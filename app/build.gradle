@@ -6,7 +6,7 @@ android {
         applicationId "com.fathyoman.aiagent"
         minSdk 24
         targetSdk 34
-        versionCode 1103102
+        versionCode 1104103102
         versionName "1.0"
     }
     kotlinOptions {
