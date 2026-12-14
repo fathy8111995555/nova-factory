@@ -1,0 +1,138 @@
+name: release
+# Push-triggered release: commit .github/release-request and this builds, signs and publishes.
+# The signing key is generated here on the first run and kept in this private repo, so the
+# build never needs repository secrets.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/release-request'
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+
+      - name: Signing key (generate once, keep in this private repo)
+        run: |
+          set -e
+          if [ -f .github/keystore.b64 ] && [ -f .github/keystore.env ]; then
+            echo "keystore already present"
+            exit 0
+          fi
+          PW=$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 40)
+          keytool -genkeypair -keystore /tmp/ks.jks -alias nova \
+            -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$PW" -keypass "$PW" -dname "CN=Fa, O=Fa, C=EG"
+          base64 -w0 /tmp/ks.jks > .github/keystore.b64
+          printf 'KEYSTORE_PASSWORD=%s\nKEY_PASSWORD=%s\nKEY_ALIAS=nova\n' "$PW" "$PW" > .github/keystore.env
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git add .github/keystore.b64 .github/keystore.env
+          git commit -m "factory: generate the release signing key"
+          git push origin HEAD:main || true
+
+      - name: Decode keystore
+        run: base64 -d .github/keystore.b64 > "$RUNNER_TEMP/keystore.jks"
+
+      - name: Native speech libraries
+        run: |
+          set -e
+          mkdir -p app/src/main/jniLibs app/src/main/assets app/src/main/java/com/k2fsa/sherpa/onnx
+          curl -fL --retry 3 -o /tmp/sherpa.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.14/sherpa-onnx-v1.12.14-android.tar.bz2
+          mkdir -p /tmp/sherpa && tar xjf /tmp/sherpa.tar.bz2 -C /tmp/sherpa
+          SO=$(find /tmp/sherpa -type d -name arm64-v8a | head -1)
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp "$SO"/*.so app/src/main/jniLibs/arm64-v8a/
+          git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
+          cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
+          cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
+          cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
+          curl -fL --retry 3 -o /tmp/nabra.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/nabra-82m-arabic-int8.tar.bz2
+          tar xjf /tmp/nabra.tar.bz2 -C /tmp
+          (cd /tmp/nabra-82m-arabic-int8 && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/nabra-esp.zip" espeak-ng-data)
+          python3 - <<'PY'
+          p = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+          s = open(p, encoding="utf-8").read()
+          key = "        w.addJavascriptInterface(new Object() {"
+          assert s.count(key) == 1, s.count(key)
+          if "NativeTts(MainActivity.this" not in s:
+              s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n' + key)
+              open(p, "w", encoding="utf-8").write(s)
+              print("MainActivity wired")
+          PY
+
+      - name: Inject app content
+        run: |
+          set -e
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          VC=$((GITHUB_RUN_NUMBER + OFF))
+          echo "versionCode $VC"
+          rm -rf app/src/main/assets/www && mkdir -p app/src/main/assets/www
+          cp -r ai-agent/. app/src/main/assets/www/
+          if [ -f ota/nova-shell.html ]; then
+            mv app/src/main/assets/www/index.html app/src/main/assets/www/app.html
+            sed "s/__NOVA_VC__/$VC/" ota/nova-shell.html > app/src/main/assets/www/index.html
+          fi
+          sed -i "s/__APP_NAME__/Nova/" app/src/main/AndroidManifest.xml
+          sed -i "s/__PACKAGE_NAME__/com.fathyoman.aiagent/" app/build.gradle
+          sed -i "s/versionCode 1/versionCode $VC/" app/build.gradle
+          mkdir -p app/src/main/res/drawable
+          if [ -f ai-agent/icon.png ]; then cp ai-agent/icon.png app/src/main/res/drawable/app_icon.png; fi
+
+      - name: Build
+        run: |
+          set -e
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          VC=$((GITHUB_RUN_NUMBER + OFF))
+          gradle --no-daemon -Dnova.currentVersionCode=$VC assembleRelease
+
+      - name: Sign and verify
+        run: |
+          set -e
+          set -a; . .github/keystore.env; set +a
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/signed.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/keystore.jks" --ks-pass pass:"$KEYSTORE_PASSWORD" --key-pass pass:"$KEY_PASSWORD" --ks-key-alias "$KEY_ALIAS" "$RUNNER_TEMP/signed.apk"
+          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk"
+          PKG=$("$BT/aapt2" dump packagename "$RUNNER_TEMP/signed.apk")
+          echo "package: $PKG"
+          test "$PKG" = "com.fathyoman.aiagent"
+          cp "$RUNNER_TEMP/signed.apk" "$RUNNER_TEMP/Nova.apk"
+
+      - name: Publish the release
+        run: |
+          set -e
+          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
+          VC=$((GITHUB_RUN_NUMBER + OFF))
+          TAG="nova-$VC"
+          gh release create "$TAG" "$RUNNER_TEMP/Nova.apk#Nova-$VC.apk" \
+            --title "Nova $VC" --notes "Built from $(git rev-parse --short HEAD) on $(date -u +%Y-%m-%dT%H:%MZ)." \
+            --repo "$GITHUB_REPOSITORY"
+          git rm -q .github/release-request || true
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git add -A
+          git commit -m "factory: release $TAG [skip ci]" || true
+          git push origin HEAD:main || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
