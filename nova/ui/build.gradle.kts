@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "com.nova.ui"
     compileSdk = 37
+    compileSdkMinor = 2
     defaultConfig {
         minSdk = 26
     }
