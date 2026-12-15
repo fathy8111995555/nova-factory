@@ -13,7 +13,7 @@ android {
         applicationId = "com.builder.htmlapp"
         minSdk = 26
         targetSdk = 35
-        versionCode = (System.getenv("VERSION_CODE") ?: "1104103128").toInt()
+        versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt() ?: 1104103128
         versionName = "2.0.0-stage0"
     }
 
