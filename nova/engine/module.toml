@@ -1,0 +1,5 @@
+name = "engine"
+owns = "حدود المحرك: تحميل موديل وتوليد رد، ومفيش حاجة تانية يعرفها التطبيق"
+owner = "nova-engine"
+surface = "InferenceEngine, LoadResult, TokenEvent, Generation"
+status = "interface-only"
