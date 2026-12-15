@@ -55,25 +55,38 @@ val allowedEdges = mapOf(
 tasks.register("checkDeps") {
     doLast {
         var bad = 0
-        val present = rootDir.listFiles { f: File -> f.isDirectory && f.resolve("module.toml").isFile }?.map { ":" + it.name } ?: emptyList()
-        for (mod in present) {
-            if (mod !in allowedEdges.keys) {
+        val projectDirs = subprojects.associate { it.path to it.projectDir }
+        val tomlDirs = rootDir.walkTopDown()
+            .filter { it.isFile && it.name == "module.toml" && !it.path.contains("/build/") && !it.path.contains("/.git/") }
+            .map { it.parentFile.absolutePath }
+            .toSet()
+
+        for ((mod, dir) in projectDirs) {
+            if (dir.absolutePath !in tomlDirs) continue
+            val allowed = allowedEdges[mod]
+            if (allowed == null) {
                 println("UNDECLARED MODULE: $mod has a module.toml but no allowed-edges entry in checkDeps")
                 bad++
                 continue
             }
-            val f = rootDir.resolve(mod.removePrefix(":")).resolve("build.gradle.kts")
+            val f = dir.resolve("build.gradle.kts")
             if (!f.isFile) continue
             Regex("project\\(\"(:[A-Za-z0-9_.-]+)\"\\)").findAll(f.readText()).forEach { m ->
                 val target = m.groupValues[1]
-                if (target !in allowedEdges.getValue(mod)) {
+                if (target !in allowed) {
                     println("FORBIDDEN DEPENDENCY: $mod -> $target")
                     bad++
                 }
             }
         }
+        for (d in tomlDirs) {
+            if (projectDirs.values.none { it.absolutePath == d }) {
+                println("ORPHAN module.toml: $d is not a Gradle project")
+                bad++
+            }
+        }
         if (bad > 0) throw GradleException("dependency rules broken: $bad")
-        println("checkDeps: ok (${present.size} modules)")
+        println("checkDeps: ok (${projectDirs.size} projects)")
     }
 }
 
