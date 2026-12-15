@@ -1,332 +1,152 @@
-build	Assemble	﻿2026-12-15T22:27:08.7493751Z ##[group]Run gradle --version
-build	Assemble	2026-12-15T22:27:08.7494130Z ^[[36;1mgradle --version^[[0m
-build	Assemble	2026-12-15T22:27:08.7494540Z ^[[36;1mgradle --no-daemon -p *** :app:assembleRelease^[[0m
-build	Assemble	2026-12-15T22:27:08.7512209Z shell: /usr/bin/bash -e {0}
-build	Assemble	2026-12-15T22:27:08.7512519Z env:
-build	Assemble	2026-12-15T22:27:08.7512879Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
-build	Assemble	2026-12-15T22:27:08.7513461Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
-build	Assemble	2026-12-15T22:27:08.7513941Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
-build	Assemble	2026-12-15T22:27:08.7514314Z   GRADLE_USER_HOME: /home/runner/.gradle
-build	Assemble	2026-12-15T22:27:08.7514661Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
-build	Assemble	2026-12-15T22:27:08.7515011Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
-build	Assemble	2026-12-15T22:27:08.7515508Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
-build	Assemble	2026-12-15T22:27:08.7516052Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
-build	Assemble	2026-12-15T22:27:08.7516421Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
-build	Assemble	2026-12-15T22:27:08.7516776Z   VERSION_CODE: 
-build	Assemble	2026-12-15T22:27:08.7517044Z   NOVA_KEYSTORE: keystore.jks
-build	Assemble	2026-12-15T22:27:08.7517459Z   KEYSTORE_PASSWORD: ***
-build	Assemble	2026-12-15T22:27:08.7517748Z   KEY_ALIAS: ***
-build	Assemble	2026-12-15T22:27:08.7518078Z   KEY_PASSWORD: ***
-build	Assemble	2026-12-15T22:27:08.7518338Z ##[endgroup]
-build	Assemble	2026-12-15T22:27:09.6781895Z 
-build	Assemble	2026-12-15T22:27:09.6782924Z ------------------------------------------------------------
-build	Assemble	2026-12-15T22:27:09.6802100Z Gradle 9.9.3
-build	Assemble	2026-12-15T22:27:09.6804441Z ------------------------------------------------------------
-build	Assemble	2026-12-15T22:27:09.6821944Z 
-build	Assemble	2026-12-15T22:27:09.6822404Z Build time:    2026-11-27 14:04:14 UTC
-build	Assemble	2026-12-15T22:27:09.6823292Z Revision:      0dd6ee0b627383856db81ba6635c3fc6718160ce
-build	Assemble	2026-12-15T22:27:09.6823913Z 
-build	Assemble	2026-12-15T22:27:09.6824246Z Kotlin:        2.4.21
-build	Assemble	2026-12-15T22:27:09.6824850Z Groovy:        4.0.33
-build	Assemble	2026-12-15T22:27:09.6825473Z Ant:           Apache Ant(TM) version 1.10.17 compiled on April 6 2026
-build	Assemble	2026-12-15T22:27:09.6826260Z Launcher JVM:  17.0.21.1 (Eclipse Adoptium 17.0.21.1+2)
-build	Assemble	2026-12-15T22:27:09.6827257Z Daemon JVM:    /usr/lib/jvm/temurin-17-jdk-amd64 (no Daemon JVM specified, using current Java home)
-build	Assemble	2026-12-15T22:27:09.6828169Z OS:            Linux 7.0.0-1020-azure amd64
-build	Assemble	2026-12-15T22:27:09.6828463Z 
-build	Assemble	2026-12-15T22:27:10.7094306Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-build	Assemble	2026-12-15T22:27:12.2052579Z Daemon will be stopped at the end of the build 
-build	Assemble	2026-12-15T22:27:26.8043864Z > Task :app:preBuild UP-TO-DATE
-build	Assemble	2026-12-15T22:27:26.8082610Z > Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
-build	Assemble	2026-12-15T22:27:26.8109147Z > Task :app:preReleaseBuild UP-TO-DATE
-build	Assemble	2026-12-15T22:27:27.1034896Z > Task :core:compileKotlin UP-TO-DATE
-build	Assemble	2026-12-15T22:27:27.1052480Z > Task :core:compileJava NO-SOURCE
-build	Assemble	2026-12-15T22:27:27.1071318Z > Task :core:processResources NO-SOURCE
-build	Assemble	2026-12-15T22:27:27.1073151Z > Task :core:classes UP-TO-DATE
-build	Assemble	2026-12-15T22:27:27.1099402Z > Task :core:jar UP-TO-DATE
-build	Assemble	2026-12-15T22:27:27.1106034Z > Task :app:mergeReleaseJniLibFolders
-build	Assemble	2026-12-15T22:27:27.1106974Z > Task :ui:preBuild UP-TO-DATE
-build	Assemble	2026-12-15T22:27:27.1107734Z > Task :ui:preReleaseBuild UP-TO-DATE
-build	Assemble	2026-12-15T22:27:27.2032930Z > Task :ui:mergeReleaseJniLibFolders
-build	Assemble	2026-12-15T22:27:27.2093237Z > Task :ui:mergeReleaseNativeLibs NO-SOURCE
-build	Assemble	2026-12-15T22:27:27.2118970Z > Task :ui:copyReleaseJniLibsProjectOnly
-build	Assemble	2026-12-15T22:27:27.2152375Z > Task :ui:generateReleaseResources
-build	Assemble	2026-12-15T22:27:27.5020771Z > Task :ui:packageReleaseResources
-build	Assemble	2026-12-15T22:27:27.5033891Z > Task :ui:processReleaseNavigationResources
-build	Assemble	2026-12-15T22:27:29.4024115Z > Task :ui:parseReleaseLocalResources
-build	Assemble	2026-12-15T22:27:29.4082341Z > Task :ui:generateReleaseRFile
-build	Assemble	2026-12-15T22:27:39.3022821Z > Task :app:mergeReleaseNativeLibs
-build	Assemble	2026-12-15T22:27:41.1041097Z 
-build	Assemble	2026-12-15T22:27:41.1077268Z > Task :app:stripReleaseDebugSymbols
-build	Assemble	2026-12-15T22:27:41.1079348Z Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
-build	Assemble	2026-12-15T22:27:41.1111737Z 
-build	Assemble	2026-12-15T22:27:41.1132630Z > Task :app:extractReleaseNativeSymbolTables
-build	Assemble	2026-12-15T22:27:41.1155232Z > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
-build	Assemble	2026-12-15T22:27:44.2025275Z > Task :ui:javaPreCompileRelease
-build	Assemble	2026-12-15T22:27:47.5027292Z > Task :app:checkReleaseDuplicateClasses
-build	Assemble	2026-12-15T22:27:47.5052137Z > Task :app:generateReleaseResources
-build	Assemble	2026-12-15T22:27:47.7052549Z > Task :app:packageReleaseResources
-build	Assemble	2026-12-15T22:27:48.0050484Z > Task :app:processReleaseNavigationResources
-build	Assemble	2026-12-15T22:27:48.1024801Z > Task :app:parseReleaseLocalResources
-build	Assemble	2026-12-15T22:27:48.1043409Z > Task :app:generateReleaseRFile
-build	Assemble	2026-12-15T22:27:48.2038356Z > Task :app:javaPreCompileRelease FROM-CACHE
-build	Assemble	2026-12-15T22:27:48.3032563Z > Task :ui:writeReleaseAarMetadata
-build	Assemble	2026-12-15T22:27:48.6062720Z > Task :app:checkReleaseAarMetadata FAILED
-build	Assemble	2026-12-15T22:27:54.6022509Z > Task :ui:compileReleaseKotlin
-build	Assemble	2026-12-15T22:27:54.6042442Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_8-1797373634656.json
-build	Assemble	2026-12-15T22:27:54.7042014Z 
-build	Assemble	2026-12-15T22:27:54.7087380Z FAILURE: Build failed with an exception.
-build	Assemble	2026-12-15T22:27:54.7090644Z 
-build	Assemble	2026-12-15T22:27:54.7091232Z * What went wrong:
-build	Assemble	2026-12-15T22:27:54.7092805Z Execution failed for task ':app:checkReleaseAarMetadata' (registered by plugin 'com.android.internal.application').
-build	Assemble	2026-12-15T22:27:54.7094569Z > A failure occurred while executing com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction
-build	Assemble	2026-12-15T22:27:54.7132187Z    > 16 issues were found when checking AAR metadata:
-build	Assemble	2026-12-15T22:27:54.7162102Z      
-build	Assemble	2026-12-15T22:27:54.7202711Z        1.  Dependency 'androidx.compose.material3:material3-ripple-android:1.5.0' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7222282Z            depend on it to compile against version 37 or later of the
-build	Assemble	2026-12-15T22:27:54.7242148Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7272100Z      
-build	Assemble	2026-12-15T22:27:54.7292140Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7306088Z      
-build	Assemble	2026-12-15T22:27:54.7332375Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7333328Z 24 actionable tasks: 21 executed, 1 from cache, 2 up-to-date
-build	Assemble	2026-12-15T22:27:54.7377151Z            of at least 37, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7413833Z      
-build	Assemble	2026-12-15T22:27:54.7422360Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7443064Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7462303Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7488375Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7526243Z            on).
-build	Assemble	2026-12-15T22:27:54.7527083Z      
-build	Assemble	2026-12-15T22:27:54.7557635Z        2.  Dependency 'androidx.compose.material3:material3-android:1.5.0' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7575179Z            depend on it to compile against version 37 or later of the
-build	Assemble	2026-12-15T22:27:54.7608477Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7609235Z      
-build	Assemble	2026-12-15T22:27:54.7610806Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7612033Z      
-build	Assemble	2026-12-15T22:27:54.7612883Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7614212Z            of at least 37, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7614927Z      
-build	Assemble	2026-12-15T22:27:54.7615706Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7616867Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7617984Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7619047Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7620225Z            on).
-build	Assemble	2026-12-15T22:27:54.7620800Z      
-build	Assemble	2026-12-15T22:27:54.7622049Z        3.  Dependency 'androidx.compose.foundation:foundation-android:1.13.1' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7623717Z            depend on it to compile against version 37.1 or later of the
-build	Assemble	2026-12-15T22:27:54.7624648Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7625292Z      
-build	Assemble	2026-12-15T22:27:54.7625986Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7626846Z      
-build	Assemble	2026-12-15T22:27:54.7627648Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7628662Z            of at least 37.1, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7629426Z      
-build	Assemble	2026-12-15T22:27:54.7630198Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7631336Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7641002Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7689748Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7695526Z            on).
-build	Assemble	2026-12-15T22:27:54.7696189Z      
-build	Assemble	2026-12-15T22:27:54.7697459Z        4.  Dependency 'androidx.compose.animation:animation-android:1.13.1' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7699097Z            depend on it to compile against version 37.1 or later of the
-build	Assemble	2026-12-15T22:27:54.7700020Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7700690Z      
-build	Assemble	2026-12-15T22:27:54.7701369Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7702728Z      
-build	Assemble	2026-12-15T22:27:54.7703639Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7704781Z            of at least 37.1, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7705631Z      
-build	Assemble	2026-12-15T22:27:54.7706443Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7707645Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7708835Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7709954Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7711049Z            on).
-build	Assemble	2026-12-15T22:27:54.7712206Z      
-build	Assemble	2026-12-15T22:27:54.7713769Z        5.  Dependency 'androidx.compose.foundation:foundation-layout-android:1.13.1' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7715772Z            depend on it to compile against version 37.1 or later of the
-build	Assemble	2026-12-15T22:27:54.7717791Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7720058Z      
-build	Assemble	2026-12-15T22:27:54.7720778Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7721794Z      
-build	Assemble	2026-12-15T22:27:54.7722751Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7723909Z            of at least 37.1, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7724790Z      
-build	Assemble	2026-12-15T22:27:54.7725703Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7726977Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7728251Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7729443Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7733045Z            on).
-build	Assemble	2026-12-15T22:27:54.7738309Z      
-build	Assemble	2026-12-15T22:27:54.7739502Z        6.  Dependency 'androidx.compose.animation:animation-core-android:1.13.1' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7740993Z            depend on it to compile against version 37 or later of the
-build	Assemble	2026-12-15T22:27:54.7742136Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7743060Z      
-build	Assemble	2026-12-15T22:27:54.7743871Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7744965Z      
-build	Assemble	2026-12-15T22:27:54.7745792Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7746774Z            of at least 37, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7747475Z      
-build	Assemble	2026-12-15T22:27:54.7748287Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7749527Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7750632Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7752071Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7753015Z            on).
-build	Assemble	2026-12-15T22:27:54.7753614Z      
-build	Assemble	2026-12-15T22:27:54.7754685Z        7.  Dependency 'androidx.compose.ui:ui-graphics-android:1.13.1' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7756049Z            depend on it to compile against version 37 or later of the
-build	Assemble	2026-12-15T22:27:54.7756963Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7784655Z      
-build	Assemble	2026-12-15T22:27:54.7791080Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7792170Z      
-build	Assemble	2026-12-15T22:27:54.7793003Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7794020Z            of at least 37, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7794792Z      
-build	Assemble	2026-12-15T22:27:54.7795583Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7796731Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7797871Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7798985Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7799915Z            on).
-build	Assemble	2026-12-15T22:27:54.7800513Z      
-build	Assemble	2026-12-15T22:27:54.7801722Z        8.  Dependency 'androidx.compose.ui:ui-text-android:1.13.1' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7803093Z            depend on it to compile against version 37 or later of the
-build	Assemble	2026-12-15T22:27:54.7803992Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7804649Z      
-build	Assemble	2026-12-15T22:27:54.7805324Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7806141Z      
-build	Assemble	2026-12-15T22:27:54.7806948Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7807947Z            of at least 37, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7808678Z      
-build	Assemble	2026-12-15T22:27:54.7809424Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7810526Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7811886Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7813120Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7814055Z            on).
-build	Assemble	2026-12-15T22:27:54.7814726Z      
-build	Assemble	2026-12-15T22:27:54.7815996Z        9.  Dependency 'androidx.navigationevent:navigationevent-android:1.1.0' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7817604Z            depend on it to compile against version 36 or later of the
-build	Assemble	2026-12-15T22:27:54.7818596Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7819310Z      
-build	Assemble	2026-12-15T22:27:54.7820075Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7821071Z      
-build	Assemble	2026-12-15T22:27:54.7822085Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7827139Z            of at least 36, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7827922Z      
-build	Assemble	2026-12-15T22:27:54.7828703Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7829859Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7830982Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7832342Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7833593Z            on).
-build	Assemble	2026-12-15T22:27:54.7834225Z      
-build	Assemble	2026-12-15T22:27:54.7835457Z       10.  Dependency 'androidx.navigationevent:navigationevent-compose-android:1.1.0' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7837021Z            depend on it to compile against version 36 or later of the
-build	Assemble	2026-12-15T22:27:54.7837948Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7838609Z      
-build	Assemble	2026-12-15T22:27:54.7839324Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7840111Z      
-build	Assemble	2026-12-15T22:27:54.7840867Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7841985Z            of at least 36, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7842682Z      
-build	Assemble	2026-12-15T22:27:54.7843430Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7844845Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7846046Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7847153Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7848097Z            on).
-build	Assemble	2026-12-15T22:27:54.7848694Z      
-build	Assemble	2026-12-15T22:27:54.7849757Z       11.  Dependency 'androidx.compose.ui:ui-android:1.13.1' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7851060Z            depend on it to compile against version 37.1 or later of the
-build	Assemble	2026-12-15T22:27:54.7852298Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7853001Z      
-build	Assemble	2026-12-15T22:27:54.7853635Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7854397Z      
-build	Assemble	2026-12-15T22:27:54.7855167Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7856216Z            of at least 37.1, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7857022Z      
-build	Assemble	2026-12-15T22:27:54.7857805Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7858974Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7860124Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7861306Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7862473Z            on).
-build	Assemble	2026-12-15T22:27:54.7863065Z      
-build	Assemble	2026-12-15T22:27:54.7863994Z       12.  Dependency 'androidx.activity:activity-ktx:1.12.2' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7865338Z            depend on it to compile against version 36 or later of the
-build	Assemble	2026-12-15T22:27:54.7866230Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7866911Z      
-build	Assemble	2026-12-15T22:27:54.7867577Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7868347Z      
-build	Assemble	2026-12-15T22:27:54.7869090Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7870047Z            of at least 36, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7870764Z      
-build	Assemble	2026-12-15T22:27:54.7871680Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7872802Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7873909Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7874986Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7875894Z            on).
-build	Assemble	2026-12-15T22:27:54.7876451Z      
-build	Assemble	2026-12-15T22:27:54.7877643Z       13.  Dependency 'androidx.activity:activity:1.12.2' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7878901Z            depend on it to compile against version 36 or later of the
-build	Assemble	2026-12-15T22:27:54.7879790Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7880431Z      
-build	Assemble	2026-12-15T22:27:54.7881083Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7882065Z      
-build	Assemble	2026-12-15T22:27:54.7883224Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7884298Z            of at least 36, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7885088Z      
-build	Assemble	2026-12-15T22:27:54.7885905Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7887088Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7888249Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7889392Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7890350Z            on).
-build	Assemble	2026-12-15T22:27:54.7890972Z      
-build	Assemble	2026-12-15T22:27:54.7892317Z       14.  Dependency 'androidx.activity:activity-compose:1.12.2' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7893731Z            depend on it to compile against version 36 or later of the
-build	Assemble	2026-12-15T22:27:54.7894677Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7895395Z      
-build	Assemble	2026-12-15T22:27:54.7896144Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7897018Z      
-build	Assemble	2026-12-15T22:27:54.7897787Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7898819Z            of at least 36, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7899564Z      
-build	Assemble	2026-12-15T22:27:54.7900367Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7901791Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7903007Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7904158Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7905135Z            on).
-build	Assemble	2026-12-15T22:27:54.7905765Z      
-build	Assemble	2026-12-15T22:27:54.7906714Z       15.  Dependency 'androidx.core:core-ktx:1.19.0' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7907943Z            depend on it to compile against version 37 or later of the
-build	Assemble	2026-12-15T22:27:54.7908893Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7909546Z      
-build	Assemble	2026-12-15T22:27:54.7910334Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7911139Z      
-build	Assemble	2026-12-15T22:27:54.7912137Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7913131Z            of at least 37, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7913862Z      
-build	Assemble	2026-12-15T22:27:54.7914639Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7915770Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7916824Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7917840Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7918716Z            on).
-build	Assemble	2026-12-15T22:27:54.7919307Z      
-build	Assemble	2026-12-15T22:27:54.7920176Z       16.  Dependency 'androidx.core:core:1.19.0' requires libraries and applications that
-build	Assemble	2026-12-15T22:27:54.7921351Z            depend on it to compile against version 37 or later of the
-build	Assemble	2026-12-15T22:27:54.7922445Z            Android APIs.
-build	Assemble	2026-12-15T22:27:54.7923143Z      
-build	Assemble	2026-12-15T22:27:54.7923840Z            :app is currently compiled against android-35.
-build	Assemble	2026-12-15T22:27:54.7924684Z      
-build	Assemble	2026-12-15T22:27:54.7925508Z            Recommended action: Update this project to use a newer compileSdk
-build	Assemble	2026-12-15T22:27:54.7926514Z            of at least 37, for example 37.2.
-build	Assemble	2026-12-15T22:27:54.7927272Z      
-build	Assemble	2026-12-15T22:27:54.7928461Z            Note that updating a library or application's compileSdk (which
-build	Assemble	2026-12-15T22:27:54.7929587Z            allows newer APIs to be used) can be done separately from updating
-build	Assemble	2026-12-15T22:27:54.7930704Z            targetSdk (which opts the app in to new runtime behavior) and
-build	Assemble	2026-12-15T22:27:54.7932038Z            minSdk (which determines which devices the app can be installed
-build	Assemble	2026-12-15T22:27:54.7932980Z            on).
-build	Assemble	2026-12-15T22:27:54.7933651Z 
-build	Assemble	2026-12-15T22:27:54.7934094Z * Try:
-build	Assemble	2026-12-15T22:27:54.7934772Z > Run with --stacktrace option to get the stack trace.
-build	Assemble	2026-12-15T22:27:54.7935707Z > Run with --info or --debug option to get more log output.
-build	Assemble	2026-12-15T22:27:54.7936788Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
-build	Assemble	2026-12-15T22:27:54.7937861Z > Get more help at https://help.gradle.org.
-build	Assemble	2026-12-15T22:27:54.7938448Z 
-build	Assemble	2026-12-15T22:27:54.7938904Z BUILD FAILED in 44s
-build	Assemble	2026-12-15T22:27:55.2688577Z ##[error]Process completed with exit code 1.
+build	Assemble	﻿2026-12-15T22:34:07.7731447Z ##[group]Run gradle --version
+build	Assemble	2026-12-15T22:34:07.7731841Z ^[[36;1mgradle --version^[[0m
+build	Assemble	2026-12-15T22:34:07.7732263Z ^[[36;1mgradle --no-daemon -p *** :app:assembleRelease^[[0m
+build	Assemble	2026-12-15T22:34:07.7749592Z shell: /usr/bin/bash -e {0}
+build	Assemble	2026-12-15T22:34:07.7749923Z env:
+build	Assemble	2026-12-15T22:34:07.7750305Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Assemble	2026-12-15T22:34:07.7750886Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Assemble	2026-12-15T22:34:07.7751401Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Assemble	2026-12-15T22:34:07.7751788Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Assemble	2026-12-15T22:34:07.7752179Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Assemble	2026-12-15T22:34:07.7752546Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Assemble	2026-12-15T22:34:07.7753058Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Assemble	2026-12-15T22:34:07.7753621Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Assemble	2026-12-15T22:34:07.7754023Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Assemble	2026-12-15T22:34:07.7754395Z   VERSION_CODE: 
+build	Assemble	2026-12-15T22:34:07.7754671Z   NOVA_KEYSTORE: keystore.jks
+build	Assemble	2026-12-15T22:34:07.7755088Z   KEYSTORE_PASSWORD: ***
+build	Assemble	2026-12-15T22:34:07.7755385Z   KEY_ALIAS: ***
+build	Assemble	2026-12-15T22:34:07.7770659Z   KEY_PASSWORD: ***
+build	Assemble	2026-12-15T22:34:07.7771144Z ##[endgroup]
+build	Assemble	2026-12-15T22:34:08.7496992Z 
+build	Assemble	2026-12-15T22:34:08.7498093Z ------------------------------------------------------------
+build	Assemble	2026-12-15T22:34:08.7517079Z Gradle 9.9.3
+build	Assemble	2026-12-15T22:34:08.7520529Z ------------------------------------------------------------
+build	Assemble	2026-12-15T22:34:08.7538390Z 
+build	Assemble	2026-12-15T22:34:08.7557295Z Build time:    2026-11-27 14:04:14 UTC
+build	Assemble	2026-12-15T22:34:08.7567422Z Revision:      0dd6ee0b627383856db81ba6635c3fc6718160ce
+build	Assemble	2026-12-15T22:34:08.7568136Z 
+build	Assemble	2026-12-15T22:34:08.7568600Z Kotlin:        2.4.21
+build	Assemble	2026-12-15T22:34:08.7569245Z Groovy:        4.0.33
+build	Assemble	2026-12-15T22:34:08.7570895Z Ant:           Apache Ant(TM) version 1.10.17 compiled on April 6 2026
+build	Assemble	2026-12-15T22:34:08.7571840Z Launcher JVM:  17.0.21.1 (Eclipse Adoptium 17.0.21.1+2)
+build	Assemble	2026-12-15T22:34:08.7573004Z Daemon JVM:    /usr/lib/jvm/temurin-17-jdk-amd64 (no Daemon JVM specified, using current Java home)
+build	Assemble	2026-12-15T22:34:08.7574066Z OS:            Linux 7.0.0-1020-azure amd64
+build	Assemble	2026-12-15T22:34:08.7574601Z 
+build	Assemble	2026-12-15T22:34:09.7888855Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+build	Assemble	2026-12-15T22:34:11.2824005Z Daemon will be stopped at the end of the build 
+build	Assemble	2026-12-15T22:34:26.1868224Z > Task :app:preBuild UP-TO-DATE
+build	Assemble	2026-12-15T22:34:26.1905783Z > Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+build	Assemble	2026-12-15T22:34:26.1929355Z > Task :app:preReleaseBuild UP-TO-DATE
+build	Assemble	2026-12-15T22:34:26.4837479Z > Task :app:mergeReleaseJniLibFolders
+build	Assemble	2026-12-15T22:34:26.4838730Z > Task :ui:preBuild UP-TO-DATE
+build	Assemble	2026-12-15T22:34:26.4857263Z > Task :ui:preReleaseBuild UP-TO-DATE
+build	Assemble	2026-12-15T22:34:26.4877012Z > Task :core:compileKotlin UP-TO-DATE
+build	Assemble	2026-12-15T22:34:26.4897125Z > Task :core:compileJava NO-SOURCE
+build	Assemble	2026-12-15T22:34:26.4914978Z > Task :ui:mergeReleaseJniLibFolders
+build	Assemble	2026-12-15T22:34:26.4929012Z > Task :ui:mergeReleaseNativeLibs NO-SOURCE
+build	Assemble	2026-12-15T22:34:26.4929959Z > Task :core:processResources NO-SOURCE
+build	Assemble	2026-12-15T22:34:26.4930767Z > Task :core:classes UP-TO-DATE
+build	Assemble	2026-12-15T22:34:26.5814062Z > Task :core:jar UP-TO-DATE
+build	Assemble	2026-12-15T22:34:26.5845118Z > Task :ui:copyReleaseJniLibsProjectOnly
+build	Assemble	2026-12-15T22:34:26.6827408Z > Task :ui:generateReleaseResources
+build	Assemble	2026-12-15T22:34:26.7817607Z > Task :ui:packageReleaseResources
+build	Assemble	2026-12-15T22:34:26.7834767Z > Task :ui:processReleaseNavigationResources
+build	Assemble	2026-12-15T22:34:28.7804565Z > Task :ui:parseReleaseLocalResources
+build	Assemble	2026-12-15T22:34:28.8819117Z > Task :ui:generateReleaseRFile
+build	Assemble	2026-12-15T22:34:38.9824428Z > Task :app:mergeReleaseNativeLibs
+build	Assemble	2026-12-15T22:34:40.5856953Z 
+build	Assemble	2026-12-15T22:34:40.5865967Z > Task :app:stripReleaseDebugSymbols
+build	Assemble	2026-12-15T22:34:40.5898130Z Unable to strip the following libraries, packaging them as they are: libandroidx.graphics.path.so. Run with --info option to learn more.
+build	Assemble	2026-12-15T22:34:40.5936249Z 
+build	Assemble	2026-12-15T22:34:40.5946127Z > Task :app:extractReleaseNativeSymbolTables
+build	Assemble	2026-12-15T22:34:40.5969580Z > Task :app:mergeReleaseNativeDebugMetadata NO-SOURCE
+build	Assemble	2026-12-15T22:34:43.7837741Z > Task :ui:javaPreCompileRelease
+build	Assemble	2026-12-15T22:34:47.3847799Z > Task :app:checkReleaseDuplicateClasses
+build	Assemble	2026-12-15T22:34:47.3877394Z > Task :app:generateReleaseResources
+build	Assemble	2026-12-15T22:34:47.4808968Z > Task :app:packageReleaseResources
+build	Assemble	2026-12-15T22:34:47.9807665Z > Task :app:processReleaseNavigationResources
+build	Assemble	2026-12-15T22:34:48.0877696Z > Task :app:parseReleaseLocalResources
+build	Assemble	2026-12-15T22:34:48.0902608Z > Task :app:generateReleaseRFile
+build	Assemble	2026-12-15T22:34:48.1814264Z > Task :app:javaPreCompileRelease FROM-CACHE
+build	Assemble	2026-12-15T22:34:48.2867774Z > Task :ui:writeReleaseAarMetadata
+build	Assemble	2026-12-15T22:34:48.5835158Z > Task :app:checkReleaseAarMetadata FAILED
+build	Assemble	2026-12-15T22:34:54.3816814Z > Task :ui:compileReleaseKotlin
+build	Assemble	2026-12-15T22:34:54.4828150Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_8-1797374053750.json
+build	Assemble	2026-12-15T22:34:54.5831791Z 
+build	Assemble	2026-12-15T22:34:54.5867937Z FAILURE: Build failed with an exception.
+build	Assemble	2026-12-15T22:34:54.5916908Z 
+build	Assemble	2026-12-15T22:34:54.5917678Z 24 actionable tasks: 21 executed, 1 from cache, 2 up-to-date
+build	Assemble	2026-12-15T22:34:54.5937192Z * What went wrong:
+build	Assemble	2026-12-15T22:34:54.5957993Z Execution failed for task ':app:checkReleaseAarMetadata' (registered by plugin 'com.android.internal.application').
+build	Assemble	2026-12-15T22:34:54.5997984Z > A failure occurred while executing com.android.build.gradle.internal.tasks.CheckAarMetadataWorkAction
+build	Assemble	2026-12-15T22:34:54.6017272Z    > 4 issues were found when checking AAR metadata:
+build	Assemble	2026-12-15T22:34:54.6047091Z      
+build	Assemble	2026-12-15T22:34:54.6064687Z        1.  Dependency 'androidx.compose.foundation:foundation-android:1.13.1' requires libraries and applications that
+build	Assemble	2026-12-15T22:34:54.6067028Z            depend on it to compile against version 37.1 or later of the
+build	Assemble	2026-12-15T22:34:54.6084991Z            Android APIs.
+build	Assemble	2026-12-15T22:34:54.6107038Z      
+build	Assemble	2026-12-15T22:34:54.6127175Z            :app is currently compiled against android-37.0.
+build	Assemble	2026-12-15T22:34:54.6128023Z      
+build	Assemble	2026-12-15T22:34:54.6147294Z            Recommended action: Update this project to use a newer compileSdk
+build	Assemble	2026-12-15T22:34:54.6167035Z            of at least 37.1, for example 37.2.
+build	Assemble	2026-12-15T22:34:54.6187003Z      
+build	Assemble	2026-12-15T22:34:54.6187818Z            Note that updating a library or application's compileSdk (which
+build	Assemble	2026-12-15T22:34:54.6207384Z            allows newer APIs to be used) can be done separately from updating
+build	Assemble	2026-12-15T22:34:54.6217255Z            targetSdk (which opts the app in to new runtime behavior) and
+build	Assemble	2026-12-15T22:34:54.6228118Z            minSdk (which determines which devices the app can be installed
+build	Assemble	2026-12-15T22:34:54.6247199Z            on).
+build	Assemble	2026-12-15T22:34:54.6254797Z      
+build	Assemble	2026-12-15T22:34:54.6255964Z        2.  Dependency 'androidx.compose.animation:animation-android:1.13.1' requires libraries and applications that
+build	Assemble	2026-12-15T22:34:54.6257591Z            depend on it to compile against version 37.1 or later of the
+build	Assemble	2026-12-15T22:34:54.6266904Z            Android APIs.
+build	Assemble	2026-12-15T22:34:54.6306384Z      
+build	Assemble	2026-12-15T22:34:54.6307814Z            :app is currently compiled against android-37.0.
+build	Assemble	2026-12-15T22:34:54.6310785Z      
+build	Assemble	2026-12-15T22:34:54.6311636Z            Recommended action: Update this project to use a newer compileSdk
+build	Assemble	2026-12-15T22:34:54.6317089Z            of at least 37.1, for example 37.2.
+build	Assemble	2026-12-15T22:34:54.6318198Z      
+build	Assemble	2026-12-15T22:34:54.6319233Z            Note that updating a library or application's compileSdk (which
+build	Assemble	2026-12-15T22:34:54.6320761Z            allows newer APIs to be used) can be done separately from updating
+build	Assemble	2026-12-15T22:34:54.6322225Z            targetSdk (which opts the app in to new runtime behavior) and
+build	Assemble	2026-12-15T22:34:54.6330004Z            minSdk (which determines which devices the app can be installed
+build	Assemble	2026-12-15T22:34:54.6331427Z            on).
+build	Assemble	2026-12-15T22:34:54.6332006Z      
+build	Assemble	2026-12-15T22:34:54.6333110Z        3.  Dependency 'androidx.compose.foundation:foundation-layout-android:1.13.1' requires libraries and applications that
+build	Assemble	2026-12-15T22:34:54.6334555Z            depend on it to compile against version 37.1 or later of the
+build	Assemble	2026-12-15T22:34:54.6335452Z            Android APIs.
+build	Assemble	2026-12-15T22:34:54.6336083Z      
+build	Assemble	2026-12-15T22:34:54.6337566Z            :app is currently compiled against android-37.0.
+build	Assemble	2026-12-15T22:34:54.6344490Z      
+build	Assemble	2026-12-15T22:34:54.6345302Z            Recommended action: Update this project to use a newer compileSdk
+build	Assemble	2026-12-15T22:34:54.6346235Z            of at least 37.1, for example 37.2.
+build	Assemble	2026-12-15T22:34:54.6347238Z      
+build	Assemble	2026-12-15T22:34:54.6347971Z            Note that updating a library or application's compileSdk (which
+build	Assemble	2026-12-15T22:34:54.6349055Z            allows newer APIs to be used) can be done separately from updating
+build	Assemble	2026-12-15T22:34:54.6350055Z            targetSdk (which opts the app in to new runtime behavior) and
+build	Assemble	2026-12-15T22:34:54.6351053Z            minSdk (which determines which devices the app can be installed
+build	Assemble	2026-12-15T22:34:54.6351878Z            on).
+build	Assemble	2026-12-15T22:34:54.6352424Z      
+build	Assemble	2026-12-15T22:34:54.6353313Z        4.  Dependency 'androidx.compose.ui:ui-android:1.13.1' requires libraries and applications that
+build	Assemble	2026-12-15T22:34:54.6354402Z            depend on it to compile against version 37.1 or later of the
+build	Assemble	2026-12-15T22:34:54.6355180Z            Android APIs.
+build	Assemble	2026-12-15T22:34:54.6355785Z      
+build	Assemble	2026-12-15T22:34:54.6356934Z            :app is currently compiled against android-37.0.
+build	Assemble	2026-12-15T22:34:54.6358072Z      
+build	Assemble	2026-12-15T22:34:54.6358940Z            Recommended action: Update this project to use a newer compileSdk
+build	Assemble	2026-12-15T22:34:54.6360219Z            of at least 37.1, for example 37.2.
+build	Assemble	2026-12-15T22:34:54.6360992Z      
+build	Assemble	2026-12-15T22:34:54.6361843Z            Note that updating a library or application's compileSdk (which
+build	Assemble	2026-12-15T22:34:54.6362970Z            allows newer APIs to be used) can be done separately from updating
+build	Assemble	2026-12-15T22:34:54.6364078Z            targetSdk (which opts the app in to new runtime behavior) and
+build	Assemble	2026-12-15T22:34:54.6365141Z            minSdk (which determines which devices the app can be installed
+build	Assemble	2026-12-15T22:34:54.6366008Z            on).
+build	Assemble	2026-12-15T22:34:54.6366594Z 
+build	Assemble	2026-12-15T22:34:54.6367006Z * Try:
+build	Assemble	2026-12-15T22:34:54.6367681Z > Run with --stacktrace option to get the stack trace.
+build	Assemble	2026-12-15T22:34:54.6368595Z > Run with --info or --debug option to get more log output.
+build	Assemble	2026-12-15T22:34:54.6369651Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+build	Assemble	2026-12-15T22:34:54.6370677Z > Get more help at https://help.gradle.org.
+build	Assemble	2026-12-15T22:34:54.6371248Z 
+build	Assemble	2026-12-15T22:34:54.6371597Z BUILD FAILED in 45s
+build	Assemble	2026-12-15T22:34:55.1169577Z ##[error]Process completed with exit code 1.
