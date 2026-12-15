@@ -1,8 +1,10 @@
 name: release
-# Push-triggered release: commit .github/release-request and this builds, signs and publishes.
+# A manual dispatch builds a private review artifact without publishing.
+# A push touching .github/release-request remains the separately approved release path.
 # The signing key is generated here on the first run and kept in this private repo, so the
 # build never needs repository secrets.
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -250,11 +252,22 @@ jobs:
           PY
           ls -la app/src/main/assets/eg_table.tsv.gz app/src/main/assets/arz-front.zip app/src/main/python
 
+      - name: Choose release version once
+        run: |
+          set -euo pipefail
+          # Actual signed manifest versionCode of nova-1104, not its release tag.
+          # Do not share a counter with build-native.yml or the legacy OTA workflow.
+          FLOOR=1104103102
+          MAX=2100000000
+          [[ "$GITHUB_RUN_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "::error::Invalid release run number"; exit 1; }
+          VC=$((FLOOR + GITHUB_RUN_NUMBER))
+          (( VC > FLOOR && VC <= MAX )) || { echo "::error::Version code outside allowed recovery range"; exit 1; }
+          echo "NOVA_VERSION_CODE=$VC" >> "$GITHUB_ENV"
+
       - name: Inject app content
         run: |
           set -e
-          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
-          VC=$((GITHUB_RUN_NUMBER + OFF))
+          VC=${NOVA_VERSION_CODE:?missing release version}
           echo "versionCode $VC"
           rm -rf app/src/main/assets/www && mkdir -p app/src/main/assets/www
           cp -r ai-agent/. app/src/main/assets/www/
@@ -264,15 +277,23 @@ jobs:
           fi
           sed -i "s/__APP_NAME__/Nova/" app/src/main/AndroidManifest.xml
           sed -i "s/__PACKAGE_NAME__/com.fathyoman.aiagent/" app/build.gradle
-          sed -i -E "s/^([[:space:]]*versionCode )[0-9]+/\1$VC/" app/build.gradle
+          python3 - "$VC" <<'PYVERSION'
+          from pathlib import Path
+          import re, sys
+          p = Path('app/build.gradle')
+          text, count = re.subn(r'^([ \t]*versionCode[ \t]+)[0-9]+[ \t]*$',
+                                lambda m: m[1] + sys.argv[1], p.read_text(), flags=re.M)
+          if count != 1:
+              raise SystemExit(f'Expected one versionCode assignment, found {count}')
+          p.write_text(text)
+          PYVERSION
           mkdir -p app/src/main/res/drawable
           if [ -f ai-agent/icon.png ]; then cp ai-agent/icon.png app/src/main/res/drawable/app_icon.png; fi
 
       - name: Build
         run: |
           set -e
-          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
-          VC=$((GITHUB_RUN_NUMBER + OFF))
+          VC=${NOVA_VERSION_CODE:?missing release version}
           gradle --no-daemon -Dnova.currentVersionCode=$VC assembleRelease
 
       - name: Sign and verify
@@ -282,17 +303,31 @@ jobs:
           BT="$ANDROID_HOME/build-tools/34.0.0"
           "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/signed.apk"
           "$BT/apksigner" sign --ks "$RUNNER_TEMP/keystore.jks" --ks-pass pass:"$KEYSTORE_PASSWORD" --key-pass pass:"$KEY_PASSWORD" --ks-key-alias "$KEY_ALIAS" "$RUNNER_TEMP/signed.apk"
-          "$BT/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk"
-          PKG=$("$BT/aapt2" dump packagename "$RUNNER_TEMP/signed.apk")
-          echo "package: $PKG"
+          SIGNING=$("$BT/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk")
+          CERT=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$SIGNING")
+          test "$CERT" = "a4bd77f9cbddf22598d79b0bb89b9fda166c35ee8996029f33f9ce8c6d375266"
+          BADGING=$("$BT/aapt2" dump badging "$RUNNER_TEMP/signed.apk")
+          PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$BADGING")
+          ACTUAL=$(sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" <<< "$BADGING")
+          echo "Package=$PKG manifest_versionCode=$ACTUAL signer=$CERT"
           test "$PKG" = "com.fathyoman.aiagent"
+          test "$ACTUAL" = "${NOVA_VERSION_CODE:?missing release version}"
           cp "$RUNNER_TEMP/signed.apk" "$RUNNER_TEMP/Nova.apk"
 
+      - name: Save private review APK without publishing
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-review-${{ env.NOVA_VERSION_CODE }}
+          path: ${{ runner.temp }}/Nova.apk
+          if-no-files-found: error
+          retention-days: 2
+
       - name: Publish the release
+        if: github.event_name == 'push'
         run: |
           set -e
-          OFF=$(sed -n 's/^nova.versionCodeOffset=//p' gradle.properties)
-          VC=$((GITHUB_RUN_NUMBER + OFF))
+          VC=${NOVA_VERSION_CODE:?missing release version}
           TAG="nova-$VC"
           gh release create "$TAG" "$RUNNER_TEMP/Nova.apk#Nova-$VC.apk" \
             --title "Nova $VC" --notes "Built from $(git rev-parse --short HEAD) on $(date -u +%Y-%m-%dT%H:%MZ)." \
