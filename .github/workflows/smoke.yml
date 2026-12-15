@@ -10,21 +10,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: echo
-        run: echo "smoke ok"
-      - name: Fetch the failed nova-build log
+      - name: Wait for nova-build then capture its log
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          set -x
+          sleep 10
           RID=$(gh run list -R "$GITHUB_REPOSITORY" --workflow=nova.yml --limit 1 --json databaseId -q '.[0].databaseId')
           echo "run id: $RID"
+          gh run watch -R "$GITHUB_REPOSITORY" "$RID" --exit-status > /dev/null 2>&1 || true
           gh run view -R "$GITHUB_REPOSITORY" "$RID" --log-failed > failed.txt 2>&1 || true
-          gh run view -R "$GITHUB_REPOSITORY" "$RID" --log > full.txt 2>&1 || true
-          wc -l failed.txt full.txt
-          head -80 failed.txt
+          wc -l failed.txt
+          head -60 failed.txt
           git config user.email "bot@nova"
           git config user.name "nova bot"
-          git add failed.txt full.txt
-          git commit -m "diag: nova-build log capture" || true
+          git add -A failed.txt
+          git commit -m "diag: nova-build failed log" || true
           git push || true
