@@ -1,0 +1,5 @@
+name = "ui"
+owns = "الشاشة: بترسم الحالة وبس"
+owner = "nova-ui"
+surface = "StatusScreen"
+status = "ready"
