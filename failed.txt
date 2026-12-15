@@ -1,0 +1,18 @@
+gates	Android SDK	﻿2026-12-15T23:41:49.7471477Z ##[group]Run set -euo pipefail
+gates	Android SDK	2026-12-15T23:41:49.7471809Z ^[[36;1mset -euo pipefail^[[0m
+gates	Android SDK	2026-12-15T23:41:49.7472065Z ^[[36;1mecho "ANDROID_HOME=${ANDROID_HOME:-unset}"^[[0m
+gates	Android SDK	2026-12-15T23:41:49.7472426Z ^[[36;1mSDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"^[[0m
+gates	Android SDK	2026-12-15T23:41:49.7472897Z ^[[36;1mif [ -z "$SDKMAN" ]; then echo "sdkmanager not found under \$ANDROID_HOME"; exit 1; fi^[[0m
+gates	Android SDK	2026-12-15T23:41:49.7473348Z ^[[36;1mexport PATH="$SDKMAN:$PATH"^[[0m
+gates	Android SDK	2026-12-15T23:41:49.7473610Z ^[[36;1mcommand -v sdkmanager^[[0m
+gates	Android SDK	2026-12-15T23:41:49.7473840Z ^[[36;1myes | sdkmanager --licenses > /dev/null^[[0m
+gates	Android SDK	2026-12-15T23:41:49.7474224Z ^[[36;1msdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0"^[[0m
+gates	Android SDK	2026-12-15T23:41:49.7511530Z shell: /usr/bin/bash -e {0}
+gates	Android SDK	2026-12-15T23:41:49.7511912Z env:
+gates	Android SDK	2026-12-15T23:41:49.7512320Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+gates	Android SDK	2026-12-15T23:41:49.7512962Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+gates	Android SDK	2026-12-15T23:41:49.7513515Z ##[endgroup]
+gates	Android SDK	2026-12-15T23:41:49.7610032Z ANDROID_HOME=/usr/local/lib/android/sdk
+gates	Android SDK	2026-12-15T23:41:49.7909220Z /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager
+gates	Android SDK	2026-12-15T23:41:57.4288133Z yes: standard output: Broken pipe
+gates	Android SDK	2026-12-15T23:41:57.4301324Z ##[error]Process completed with exit code 1.
