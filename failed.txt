@@ -1,86 +1,36 @@
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	﻿2026-12-15T22:17:55.2050906Z ##[group]Run gradle --no-daemon -p *** plan
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2051437Z ^[[36;1mgradle --no-daemon -p *** plan^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2051815Z ^[[36;1mecho "----- generated PLAN.md -----"^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2052160Z ^[[36;1mcat PLAN.md^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2052439Z ^[[36;1mecho "----- end -----"^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2052952Z ^[[36;1mgit diff --exit-code -- PLAN.md || { echo "::error::PLAN.md drifted from plan/plan.tsv"; exit 1; }^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2053524Z ^[[36;1mgradle --no-daemon -p *** checkPlan^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2054246Z ^[[36;1mgit fetch --depth=50 origin main || true^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2054829Z ^[[36;1mCHANGED=$(git diff --name-only origin/main...HEAD 2>/dev/null || git diff --name-only HEAD~1 HEAD)^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2055476Z ^[[36;1mecho "$CHANGED" | grep -E '\.(kt|kts|xml|yml)$' > /tmp/code.txt || true^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2056042Z ^[[36;1mif [ -s /tmp/code.txt ] && ! echo "$CHANGED" | grep -q '^plan/plan.tsv$'; then^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2056590Z ^[[36;1m  echo "::error::code changed but plan/plan.tsv was not touched"^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2057051Z ^[[36;1m  cat /tmp/code.txt^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2057341Z ^[[36;1m  exit 1^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2057595Z ^[[36;1mfi^[[0m
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2076786Z shell: /usr/bin/bash -e {0}
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2077101Z env:
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2077479Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2078061Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2078543Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2078912Z   GRADLE_USER_HOME: /home/runner/.gradle
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2079263Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2079624Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2080133Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2080680Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2081071Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:55.2081599Z ##[endgroup]
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:56.3464370Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:17:57.8384317Z Daemon will be stopped at the end of the build 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.2387296Z 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.2404790Z > Task :plan
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.2422626Z plan: wrote PLAN.md with 18 items
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.3405647Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1797373080427.json
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.3454340Z 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.3474713Z BUILD SUCCESSFUL in 15s
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.3488963Z 1 actionable task: 1 executed
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.3525525Z Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5298221Z ----- generated PLAN.md -----
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5327400Z # NOVA — قايمة الشغل
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5327928Z 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5328612Z > مولّدة بـ`gradle plan` من `plan/plan.tsv`. ممنوع التعديل بإيد.
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5329769Z > «خلص» معناها اتجرّب على تليفونه ونجح. أي حاجة مستنية منه مكتوبة.
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5330453Z 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5330985Z | المرحلة | البند | الحالة | الإثبات / السبب |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5331788Z |---|---|---|---|
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5332742Z | 0 | ترتيب المشروع: كل جزء في مكانه ومسؤول واحد | شغال | البناء يعدّي بوابة الترتيب |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5334106Z | 0 | فهرس المشروع بيتولّد من ملفات الأجزاء | شغال | البناء يفشل لو الفهرس اختلف |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5335170Z | 0 | الحالة الواحدة وسجل التشخيص من نفس المصدر | شغال | اختبارات الحالة في البناء |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5336188Z | 0 | منع أي حقل خطأ يعيش بره الحالة | شغال | بوابة تفحص الكود وتفشل |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5337364Z | 0 | قايمة الشغل الحيّة (الملف ده) | شغال | البناء يفشل لو الكود اتغيّر والقايمة لأ |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5339443Z | 0 | الوعي: التطبيق بيقول هو بيعمل إيه وعارف إيه وناقصه إيه | شغال | نفس سطر الحالة الأمين، وبيتوسّع مع كل مرحلة |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5340879Z | 0 | قاعدة بيانات واحدة للذاكرة من الأول، مش ملفات | لم يبدأ | لسه — جوه المرحلة صفر قبل المرحلة ١ |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5342146Z | 0 | تثبيت نسخة المرحلة صفر على تليفونه | مستني فا | مستني يجرّب ويقول فتحت ولا لأ |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5343234Z | 1 | المحرك: واجهة واحدة وتنفيذ llama.cpp | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5344719Z | 1 | موديل موجود على الجهاز بيتحمّل ويرد | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5345747Z | 1 | سطر حالة واحد بيقول الحقيقة في كل لحظة | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5346779Z | 2 | صوت واحد: sherpa-onnx + piper عربي | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5347776Z | 2 | زرار صوت واحد وسطر حالة بيسمّي الصوت | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5348736Z | 3 | الميكروفون والكلام بيتحول لنص | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5349785Z | 4 | الذاكرة: إيه اللي يفتكره، إمتى ينسى، وإزاي توصل للبرومبت | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5351383Z | 5 | الشخصية: مين نوفا وصوتها في النص، وبتفضل زي ما هي مع تبديل الموديل | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5352411Z | 6 | المكتبة والبحث جوه الكتب | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5353340Z | 7 | الإعدادات في مكان واحد والمشاركة | لم يبدأ | لسه |
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5354238Z 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5354864Z عدد البنود: 18 — خلص: 0 — شغال: 6 — مستني فا: 1 — متعطل: 0 — لم يبدأ: 11
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:10.5355738Z ----- end -----
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:11.5828771Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:13.0728094Z Daemon will be stopped at the end of the build 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.5718570Z 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.5770470Z > Task :plan
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.5794705Z plan: wrote PLAN.md with 18 items
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.6731711Z 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.6767820Z > Task :checkPlan
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.6794099Z checkPlan: ok (18 items)
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.6805010Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_4-1797373095730.json
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.6854190Z 
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.6874735Z BUILD SUCCESSFUL in 15s
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.6893362Z 2 actionable tasks: 2 executed
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:25.7485598Z Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.9.3/userguide/configuration_cache_enabling.html
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:26.4504351Z From https://github.com/fathy8111995555/***-factory
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:26.4505402Z  * branch            main       -> FETCH_HEAD
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:26.4506269Z  * [new branch]      main       -> origin/main
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:26.4553553Z fatal: ambiguous argument 'HEAD~1': unknown revision or path not in the working tree.
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:26.4555121Z Use '--' to separate paths from revisions, like this:
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:26.4557318Z 'git <command> [<revision>...] -- [<file>...]'
-build	Gate 1b - plan cannot drift, and code cannot change without the plan	2026-12-15T22:18:26.4565772Z ##[error]Process completed with exit code 128.
+build	Gate 3 - layout and no error fields	﻿2026-12-15T22:21:22.0600774Z ##[group]Run gradle --no-daemon -p *** checkDeps checkNoErrorFields
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0601294Z ^[[36;1mgradle --no-daemon -p *** checkDeps checkNoErrorFields^[[0m
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0618004Z shell: /usr/bin/bash -e {0}
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0618460Z env:
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0618753Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0619185Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0619557Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0619841Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0620113Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0620396Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0620781Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0621211Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0621510Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.0621818Z ##[endgroup]
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:22.8398445Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:23.9354071Z Daemon will be stopped at the end of the build 
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0378846Z 
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0378928Z 
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0399070Z FAILURE: Build failed with an exception.
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0399544Z > Task :checkDeps FAILED
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0407451Z 
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0407938Z UNDECLARED MODULE: :***-app has a module.toml but no allowed-edges entry in checkDeps
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0429105Z * What went wrong:
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0429839Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_6-1797373285866.json
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0448661Z 1 actionable task: 1 executed
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0459327Z Execution failed for task ':checkDeps' (registered in build file 'build.gradle.kts').
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0468823Z > dependency rules broken: 1
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0509791Z 
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0548749Z * Try:
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0574259Z > Run with --stacktrace option to get the stack trace.
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0591474Z > Run with --info or --debug option to get more log output.
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0618897Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0628814Z > Get more help at https://help.gradle.org.
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0638485Z 
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.0658647Z BUILD FAILED in 10s
+build	Gate 3 - layout and no error fields	2026-12-15T22:21:33.3156142Z ##[error]Process completed with exit code 1.
