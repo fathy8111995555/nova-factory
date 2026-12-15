@@ -4,8 +4,9 @@
 
 | الجزء | مكانه | بيملك إيه | مين مسؤوله | سطحه العام | حالته |
 |---|---|---|---|---|---|
-| app | `nova-app/` | تركيب التطبيق ودورة حياته | nova-app | MainActivity | stage0 |
 | core | `core/` | الحالة الواحدة وسجل التشخيص | nova-core | NovaStatus, Diagnostic | ready |
+| engine | `engine/` | حدود المحرك: تحميل موديل وتوليد رد، ومفيش حاجة تانية يعرفها التطبيق | nova-engine | InferenceEngine, LoadResult, TokenEvent, Generation | interface-only |
+| app | `nova-app/` | تركيب التطبيق ودورة حياته | nova-app | MainActivity, AppState | stage0 |
 | ui | `ui/` | الشاشة: بترسم الحالة وبس | nova-ui | StatusScreen | ready |
 
-عدد الأجزاء: 3
+عدد الأجزاء: 4
