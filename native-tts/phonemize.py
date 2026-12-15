@@ -34,11 +34,36 @@ _LOCK = threading.RLock()
 _TABLE = None
 
 
+# Accepted forms of the table, gzipped first: the build generates the .gz, but a plain TSV is
+# read just as well, so a release cannot be lost to which form was packed.
+_TABLE_NAMES = ("eg_table.tsv.gz", "eg_table.tsv")
+
+# Below this many entries the table is not a table. Counted on the loaded mapping, so the check
+# does not depend on which form shipped or on how well it compressed.
+_MIN_ENTRIES = 1000
+
+
 def _table_path():
     p = os.environ.get("ARZ_TABLE")
     if p:
         return p
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "eg_table.tsv.gz")
+    here = os.path.dirname(os.path.abspath(__file__))
+    for name in _TABLE_NAMES:
+        cand = os.path.join(here, name)
+        if os.path.isfile(cand):
+            return cand
+    return os.path.join(here, _TABLE_NAMES[0])
+
+
+def _open_table(path):
+    """Open the table for text, gzip or plain, decided by the name and then by the magic bytes."""
+    gz = path.endswith(".gz")
+    if not gz:
+        with open(path, "rb") as b:
+            gz = b.read(2) == b"\x1f\x8b"
+    if gz:
+        return gzip.open(path, "rt", encoding="utf-8")
+    return open(path, "rt", encoding="utf-8")
 
 
 def _load():
@@ -52,13 +77,13 @@ def _load():
         if not os.path.isfile(path):
             raise RuntimeError(f"word table not found: {path!r} (set ARZ_TABLE)")
         table = {}
-        with gzip.open(path, "rt", encoding="utf-8") as f:
+        with _open_table(path) as f:
             for line in f:
                 word, _, ipa = line.rstrip("\n").partition("\t")
                 if ipa:
                     table[word] = ipa
-        if not table:
-            raise RuntimeError(f"word table {path!r} is empty")
+        if len(table) < _MIN_ENTRIES:
+            raise RuntimeError(f"word table {path!r} has {len(table)} entries, expected at least {_MIN_ENTRIES}")
         _TABLE = table
         return table
 
