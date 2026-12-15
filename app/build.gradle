@@ -3,7 +3,7 @@ android {
     namespace 'com.builder.htmlapp'
     compileSdk 34
     defaultConfig {
-        applicationId "com.fathyoman.aiagent"
+        applicationId "__PACKAGE_NAME__"
         minSdk 24
         targetSdk 34
         versionCode 1
