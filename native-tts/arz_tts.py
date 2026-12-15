@@ -19,6 +19,21 @@ import os
 
 _tokenizer = None
 
+# The table may arrive gzipped (what the build generates) or plain. Both are fine: the phonemizer
+# reads either. This only has to find the one that is actually there.
+_TABLE_NAMES = ("eg_table.tsv.gz", "eg_table.tsv")
+
+
+def _table_file(path, voice_dir):
+    """Return the table that exists: the one we were given, else either form beside it."""
+    if os.path.isfile(path):
+        return path
+    for name in _TABLE_NAMES:
+        cand = os.path.join(voice_dir, name)
+        if os.path.isfile(cand):
+            return cand
+    return path
+
 
 def init(table_path, voice_dir):
     """Point the front end at the unpacked voice directory and load it once."""
@@ -27,8 +42,10 @@ def init(table_path, voice_dir):
         return True
     voice_dir = os.path.abspath(voice_dir)
     # The phonemizer: the table, read by arz_frontend/phonemize.py. Set before the front end is
-    # imported so its first call already has it.
-    os.environ["ARZ_TABLE"] = os.path.abspath(table_path)
+    # imported so its first call already has it. Either form is accepted (gzipped or plain): the
+    # phonemizer picks its reader by extension and by the magic bytes, so nothing has to be
+    # rewritten here - the path is passed through and the table is left exactly as it shipped.
+    os.environ["ARZ_TABLE"] = _table_file(os.path.abspath(table_path), voice_dir)
     # the lexicon lives at <voice_dir>/tools-arz/lexicon and is found from this root
     os.environ["ARZ_ESPEAK_ROOT"] = voice_dir
     # the prebuilt paradigm dump: <voice_dir>/cache/arz_frontend/tags-*.tsv.gz
