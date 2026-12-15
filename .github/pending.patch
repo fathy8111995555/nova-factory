@@ -1,0 +1,130 @@
+diff --git a/ai-agent/index.html b/ai-agent/index.html
+index 4c992e6..5d9ca3e 100644
+--- a/ai-agent/index.html
++++ b/ai-agent/index.html
+@@ -6434,6 +6434,48 @@ window.vlPick=vlPick;window.vlPreview=vlPreview;
+ var __ss58=window.stopSpeech;
+ window.stopSpeech=function(){window.__nnTok=(window.__nnTok||0)+1;try{if(window.NativeTts){NativeTts.stop();}}catch(e){}return __ss58&&__ss58.apply(this,arguments);};
+ window.nnDelete=function(){try{NativeTts.deleteFiles();if(vpk()==='nn'){localStorage.removeItem('aiVoicePick');}vlRender(true);vsUpdate();}catch(e){}};
++/* ===== v70 Egyptian voice (tiny-voca-neural-egyptian + espeak-ng-arz) =====
++   Active only when the APK carries the ArzTts bridge (native-tts/ArzTts.java).
++   Everything is a wrapper around what the page already has, the same way the
++   v58 block wraps vlList/vlState/vlPick — so this is one block, no edits inside
++   speakReply or the settings markup.
++   Keep this in the voice list's own scope, after the native MSA wrapper. */
++function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
++function egSpeak(text){window.__egTok=(window.__egTok||0)+1;try{ArzTts.speak(text,1);}catch(e){}}
++window.__onArzStart=function(){};
++window.__onArzDone=function(){};
++var __vlList1=vlList;
++vlList=function(){var L=__vlList1();if(window.ArzTts){L.unshift({id:'eg',name:'مصري (نوفا)',desc:'صوت مصري على الموبايل، من غير نت. بينزّل مرة واحدة (حوالي 27 ميجا) وبعدها بيشتغل أوفلاين.'});}return L;};
++var __vlState1=vlState;
++vlState=function(id){if(id==='eg'){var s=egSt();if(s.downloading||s.loading){return ['بيتجهّز','b'];}if(s.ready){return ['جاهز','o'];}if(s.have){return ['اتنزّل','a'];}return ['مش منزّل','g'];}return __vlState1(id);};
++var __vlPick1=vlPick;
++vlPick=async function(id){
++  if(id!=='eg'){try{if(window.ArzTts){ArzTts.stop();}}catch(e){}return __vlPick1(id);}
++  vlMsg('');var s=egSt();
++  if(!s.have){
++    vlMsg('بنزّل الصوت المصري...');ArzTts.download();var t0=Date.now();
++    while(Date.now()-t0<1800000){await nnSleep(800);s=egSt();if(s.err){vlMsg('فشل التنزيل: '+s.err);return;}if(!s.downloading){break;}vlMsg('بنزّل '+Math.round((s.dlDone||0)/1048576)+' من '+Math.round((s.dlTotal||0)/1048576)+' ميجا...');}
++    s=egSt();if(!s.have){vlMsg('التنزيل ما اكتملش: '+(s.err||s.msg));return;}
++  }
++  if(!s.ready){
++    vlMsg('بجهّز الصوت...');ArzTts.init();var t1=Date.now();
++    while(Date.now()-t1<240000){await nnSleep(700);s=egSt();if(!s.loading){break;}}
++    s=egSt();if(!s.ready){vlMsg('فشل التجهيز: '+(s.err||s.msg));return;}
++  }
++  localStorage.setItem('aiKt','0');localStorage.setItem('aiNabra','0');localStorage.setItem('aiVoicePick','eg');
++  vlMsg('');try{nbRender();}catch(e){}vlRender(true);vsUpdate();vlPreview('eg',true);
++};
++var __vlPrev1=vlPreview;
++vlPreview=function(id,quiet){if(id!=='eg'){try{if(window.ArzTts){ArzTts.stop();}}catch(e){}return __vlPrev1(id,quiet);}egSpeak('أهلا يا فتحي، ده صوتي المصري. عاجباك؟');return Promise.resolve();};
++var __vlEng1=vlEngId;
++vlEngId=function(){var e=window.__eng||'';if(e.indexOf('مصري')>=0){return 'eg';}return __vlEng1();};
++var __sr1=speakReply;
++speakReply=function(t){try{if(window.ArzTts&&vpk()==='eg'){var s=egSt();if(s.ready){window.__eng='مصري (نوفا)';egSpeak(t);return;}}}catch(e){}return __sr1.apply(this,arguments);};
++var __ss1=window.stopSpeech;
++window.stopSpeech=function(){window.__egTok=(window.__egTok||0)+1;try{if(window.ArzTts){ArzTts.stop();}}catch(e){}return __ss1&&__ss1.apply(this,arguments);};
++window.egDelete=function(){try{ArzTts.deleteFiles();if(vpk()==='eg'){localStorage.removeItem('aiVoicePick');}vlRender(true);vsUpdate();}catch(e){}};
++window.egSt=egSt;
++window.vlPick=vlPick;window.vlPreview=vlPreview;
+ 
+ setInterval(function(){var p=document.getElementById('vlPanel');if(p&&setOpen){vlRender(false);}},2000);
+ 
+@@ -9313,49 +9355,7 @@ setTimeout(function(){try{
+     else{novaSaySource('indexeddb',(r&&r.status)||'ترحيل معلّق');}
+   }).catch(function(){});
+ }catch(e){}},2000);
+-/* ===== v70 Egyptian voice (tiny-voca-neural-egyptian + espeak-ng-arz) =====
+-   Active only when the APK carries the ArzTts bridge (native-tts/ArzTts.java).
+-   Everything is a wrapper around what the page already has, the same way the
+-   v58 block wraps vlList/vlState/vlPick — so this is one block, no edits inside
+-   speakReply or the settings markup.
+-   INSERT: just before the final script block ends (after every definition it wraps).
+-   Not next to the v58 block: the Supertonic branch inserts its own block at the same anchor
+-   (`window.nnDelete=`), and two insertions at one point cannot both apply. */
+-function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
+-function egSpeak(text){window.__egTok=(window.__egTok||0)+1;try{ArzTts.speak(text,1);}catch(e){}}
+-window.__onArzStart=function(){};
+-window.__onArzDone=function(){};
+-var __vlList1=vlList;
+-vlList=function(){var L=__vlList1();if(window.ArzTts){L.unshift({id:'eg',name:'مصري (نوفا)',desc:'صوت مصري على الموبايل، من غير نت. بينزّل مرة واحدة (~49 ميجا) وبعدها بيشتغل أوفلاين.'});}return L;};
+-var __vlState1=vlState;
+-vlState=function(id){if(id==='eg'){var s=egSt();if(s.downloading||s.loading){return ['بيتجهّز','b'];}if(s.ready){return ['جاهز','o'];}if(s.have){return ['اتنزّل','a'];}return ['مش منزّل','g'];}return __vlState1(id);};
+-var __vlPick1=vlPick;
+-vlPick=async function(id){
+-  if(id!=='eg'){try{if(window.ArzTts){ArzTts.stop();}}catch(e){}return __vlPick1(id);}
+-  vlMsg('');var s=egSt();
+-  if(!s.have){
+-    vlMsg('بنزّل الصوت المصري...');ArzTts.download();var t0=Date.now();
+-    while(Date.now()-t0<1800000){await nnSleep(800);s=egSt();if(s.err){vlMsg('فشل التنزيل: '+s.err);return;}if(!s.downloading){break;}vlMsg('بنزّل '+Math.round((s.dlDone||0)/1048576)+' من '+Math.round((s.dlTotal||0)/1048576)+' ميجا...');}
+-    s=egSt();if(!s.have){vlMsg('التنزيل ما اكتملش: '+(s.err||s.msg));return;}
+-  }
+-  if(!s.ready){
+-    vlMsg('بجهّز الصوت...');ArzTts.init();var t1=Date.now();
+-    while(Date.now()-t1<240000){await nnSleep(700);s=egSt();if(!s.loading){break;}}
+-    s=egSt();if(!s.ready){vlMsg('فشل التجهيز: '+(s.err||s.msg));return;}
+-  }
+-  localStorage.setItem('aiKt','0');localStorage.setItem('aiNabra','0');localStorage.setItem('aiVoicePick','eg');
+-  vlMsg('');try{nbRender();}catch(e){}vlRender(true);vsUpdate();vlPreview('eg',true);
+-};
+-var __vlPrev1=vlPreview;
+-vlPreview=function(id,quiet){if(id!=='eg'){try{if(window.ArzTts){ArzTts.stop();}}catch(e){}return __vlPrev1(id,quiet);}egSpeak('أهلا يا فتحي، ده صوتي المصري. عاجباك؟');return Promise.resolve();};
+-var __vlEng1=vlEngId;
+-vlEngId=function(){var e=window.__eng||'';if(e.indexOf('مصري')>=0){return 'eg';}return __vlEng1();};
+-var __sr1=speakReply;
+-speakReply=function(t){try{if(window.ArzTts&&vpk()==='eg'){var s=egSt();if(s.ready){window.__eng='مصري (نوفا)';egSpeak(t);return;}}}catch(e){}return __sr1.apply(this,arguments);};
+-var __ss1=window.stopSpeech;
+-window.stopSpeech=function(){window.__egTok=(window.__egTok||0)+1;try{if(window.ArzTts){ArzTts.stop();}}catch(e){}return __ss1&&__ss1.apply(this,arguments);};
+-window.egDelete=function(){try{ArzTts.deleteFiles();if(vpk()==='eg'){localStorage.removeItem('aiVoicePick');}vlRender(true);vsUpdate();}catch(e){}};
+-window.egSt=egSt;
++
+ 
+ 
+ </script>
+diff --git a/app/build.gradle b/app/build.gradle
+index 359b3b9..5c0dcd6 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -64,6 +64,8 @@ android {
+ chaquopy {
+     defaultConfig {
+         version = "3.12"
++        // dizione loads the packaged English G2P arrays from phonemizer/g2p.npz.
++        pip { install "numpy==1.26.2" }
+     }
+ }
+ 
+diff --git a/native-tts/ArzTts.java b/native-tts/ArzTts.java
+index 91b3151..56a67be 100644
+--- a/native-tts/ArzTts.java
++++ b/native-tts/ArzTts.java
+@@ -83,7 +83,7 @@ public class ArzTts {
+     private static final String FRONT_ZIP = "arz-front.zip";
+     /* arz-front.zip holds exactly these: the lexicon, the dump, and dizione's built data
+        (unpacked to front/phonemizer, which is what DIZIONE_DATA points at). */
+-    private static final String[] FRONT_REQUIRED = {"lexicon/ambiguous.tsv", "cache/arz_frontend", "phonemizer/g2p.npz"};
++    private static final String[] FRONT_REQUIRED = {"tools-arz/lexicon/ambiguous.tsv", "cache/arz_frontend", "phonemizer/g2p.npz"};
+ 
+     private static final String DIR = "arz-voice";
+     private static final String STAGING = ".staging";
