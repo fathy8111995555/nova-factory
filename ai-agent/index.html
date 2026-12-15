@@ -9318,7 +9318,7 @@ setTimeout(function(){try{
    Everything is a wrapper around what the page already has, the same way the
    v58 block wraps vlList/vlState/vlPick — so this is one block, no edits inside
    speakReply or the settings markup.
-   INSERT: just before the LAST `</script>` of the file (after every definition it wraps).
+   INSERT: just before the final script block ends (after every definition it wraps).
    Not next to the v58 block: the Supertonic branch inserts its own block at the same anchor
    (`window.nnDelete=`), and two insertions at one point cannot both apply. */
 function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
