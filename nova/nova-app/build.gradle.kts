@@ -7,7 +7,7 @@ val keystoreFile = file(System.getenv("NOVA_KEYSTORE") ?: "keystore.jks")
 
 android {
     namespace = "com.nova.app"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.builder.htmlapp"
