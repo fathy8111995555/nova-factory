@@ -1,117 +1,46 @@
-build	Gate 1 - index cannot drift	﻿2026-12-15T22:01:25.8672313Z ##[group]Run gradle --no-daemon -c settings.gradle.kts index
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8672974Z ^[[36;1mgradle --no-daemon -c settings.gradle.kts index^[[0m
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8673414Z ^[[36;1mecho "----- generated INDEX.md -----"^[[0m
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8673957Z ^[[36;1mcat INDEX.md^[[0m
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8674314Z ^[[36;1mecho "----- end -----"^[[0m
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8674858Z ^[[36;1mgit diff --exit-code -- INDEX.md || { echo "::error::INDEX.md drifted from module.toml files"; exit 1; }^[[0m
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8695605Z shell: /usr/bin/bash -e {0}
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8695924Z env:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8696297Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8696895Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8697402Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8697777Z   GRADLE_USER_HOME: /home/runner/.gradle
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8698150Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8698558Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8699354Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8699948Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8700340Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
-build	Gate 1 - index cannot drift	2026-12-15T22:01:25.8700937Z ##[endgroup]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7271493Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7291606Z Unknown command-line option '-c'.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7512910Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7531764Z To see more detail about a task, run gradle help --task <task>
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7551337Z For example, gradle help --task settings.gradle.kts
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7551859Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7552135Z To see a list of available tasks, run gradle tasks
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7552602Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7552823Z USAGE: gradle [option...] [task...]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7553197Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7553873Z --                                   Signals the end of built-in options. Parses subsequent parameters as tasks or task options only.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7554783Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7555028Z Help:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7591392Z   --help, -?, -h                     Shows this help message.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7621999Z   --show-version, -V                 Prints version information and continues.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7634434Z   --version, -v                      Prints version information and exits.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7641634Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7644039Z Logging:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7645024Z   --debug, -d                        Sets log level to debug. Includes the normal stacktrace.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7646412Z   --full-stacktrace, -S              Prints the full (very verbose) stacktrace for all exceptions.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7647618Z   --info, -i                         Sets the log level to info.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7648564Z   --quiet, -q                        Logs errors only.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7649575Z   --stacktrace, -s                   Prints the stacktrace for all exceptions.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7650863Z   --warn, -w                         Sets the log level to warn.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7651557Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7651861Z Console:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7653042Z   --console                          Specifies which type of console output to generate. Supported values are 'plain', 'colored', 'auto' (default), 'rich', or 'verbose'.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7655327Z   --console-unicode                  Specifies which character types are allowed in the console output. Supported values are 'auto' (default), 'disable', or 'enable'.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7657049Z   --non-interactive                  Do not do interactive prompting. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7657667Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7657846Z Configuration:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7658602Z   --gradle-user-home, -g             Specifies the Gradle user home directory. Default is ~/.gradle.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7659736Z   --include-build                    Includes the specified build in the composite.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7661214Z   --init-script, -I                  Specifies an initialization script.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7662678Z   --offline                          Runs the build without accessing network resources.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7663739Z   --project-cache-dir                Specifies the project-specific cache directory. Default is .gradle in the root project directory.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7664614Z   --project-dir, -p                  Specifies the start directory for Gradle. Default is the current directory.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7665419Z   --project-prop, -P                 Sets a project property for the build script (for example, -Pmyprop=myvalue).
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7666094Z   --refresh-dependencies, -U         Refreshes the state of dependencies.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7666695Z   --system-prop, -D                  Sets a JVM system property (for example, -Dmyprop=myvalue).
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7667062Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7667173Z Execution:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7667521Z   --continue                         Continues task execution after a task failure.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7668053Z   --no-continue                      Stops task execution after a task failure.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7668770Z   --continuous, -t                   Enables continuous build. Gradle does not exit and will re-execute tasks when task file inputs change.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7669482Z   --dry-run, -m                      Runs the build with all task actions disabled.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7670178Z   --exclude-task, -x                 Specifies a task to exclude from execution.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7671047Z   --no-rebuild, -a                   Disables rebuilding of project dependencies.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7671609Z   --rerun-tasks                      Ignores previously cached task results.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7671930Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7672042Z Performance:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7672539Z   --build-cache                      Enables the Gradle build cache. Gradle will try to reuse outputs from previous builds.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7673192Z   --no-build-cache                   Disables the Gradle build cache.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7673938Z   --configuration-cache              Enables the configuration cache. Gradle will try to reuse the build configuration from previous builds.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7674700Z   --no-configuration-cache           Disables the configuration cache.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7675578Z   --configure-on-demand              Configures necessary projects only. Gradle will attempt to reduce configuration time for large multi-project builds. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7676516Z   --no-configure-on-demand           Disables the use of configuration on demand. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7677359Z   --isolated-projects                Enables Isolated Projects. Projects are configured in parallel. Implies `--configuration-cache`. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7678150Z   --no-isolated-projects             Disables Isolated Projects. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7678795Z   --max-workers                      Configures the maximum number of concurrent workers Gradle is allowed to use.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7679636Z   --parallel                         Builds projects in parallel. Gradle will attempt to determine the optimal number of executor threads to use.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7680350Z   --no-parallel                      Disables parallel project execution.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7681612Z   --priority                         Specifies the scheduling priority for the Gradle daemon and all processes launched by it. Supported values are 'normal' (default) or 'low'.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7682562Z   --watch-fs                         Enables file system watching. Reuses file system data for subsequent builds.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7683152Z   --no-watch-fs                      Disables file system watching.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7683433Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7683536Z Security:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7684113Z   --dependency-verification, -F      Configures the dependency verification mode. Supported values are 'strict', 'lenient', or 'off'.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7684914Z   --export-keys                      Exports the public keys used for dependency verification.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7685759Z   --refresh-keys                     Refreshes the public keys used for dependency verification.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7686580Z   --update-locks                     Performs a partial update of the dependency lock. Allows passed-in module notations to change version. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7687579Z   --write-locks                      Persists dependency resolution for locked configurations. Ignores existing locking information if it exists.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7688597Z   --write-verification-metadata, -M  Generates checksums for dependencies used in the project. Accepts a comma-separated list.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7689129Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7689236Z Diagnostics:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7689904Z   --configuration-cache-problems     Configures how the configuration cache handles problems (fail or warn). Supported values are 'warn', or 'fail' (default).
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7691054Z   --problems-report                  Enables the HTML problems report. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7691656Z   --no-problems-report               Disables the HTML problems report. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7692480Z   --profile                          Profiles build execution time. Generates a report in the <build_dir>/reports/profile directory.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7693354Z   --property-upgrade-report          Runs the build with the experimental property upgrade report. [incubating]
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7694205Z   --task-graph                       Prints the task graph instead of executing tasks.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7694972Z   --warning-mode                     Specifies which mode of warnings to generate. Supported values are 'all', 'fail', 'summary' (default), or 'none'.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7695527Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7695631Z Daemon:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7696064Z   --daemon                           Uses the Gradle daemon to run the build. Starts the daemon if it is not running.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7696974Z   --no-daemon                        Runs the build without the Gradle daemon. Useful occasionally if you have configured Gradle to always run with the daemon by default.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7697806Z   --foreground                       Starts the Gradle daemon in the foreground.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7698387Z   --status                           Shows the status of running and recently stopped Gradle daemons.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7698938Z   --stop                             Stops the Gradle daemon if it is running.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7699223Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7699325Z Develocity:
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7699931Z   --develocity-plugin-version        Version of the Develocity plugin to auto-apply, must be 4.4.0 or higher if Develocity URL is specified as well.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7701081Z                                      Used only if --develocity-url or --scan triggers auto-application of the Develocity plugin.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7702070Z   --develocity-url                   Default URL of the Develocity server to publish Build Scan to. Triggers auto-application of the Develocity plugin if not already applied.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7703041Z                                      Has no effect if the Develocity plugin is already applied and a server URL is configured.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7704253Z   --scan                             Generates a Build Scan (powered by Develocity).
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7705121Z   --no-scan                          Disables the creation of a Build Scan.
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7705648Z 
-build	Gate 1 - index cannot drift	2026-12-15T22:01:26.7856977Z ##[error]Process completed with exit code 1.
+build	Gate 1 - index cannot drift	﻿2026-12-15T22:08:48.0691264Z ##[group]Run gradle --no-daemon -p *** index
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0691733Z ^[[36;1mgradle --no-daemon -p *** index^[[0m
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0692061Z ^[[36;1mecho "----- generated INDEX.md -----"^[[0m
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0692396Z ^[[36;1mcat INDEX.md^[[0m
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0692662Z ^[[36;1mecho "----- end -----"^[[0m
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0693141Z ^[[36;1mgit diff --exit-code -- INDEX.md || { echo "::error::INDEX.md drifted from module.toml files"; exit 1; }^[[0m
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0712117Z shell: /usr/bin/bash -e {0}
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0712365Z env:
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0712593Z   JAVA_HOME: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0712929Z   JAVA_HOME_17_X64: /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17.0.21-2/x64
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0713237Z   GRADLE_ACTION_ID: gradle/actions/setup-gradle
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0713476Z   GRADLE_USER_HOME: /home/runner/.gradle
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0713694Z   GRADLE_BUILD_ACTION_SETUP_COMPLETED: true
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0713930Z   GRADLE_BUILD_ACTION_CACHE_RESTORED: true
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0714274Z   DEVELOCITY_INJECTION_INIT_SCRIPT_NAME: gradle-actions.inject-develocity.init.gradle
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0714826Z   DEVELOCITY_INJECTION_CUSTOM_VALUE: gradle-actions
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0715053Z   GITHUB_DEPENDENCY_GRAPH_ENABLED: false
+build	Gate 1 - index cannot drift	2026-12-15T22:08:48.0715262Z ##[endgroup]
+build	Gate 1 - index cannot drift	2026-12-15T22:08:49.0960640Z To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+build	Gate 1 - index cannot drift	2026-12-15T22:08:52.3954670Z Daemon will be stopped at the end of the build 
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.0983116Z 
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.0984214Z gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_3-1797372538142.json
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1010608Z FAILURE: Build failed with an exception.
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1019766Z 
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1040669Z * Where:
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1060710Z Build file '/home/runner/work/***-factory/***-factory/***/build.gradle.kts' line: 1
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1061350Z 
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1080209Z * What went wrong:
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1100593Z Plugin [id: 'com.android.application', version: '9.6.0', apply: false] was not found in any of the following sources:
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1119739Z 
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1120346Z - Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1140243Z - Included Builds (No included builds contain this plugin)
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1160600Z - Plugin Repositories (could not resolve plugin artifact 'com.android.application:com.android.application.gradle.plugin:9.6.0')
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1179989Z   Searched in the following repositories:
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1180549Z     Google
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1200202Z     MavenRepo
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1220108Z     Gradle Central Plugin Repository
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1221566Z 
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1233457Z * Try:
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1233972Z > Run with --stacktrace option to get the stack trace.
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1234651Z > Run with --info or --debug option to get more log output.
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1235388Z > Run with --scan to get full insights from a Build Scan (powered by Develocity).
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1236070Z > Get more help at https://help.gradle.org.
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1236444Z 
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.1236715Z BUILD FAILED in 40s
+build	Gate 1 - index cannot drift	2026-12-15T22:09:29.3524832Z ##[error]Process completed with exit code 1.
