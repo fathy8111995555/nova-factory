@@ -83,7 +83,7 @@ public class ArzTts {
     private static final String FRONT_ZIP = "arz-front.zip";
     /* arz-front.zip holds exactly these: the lexicon, the dump, and dizione's built data
        (unpacked to front/phonemizer, which is what DIZIONE_DATA points at). */
-    private static final String[] FRONT_REQUIRED = {"lexicon/ambiguous.tsv", "cache/arz_frontend", "phonemizer/g2p.npz"};
+    private static final String[] FRONT_REQUIRED = {"tools-arz/lexicon/ambiguous.tsv", "cache/arz_frontend", "phonemizer/g2p.npz"};
 
     private static final String DIR = "arz-voice";
     private static final String STAGING = ".staging";

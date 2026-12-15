@@ -64,6 +64,8 @@ android {
 chaquopy {
     defaultConfig {
         version = "3.12"
+        // dizione loads the packaged English G2P arrays from phonemizer/g2p.npz.
+        pip { install "numpy==1.26.2" }
     }
 }
 
