@@ -170,3 +170,21 @@ tasks.register("checkPlan") {
         println("checkPlan: ok (${rows.size} items)")
     }
 }
+
+/* The batch rule: a stage cannot be declared done as a batch with fewer than ten proven changes. */
+tasks.register("checkBatch") {
+    dependsOn("plan")
+    doLast {
+        val rows = planRows()
+        var bad = 0
+        rows.groupBy { it[0] }.forEach { (stage, items) ->
+            val done = items.count { it[1] == "خلص" }
+            if (done == items.size && items.size < 10) {
+                println("BATCH TOO SMALL: stage $stage is fully done with only ${items.size} items (rule: ten per batch)")
+                bad++
+            }
+        }
+        if (bad > 0) throw GradleException("batch rule broken: $bad")
+        println("checkBatch: ok (${rows.map { it[0] }.distinct().size} stages)")
+    }
+}
