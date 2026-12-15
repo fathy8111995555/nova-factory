@@ -15,7 +15,7 @@ Sources of words, both counted, not guessed:
 Output: one line per word, "<word>\\t<ipa>", sorted, gzip -9. Reported: entry count, coverage of
 the corpus tokens, and the compressed size.
 """
-import argparse, collections, gzip, os, re, sqlite3, sys, tempfile
+import argparse, collections, gzip, os, re, sqlite3, sys, tempfile, time
 
 AR = re.compile(r"[\u0621-\u064A\u064B-\u0652]{2,}")
 
@@ -77,12 +77,25 @@ def main():
 
     g2p = EgyptianG2P()
     rows = []
-    for i, w in enumerate(sorted(keep)):
-        ipa = g2p(w)
-        if ipa.strip():
-            rows.append((w, ipa))
-        if (i + 1) % 50000 == 0:
-            print(f"  {i + 1:,} words", flush=True)
+    # One espeak-ng subprocess per word is what made this step take hours on a CI runner:
+    # g2p(w) goes through process([w]) -> phonemize_words([w]) -> one CLI run. The front end
+    # exposes process_batch(), which does one espeak call for a whole chunk, so batch it.
+    # Same front end, same context per word, so the phonemes do not change - only the overhead.
+    words = sorted(keep)
+    CHUNK = 10000
+    started = time.time()
+    for start in range(0, len(words), CHUNK):
+        chunk = words[start:start + CHUNK]
+        batch = getattr(g2p, "process_batch", None)
+        if callable(batch):
+            out = batch(chunk)
+        else:  # older front end without the batched entry point
+            out = [g2p(w) for w in chunk]
+        for w, ipa in zip(chunk, out):
+            if ipa and ipa.strip():
+                rows.append((w, ipa))
+        done = min(start + CHUNK, len(words))
+        print(f"  {done:,} words  {time.time() - started:.1f}s", flush=True)
 
     with gzip.open(a.out, "wt", encoding="utf-8", compresslevel=9) as f:
         for w, ipa in rows:
