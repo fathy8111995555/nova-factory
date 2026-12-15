@@ -7,7 +7,6 @@ android {
         // The Egyptian voice's front end is Python (Chaquopy). The phone is arm64 and the
         // library it loads, libespeak-ng.so, is built for arm64 only.
         ndk { abiFilters 'arm64-v8a' }
-        python { buildPython '/usr/bin/python3' }
         minSdk 24
         targetSdk 34
         versionCode 1
@@ -57,12 +56,16 @@ android {
 // Chaquopy runs the Egyptian front end (arz_frontend) in-process. The model itself runs on
 // ONNX Runtime, which this app already ships for the ASR; the Python side only turns text
 // into the model's token ids.
+// Python sources live in app/src/main/python, which is Chaquopy's default, so there is no
+// source-set override here: an android-level sourceSets block is evaluated before Chaquopy
+// attaches its python extension, and fails with "unknown property 'python' for source set 'main'".
+// `version` is the Python version and must match the interpreter on the build machine, so it is
+// pinned to 3.12, the python3 on ubuntu-latest. A mismatch is a hard configuration error.
 chaquopy {
     defaultConfig {
-        pip { }
+        version = "3.12"
     }
 }
-sourceSets { main { python.srcDirs = ['src/main/python'] } }
 
 dependencies {
     implementation 'cz.adaptech.tesseract4android:tesseract4android:4.7.0'  // Apache-2.0, offline OCR
