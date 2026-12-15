@@ -1,4 +1,4 @@
-apk_sha256=25a143ae062c84b43be2b0a7f1a2951803631927b9df210692ad6718d7544aa0
+apk_sha256=465676286c04a7208d3b41ef36f8bab820ebd6310df098e0d37be2655b68a18f
 --- lib/arm64-v8a ---
 lib/arm64-v8a/libchaquopy_java.so
 lib/arm64-v8a/libconscrypt_jni.so
