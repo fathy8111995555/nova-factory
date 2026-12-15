@@ -75,7 +75,7 @@ globalThis.Android = {
   const out = await globalThis.nvBackupData();
   const j2 = JSON.parse(world.written);
   eq(j2.app, 'mosaadi', 'the backup carries the app marker the importer looks for');
-  eq(j2.version, 4, 'the backup keeps the same version the settings backup writes');
+  eq(j2.version, 5, 'the backup keeps the same version the settings backup writes');
   eq(j2.messages.length, 1, 'every message is in the backup');
   eq(Array.isArray(j2.chats) && j2.chats.length, 1, 'the chat list travels with it');
   ok('the reply names the file and the count: ' + out);

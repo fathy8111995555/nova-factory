@@ -1036,6 +1036,7 @@ html[data-nv-theme="4-manuscript"] .me{background:transparent!important;color:va
 <script src="nova-identity.js"></script>
 <script src="nova-wire.js"></script>
 <script src="nova-db.js"></script>
+<script src="nova-mem.js"></script>
 <script src="nova-core/core.js"></script>
 <script>
 var DG_MAX=1400;
@@ -1626,7 +1627,17 @@ async function clearChat(){
 }
 async function backupChat(){
   var all=await DB.all();
-  var data=JSON.stringify({app:'mosaadi',version:4,chats:CHATS,summary:summary,sumCount:sumCount,messages:all});
+  /* نفس محتوى نسخة الجسر: من غير الحقول دي، ملف الذاكرة والمهارات بيتوهوا مع إعادة التثبيت. */
+  var extras={};
+  try{
+    extras.profile=await DB.getMeta('profile');
+    extras.aiSkills=localStorage.getItem('aiSkills')||'';
+    extras.aiCustomSkills=localStorage.getItem('aiCustomSkills')||'';
+    extras.aiLibSkills=localStorage.getItem('aiLibSkills')||'';
+    extras.aiPacks=localStorage.getItem('aiPacks')||'';
+    extras.mem=window.NovaMem?NovaMem.exportJson():null;
+  }catch(e){}
+  var data=JSON.stringify({app:'mosaadi',version:5,chats:CHATS,summary:summary,sumCount:sumCount,messages:all,extras:extras});
   if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(data))),'application/json');addMsg('bot','النسخة الاحتياطية في التنزيلات.');}
   else{addMsg('bot','النسخ الاحتياطي متاح من التطبيق بس.');}
 }
@@ -1642,6 +1653,16 @@ document.getElementById('importFile').addEventListener('change',async function(e
     await DB.setMeta('summary',summary);await DB.setMeta('sumCount',sumCount);
     if(j.chats&&j.chats.length){CHATS=j.chats;CUR=CHATS[CHATS.length-1].id;await chatsSave();await DB.setMeta('curChat',CUR);}else{CHATS=[{id:'c0',name:'المحادثة الأولى',ts:0}];CUR='c0';await chatsSave();await DB.setMeta('curChat','c0');}
     await loadRecent();
+    if(j.extras){
+      try{
+        if(j.extras.profile!=null){await DB.setMeta('profile',j.extras.profile);}
+        if(j.extras.aiSkills)localStorage.setItem('aiSkills',j.extras.aiSkills);
+        if(j.extras.aiCustomSkills)localStorage.setItem('aiCustomSkills',j.extras.aiCustomSkills);
+        if(j.extras.aiLibSkills)localStorage.setItem('aiLibSkills',j.extras.aiLibSkills);
+        if(j.extras.aiPacks)localStorage.setItem('aiPacks',j.extras.aiPacks);
+        if(j.extras.mem&&window.NovaMem){NovaMem.importJson(j.extras.mem);}
+      }catch(e){}
+    }
     addMsg('bot','اترجعت '+j.messages.length+' رسالة.');
   }catch(err){addMsg('bot','الملف مش صالح.');}
 });
@@ -1958,7 +1979,7 @@ function nvSendReq(){var rep=nvReport();var txt='طلب تعديل لـ Nova (م
  */
 function nvUpMsg(s){var e=document.getElementById('upNote');if(e){e.textContent=s;}}
 function nvUpSaveTok(){var v=document.getElementById('upTok').value.trim();if(v){localStorage.setItem('aiGhTok',v);document.getElementById('upTok').value='';nvUpMsg('التوكن اتحفظ على الموبايل ده بس.');}}
-var NV_VC_OFFSET=1101; /* must match nova.versionCodeOffset in gradle.properties */
+var NV_VC_OFFSET=2101; /* must match nova.versionCodeOffset in gradle.properties */
 async function nvUpFind(){
   /* التحديث بيتقرا من الإصدارات المنشورة (releases) مش من ملفات Actions: الأصل المنشور بينزل
      من غير توكن، أما ملف الـ artifact فيحتاج توكن بصلاحية Actions read، ولما التوكن يبقى غلط
@@ -2783,7 +2804,17 @@ async function nvBackupData(){
   if(!window.Android||!Android.saveBackup){return 'مفيش نسخة احتياطية: الجسر مش موجود في النسخة دي من التطبيق.';}
   var all=[];
   try{all=await DB.all();}catch(e){return 'مفيش نسخة احتياطية: قراءة المحادثات فشلت ('+String((e&&e.message)||e).slice(0,50)+').';}
-  var data=JSON.stringify({app:'mosaadi',version:4,chats:CHATS,summary:summary,sumCount:sumCount,messages:all});
+  /* النسخة دي كانت بتحفظ المحادثات بس، فملف الذاكرة والمهارات كانوا بيتوهوا مع إعادة التثبيت. */
+  var extras={};
+  try{
+    extras.profile=await DB.getMeta('profile');
+    extras.aiSkills=localStorage.getItem('aiSkills')||'';
+    extras.aiCustomSkills=localStorage.getItem('aiCustomSkills')||'';
+    extras.aiLibSkills=localStorage.getItem('aiLibSkills')||'';
+    extras.aiPacks=localStorage.getItem('aiPacks')||'';
+    extras.mem=window.NovaMem?NovaMem.exportJson():null;
+  }catch(e){}
+  var data=JSON.stringify({app:'mosaadi',version:5,chats:CHATS,summary:summary,sumCount:sumCount,messages:all,extras:extras});
   var r={};
   try{r=JSON.parse(String(Android.saveBackup(btoa(unescape(encodeURIComponent(data))))||''));}catch(e){}
   if(!r||!r.ok){return 'مفيش نسخة احتياطية: '+((r&&r.why)||'الحفظ فشل من غير سبب واضح')+'.';}
@@ -2816,6 +2847,16 @@ async function nvRestoreData(){
     }
     summary=j.summary||'';sumCount=j.sumCount||0;
     await DB.setMeta('summary',summary);await DB.setMeta('sumCount',sumCount);
+    /* اللي كان بيتوه في الاسترجاع: ملف الذاكرة والمهارات والذاكرة المحلية. النسخ القديمة مالهاش extras. */
+    try{
+      var ex=j.extras||{};
+      if(ex.profile){await DB.setMeta('profile',ex.profile);}
+      if(ex.aiSkills!==undefined&&ex.aiSkills!==null){localStorage.setItem('aiSkills',ex.aiSkills);}
+      if(ex.aiCustomSkills){localStorage.setItem('aiCustomSkills',ex.aiCustomSkills);}
+      if(ex.aiLibSkills){localStorage.setItem('aiLibSkills',ex.aiLibSkills);}
+      if(ex.aiPacks){localStorage.setItem('aiPacks',ex.aiPacks);}
+      if(ex.mem&&window.NovaMem){NovaMem.importJson(ex.mem);}
+    }catch(e){}
     if(j.chats&&j.chats.length){CHATS=j.chats;CUR=CHATS[CHATS.length-1].id;await chatsSave();await DB.setMeta('curChat',CUR);}
     await loadRecent();
   }catch(e){
@@ -4930,9 +4971,20 @@ function snapCam(){
 }
 /* backup */
 var BKEYS=['aiNotes','aiTasks','aiRoutines','aiPlaces','aiDocs'];
-function backupData(){
+async function backupData(){
   var o={app:'nova-data',version:1,ts:Date.now(),data:{}};
   BKEYS.forEach(function(k){o.data[k]=lsGet(k);});
+  /* اللي كان ناقص: الذاكرة والمهارات ومواضيع الذاكرة والملخص. من غيرهم النسخة بترجع بملاحظات بس. */
+  try{
+    if(window.NovaMem){o.data.__novaMem=NovaMem.exportJson();}
+    o.data.__novaSkills=localStorage.getItem('aiSkills')||'';  /* نص عادي مش مصفوفة، فمش بيمشي على lsGet */
+    o.data.__novaCustom=lsGet('aiCustomSkills');
+    o.data.__novaLibSkills=lsGet('aiLibSkills');
+    o.data.__novaPacks=lsGet('aiPacks');
+    o.data.__novaProfile=await DB.getMeta('profile');
+    o.data.__novaSummary=await DB.getMeta('summary');
+    o.data.__novaSumCount=await DB.getMeta('sumCount');
+  }catch(e){}
   if(window.Android&&Android.saveBlob){Android.saveBlob(btoa(unescape(encodeURIComponent(JSON.stringify(o)))),'application/json');addMsg('bot','نسخة البيانات اتحفظت في التنزيلات (ملاحظات، مهام، روتين، أماكن، مراجع). مفاتيحك مش فيها.');}
   else{addMsg('bot','النسخ الاحتياطي متاح من التطبيق بس.');}
 }
@@ -4942,6 +4994,16 @@ document.getElementById('restoreFile').addEventListener('change',function(ev){
   rd.onload=function(){
     try{var o=JSON.parse(String(rd.result||''));if(o.app!=='nova-data'||!o.data){throw new Error('not nova');}
       BKEYS.forEach(function(k){if(Array.isArray(o.data[k])){lsSet(k,o.data[k]);}});
+      try{
+        if(o.data.__novaMem&&window.NovaMem){NovaMem.importJson(o.data.__novaMem);}
+        if(o.data.__novaProfile){DB.setMeta('profile',o.data.__novaProfile);}
+        if(o.data.__novaSummary){DB.setMeta('summary',o.data.__novaSummary);}
+        if(o.data.__novaSumCount!==undefined&&o.data.__novaSumCount!==null){DB.setMeta('sumCount',o.data.__novaSumCount);}
+        if(o.data.__novaSkills!==undefined&&o.data.__novaSkills!==null){localStorage.setItem('aiSkills',o.data.__novaSkills);}
+        if(o.data.__novaCustom){lsSet('aiCustomSkills',o.data.__novaCustom);}
+        if(o.data.__novaLibSkills){lsSet('aiLibSkills',o.data.__novaLibSkills);}
+        if(o.data.__novaPacks){lsSet('aiPacks',o.data.__novaPacks);}
+      }catch(e){}
       addMsg('bot','اتسترجعت البيانات من النسخة.');scheduleRoutineAlarms();startPlaceWatch();
     }catch(e){addMsg('bot','الملف ده مش نسخة بيانات Nova صالحة.');}
     ev.target.value='';
@@ -5107,6 +5169,8 @@ async function send(source){
     }
   }
   await DB.add('user',text);
+  /* التقاط محلي: لو قال حاجة عن نفسه، بتتحفظ كمرشّح (مش مؤكد) من غير موديل. */
+  try{if(window.NovaMem&&!memIsPaused()){NovaMem.capture(text);}}catch(e){}
   HIST.push({role:'user',text:text,ts:Date.now()});
   try{
     /* المهارات: الفهرس بيتقرا على الجهاز، والترشيح بيحصل هنا، والموديل بيشوف مهارة واحدة بس — أو ولا حاجة.
@@ -5137,6 +5201,8 @@ async function send(source){
     try{if(!memIsPaused()&&_nvShareSavedMemory&&window.Android&&Android.memoryContext){var nvm=Android.memoryContext();if(nvm){sys+='\n\n'+nvm;nvSendCarriesMemory=true;}}}catch(e){}
     var profile=(memIsPaused()||!_nvShareSavedMemory)?'':await DB.getMeta('profile');
     if(profile){sys+='\n\nمعلومات ثابتة عن فتحي (من ملف ذاكرته اللي كتبه بنفسه):\n'+profile;nvSendCarriesMemory=true;}
+    /* ذاكرة محلية مرشَّحة: بس اللي له علاقة بالسؤال، وبحد أقصى للطول. مبتتبعتش غير بنفس الموافقة بتاعة الذاكرة. */
+    try{if(!memIsPaused()&&_nvShareSavedMemory&&window.NovaMem){var _nvmb=NovaMem.promptBlock(text);if(_nvmb){sys+='\n\n'+_nvmb;nvSendCarriesMemory=true;}}}catch(e){}
     if(summary&&!memIsPaused()&&_nvShareSavedMemory){sys+='\n\nملخص ذاكرتك الطويلة عن فتحي ومحادثاتكم: '+summary;nvSendCarriesMemory=true;}
     if(mems.length&&!memIsPaused()&&_nvShareSavedMemory){sys+='\n\nرسائل من محادثات قديمة ليها علاقة بسؤاله دلوقتي:\n'+mems.join('\n');nvSendCarriesMemory=true;}
     sys+=' لو رسالته كلمة أو حرفين زي "اى" أو "ايه" أو "هه" يبقى قصده "إيه؟ / مش فاهم / وضحلي" على آخر رد: اشرح أو أعد آخر نقطة قلتها بجملتين أبسط بنبرة صاحب. ممنوع تفترض إن الموبايل بيهنج أو إن في مشكلة تقنية، وممنوع تعيد نفس القائمة أو العرض. رد مباشرة. ممنوع تختم كل رد بسؤال زي "أقدر أساعدك إيه النهاردة؟" أو "تحب حاجة تانية؟": اسأل بس لو محتاج معلومة ناقصة فعلا عشان تنفذ اللي طلبه، وبسؤال مختلف كل مرة.';
@@ -9170,6 +9236,18 @@ function nvRenderCloudMemoryConsent(){
 <script>
 /* ذات نوفا: سطر واحد جنب شريط الحالة. مش بيلغي nova-lifecycle.js ولا بيلمس حالته. */
 try{NovaWire.mount()}catch(e){}
+/* مرة واحدة: مواضيع الذاكرة القديمة تدخل المخزن الجديد، فما تتوهش مع أول نسخة احتياطية. */
+(function(){try{
+  if(!window.NovaMem||localStorage.getItem('novaMem.migrated')==='1'){return;}
+  setTimeout(async function(){
+    try{
+      if(!window.DB||!DB.getMeta){return;}
+      var pr=(await DB.getMeta('profile'))||'';
+      if(pr){NovaMem.importProfileText(pr);}
+      localStorage.setItem('novaMem.migrated','1');
+    }catch(e){}
+  },3000);
+}catch(e){}})();
 
 /* ===== مصدر الرسائل: مُعلن، مش صامت ===== */
 window.NOVA_MSG_SOURCE='indexeddb';
