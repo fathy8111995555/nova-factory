@@ -1,0 +1,214 @@
+--- a/native-tts/ArzTts.java
++++ b/native-tts/ArzTts.java
+@@ -108,6 +108,11 @@
+     private volatile long lastSynthMs = -1;
+     private volatile long lastAudioMs = -1;
+     private volatile String lastChunk = "";
++    /* What actually reached the speaker: samples written, the peak of the last synthesis, and the
++       state AudioTrack reported. "ready" alone cannot tell a silent phone from a working one. */
++    private volatile long lastWritten = 0;
++    private volatile float lastPeak = -1f;
++    private volatile String trackState = "";
+     private volatile String bench = "";
+     private volatile int threads = 4;
+     private volatile int voice = 1;          /* 0 = arzcs_male, 1 = arzcs_female (config.json order) */
+@@ -139,6 +144,8 @@
+             + ",\"threads\":" + threads
+             + ",\"msg\":\"" + esc(msg) + "\",\"err\":\"" + esc(err) + "\""
+             + ",\"chunk\":\"" + esc(lastChunk) + "\",\"bench\":\"" + esc(bench) + "\""
++            + ",\"written\":" + lastWritten + ",\"peak\":" + lastPeak
++            + ",\"track\":\"" + esc(trackState) + "\""
+             + ",\"table\":\"" + esc(tableName == null ? "" : tableName) + "\"}";
+     }
+ 
+@@ -367,6 +374,12 @@
+                missing word table all fail here, not in the middle of a reply. */
+             float[] probe = synthPart("\u0645\u0631\u062d\u0628\u0627", 1.0f);
+             if (probe == null || probe.length == 0) { throw new Exception("selftest made no audio"); }
++            /* An all-zero buffer is silence, not audio: the old check passed it and the screen then
++               said ready while nothing could be heard. */
++            float pk = 0f;
++            for (int i = 0; i < probe.length; i++) { float v = probe[i] < 0 ? -probe[i] : probe[i]; if (v > pk) { pk = v; } }
++            lastPeak = pk;
++            if (pk < 0.01f) { throw new Exception("selftest audio is silent (peak " + pk + ")"); }
+ 
+             initMs = System.currentTimeMillis() - t0;
+             ready = true;
+@@ -392,7 +405,7 @@
+         final AtomicBoolean stop = new AtomicBoolean(false);
+         executor().execute(new Runnable() { public void run() {
+             if (my != gen) { return; }
+-            doSpeak(t, sp, stop);
++            doSpeak(t, sp, stop, my);
+         } });
+     }
+ 
+@@ -458,7 +471,11 @@
+             OrtSession.Result r = session.run(in);
+             float[][] audio = (float[][]) ((OnnxTensor) r.get(0)).getValue();
+             lastSynthMs = System.currentTimeMillis() - t1;
+-            return audio != null && audio.length > 0 ? audio[0] : null;
++            if (audio == null || audio.length == 0 || audio[0] == null) { return null; }
++            float pk = 0f;
++            for (int i = 0; i < audio[0].length; i++) { float v = audio[0][i] < 0 ? -audio[0][i] : audio[0][i]; if (v > pk) { pk = v; } }
++            lastPeak = pk;
++            return audio[0];
+         } finally {
+             for (OnnxTensor t : in.values()) { try { t.close(); } catch (Throwable ignored) { } }
+         }
+@@ -492,13 +509,16 @@
+ 
+     /* Same shape as NativeTts: a producer synthesizes the next part while this thread plays the
+        current one, and the track outlives the utterance so the mixer's tail is never cut. */
+-    private void doSpeak(final String text, final float speed, final AtomicBoolean stop) {
++    private void doSpeak(final String text, final float speed, final AtomicBoolean stop, final int my) {
+         synchronized (lock) {
+             if (track != null) { try { track.stop(); } catch (Throwable ignored) { } try { track.release(); } catch (Throwable ignored) { } track = null; }
+         }
+         speaking = true;
+         AudioTrack at = null;
+         int written = 0;
++        int emptyParts = 0;
++        lastWritten = 0;
++        trackState = "";
+         final List<String> parts = split(text);
+         final ArrayBlockingQueue<Object[]> q = new ArrayBlockingQueue<Object[]>(2);
+         final Object[] endMark = new Object[] { Integer.valueOf(-1), null };
+@@ -526,33 +546,78 @@
+                 try { item = q.take(); } catch (InterruptedException ie) { break; }
+                 if (item == endMark || stop.get()) { break; }
+                 float[] s = (float[]) item[1];
+-                if (s == null || s.length == 0) { continue; }
++                if (s == null || s.length == 0) { emptyParts++; continue; }
+                 lastAudioMs = (long) (s.length * 1000.0 / 24000);
+                 if (at == null) {
+                     int minBuf = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
+                     if (minBuf <= 0) { throw new IllegalStateException("getMinBufferSize=" + minBuf); }
+                     int size = Math.max(minBuf, 24000 * 2 * 10);
+-                    at = new AudioTrack(AudioManager.STREAM_MUSIC, 24000, AudioFormat.CHANNEL_OUT_MONO,
+-                        AudioFormat.ENCODING_PCM_16BIT, size, AudioTrack.MODE_STREAM);
++                    /* Speech, not a ringtone: the stream type alone leaves the route and the volume
++                       to whatever the phone was last doing. */
++                    android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
++                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
++                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
++                        .build();
++                    at = new AudioTrack.Builder()
++                        .setAudioAttributes(attrs)
++                        .setAudioFormat(new AudioFormat.Builder()
++                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
++                            .setSampleRate(24000)
++                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
++                            .build())
++                        .setBufferSizeInBytes(size)
++                        .setTransferMode(AudioTrack.MODE_STREAM)
++                        .build();
++                    trackState = "state=" + at.getState() + " rate=" + at.getSampleRate() + " ch=" + at.getChannelCount();
++                    if (at.getState() != AudioTrack.STATE_INITIALIZED) {
++                        throw new IllegalStateException("AudioTrack not initialized: " + trackState);
++                    }
++                    if (at.getSampleRate() != 24000 || at.getChannelCount() != 1) {
++                        throw new IllegalStateException("AudioTrack format changed: " + trackState);
++                    }
+                     synchronized (lock) { track = at; }
++                    at.setVolume(1.0f);
+                     at.play();
++                    if (at.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
++                        throw new IllegalStateException("AudioTrack did not start: playState=" + at.getPlayState());
++                    }
+                     jsCb("__onArzStart");
+                 }
+                 short[] pcm = new short[s.length];
++                boolean bad = false;
+                 for (int k = 0; k < s.length; k++) {
+                     float v = s[k];
++                    if (Float.isNaN(v) || Float.isInfinite(v)) {
++                        err = "speak: non-finite sample at " + k + " (" + v + ")";
++                        bad = true;
++                        break;
++                    }
+                     if (v > 1.0f) { v = 1.0f; } else if (v < -1.0f) { v = -1.0f; }
+                     pcm[k] = (short) (v * 32767);
+                 }
++                if (bad) { break; }
+                 int off = 0;
+-                while (off < pcm.length && !stop.get()) {
++                while (off < pcm.length && !stop.get() && my == gen) {
+                     int w = at.write(pcm, off, pcm.length - off, AudioTrack.WRITE_BLOCKING);
+-                    if (w <= 0) { err = "speak: write returned " + w; break; }
++                    if (w < 0) { err = "speak: write error " + w + " (" + trackState + ")"; break; }
++                    if (w == 0) { err = "speak: write returned 0 (" + trackState + ")"; break; }
+                     off += w;
+                     written += w;
++                    lastWritten = written;
+                 }
+             }
+-            if (at != null && !stop.get()) { drain(at, written); }
++            if (at != null && !stop.get() && my == gen) {
++                drain(at, written);
++                try { at.stop(); } catch (Throwable ignored) { }
++            }
++            /* Nothing reached the mixer: say so instead of finishing silently. */
++            if (written == 0) {
++                err = emptyParts > 0
++                    ? "speak: no audio (every part came back empty)"
++                    : "speak: no audio written";
++            } else if (lastPeak >= 0f && lastPeak < 0.01f) {
++                err = "speak: audio is silent (peak " + lastPeak + ")";
++            }
+         } catch (Throwable t) {
+             err = "speak: " + t;
+         } finally {
+@@ -592,6 +657,13 @@
+     }
+ 
+     private void releaseEngine() {
++        synchronized (lock) {
++            if (track != null) {
++                try { track.stop(); } catch (Throwable ignored) { }
++                try { track.release(); } catch (Throwable ignored) { }
++                track = null;
++            }
++        }
+         try { if (session != null) { session.close(); } } catch (Throwable ignored) { }
+         session = null;
+         try { if (env != null) { env.close(); } } catch (Throwable ignored) { }
+--- a/ai-agent/index.html
++++ b/ai-agent/index.html
+@@ -6175,6 +6175,7 @@
+ function vsEl(tag,txt,css){var e=document.createElement(tag);if(txt){e.textContent=txt;}if(css){e.style.cssText=css;}return e;}
+ async function nbScan(){try{var db=await nbDb();var ks=await new Promise(function(res,rej){var q=db.transaction('f').objectStore('f').getAllKeys();q.onsuccess=function(){res(q.result);};q.onerror=function(){rej(q.error);};});try{db.close();}catch(e){}NB.keys=ks;NB.have=NB_FILES.every(function(f){return ks.indexOf(f[0])>=0;});}catch(e){NB.scanErr=String(e&&e.message||e);}}
+ function vsEngine(){
++  if(vpk()==='eg'&&window.ArzTts){var es=egSt();if(es.ready){return es.err?'مصري (نوفا) - فيه خطأ':'مصري (نوفا)';}return 'المصري (مش جاهز)';}
+   if(vpk()==='nn'&&window.NativeTts){return 'نبرة نيتف (Piper Dii)';}
+   if(ktEnabled()){return 'كيمتون المصري';}
+   if(nbEn()){return 'بدون إنترنت (فصحى)';}
+@@ -6441,7 +6442,27 @@
+    speakReply or the settings markup.
+    Keep this in the voice list's own scope, after the native MSA wrapper. */
+ function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
+-function egSpeak(text){window.__egTok=(window.__egTok||0)+1;try{ArzTts.speak(text,1);}catch(e){}}
++function egSpeak(text){
++  window.__egTok=(window.__egTok||0)+1;var tok=window.__egTok;
++  try{ArzTts.speak(text,1);}catch(e){vlMsg('الصوت المصري: '+e);return;}
++  /* The bridge records what reached the mixer; without this the page said nothing when the
++     phone stayed silent and the user had no way to tell ready from audible. */
++  var n=0,started=false;
++  var iv=setInterval(function(){
++    if(tok!==window.__egTok||++n>90){clearInterval(iv);return;}
++    var s=egSt();
++    if(s.err){clearInterval(iv);vlMsg('الصوت المصري: '+s.err);return;}
++    if(s.speaking||s.loading){started=true;return;}
++    if(!started){
++      /* The job runs on another thread: before it starts, "not speaking and nothing written"
++         is not a failure. Only call it one after a few seconds of nothing. */
++      if(n<6){return;}
++      clearInterval(iv);vlMsg('الصوت المصري: مبدأش'+(s.ready?'':' (مش جاهز)'));return;
++    }
++    clearInterval(iv);
++    if(!s.written){vlMsg('الصوت المصري: مخرجش صوت'+(s.track?' ('+s.track+')':''));}
++  },700);
++}
+ window.__onArzStart=function(){};
+ window.__onArzDone=function(){};
+ var __vlList1=vlList;
