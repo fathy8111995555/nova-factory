@@ -19,6 +19,9 @@
 - **مفيش APK.** مفيش نسخة اتجربت على تليفونه، ومفيش بند متسجل «خلص».
 
 ## اللي وقف، وبسبب واضح
+
+**تحديث ١:٢٧ ص:** الريبو بقى Public بعد تأكيد sudo، ورنرات GitHub المجانية بقت متاحة للريبو العام، فحد الصرف مش عائق بعد كده.
+
 آخر تشغيل (رقم ٤٠) ما بدأش أصلًا. رسالة GitHub بالنص:
 > The job was not started because recent account payments have failed or your spending limit needs to be increased.
 
