@@ -1,0 +1,2 @@
+id=16908695936 name=nova-review-1104103125 bytes=138442721 expired=false
+release	Inject app content	2026-12-15T17:00:59.9235387Z ^[[36;1mVC=${NOVA_VERSION_CODE:?missing release version}^[[0m
