@@ -1,6 +1,8 @@
 name: nova-build
 
 on:
+  push:
+    branches: ["compose"]
   workflow_dispatch:
     inputs:
       version_code:
