@@ -218,6 +218,9 @@ jobs:
               if f not in ("__init__.py", "config.py", "text.py"):
                   p = os.path.join(d, f)
                   shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+          # Do not import the deliberately pruned training model from the package initializer.
+          from pathlib import Path
+          Path(d, "__init__.py").write_text('from .config import Config\n\n__all__ = ["Config"]\n', encoding="utf-8")
           PY
 
           # 7. the bridge
