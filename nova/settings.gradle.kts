@@ -13,6 +13,6 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "nova"
-include(":core", ":ui", ":app")
+include(":core", ":engine", ":ui", ":app")
 
 project(":app").projectDir = file("nova-app")
