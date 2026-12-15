@@ -11,7 +11,7 @@ android {
     compileSdkMinor = 2
 
     defaultConfig {
-        applicationId = "com.builder.htmlapp"
+        applicationId = "com.builder.htmlapp.nova2"
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt() ?: 1104103128
