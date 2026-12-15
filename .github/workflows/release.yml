@@ -315,6 +315,17 @@ jobs:
           mkdir -p app/src/main/res/drawable
           if [ -f ai-agent/icon.png ]; then cp ai-agent/icon.png app/src/main/res/drawable/app_icon.png; fi
 
+      - name: Voice status JSON check (a real parse, before the APK is built)
+        run: |
+          set -e
+          curl -fsSL -o /tmp/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          mkdir -p /tmp/vc
+          javac -cp /tmp/json.jar -d /tmp/vc \
+            app/src/main/java/com/builder/htmlapp/ArzStatus.java \
+            .github/voice-check/StatusJsonCheck.java
+          java -cp /tmp/json.jar:/tmp/vc StatusJsonCheck
+          echo "voice_status_check=ok" > .github/voice-check.txt
+
       - name: Build
         run: |
           set -e
@@ -365,6 +376,8 @@ jobs:
           MSZ=$(unzip -l "$APK" | awk '$4=="assets/tiny-voca-neural-egyptian-fp32.onnx"{print $1}')
           echo "voice_model=$MSZ"
           if [ "$MSZ" != "27285164" ]; then echo "MISSING the voice model asset (got '$MSZ')"; exit 1; fi
+          if ! grep -q 'voice_status_check=ok' .github/voice-check.txt 2>/dev/null; then
+            echo "MISSING the voice status JSON check: this build was not proven to speak"; exit 1; fi
           VLINE=$(grep -c 'النسخة:' "$RUNNER_TEMP/app.html" || true)
           echo "version_line=$VLINE"
           if [ "$VLINE" -lt 1 ]; then echo "MISSING the version line in the page"; exit 1; fi
@@ -379,6 +392,7 @@ jobs:
             echo "test_mjs=$T"
             echo "voice_model=$MSZ"
             echo "version_line=$VLINE"
+            echo "voice_status_check=ok"
           } > .github/inspect-report.txt
           cat .github/inspect-report.txt
 
