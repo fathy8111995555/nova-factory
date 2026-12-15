@@ -1,0 +1,84 @@
+name: voice-apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/voice-apply-request'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply the four Egyptian voice fixes on current main
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re, subprocess, sys
+
+          def edit(path, pairs):
+              s = open(path, encoding='utf-8').read()
+              for old, new in pairs:
+                  n = s.count(old)
+                  assert n == 1, (path, n, old[:60])
+                  s = s.replace(old, new)
+              open(path, 'w', encoding='utf-8').write(s)
+
+          # 1) ArzTts.speak: never overwrite a real reason
+          edit('native-tts/ArzTts.java', [(
+            '        if (!ready || session == null || pyTts == null) { err = "speak: not ready"; return; }',
+            '        if (!ready || session == null || pyTts == null) {\n'
+            '            if (err == null || err.isEmpty()) { err = "speak: not ready"; }\n'
+            '            return;\n'
+            '        }')])
+
+          egwhy = (
+            "function egWhy(s){ s=String(s||'');\n"
+            "  if(/voice files missing/i.test(s)){return 'ملفات الصوت ناقصة، دوس نزّل تاني';}\n"
+            "  if(/sha256|hash/i.test(s)){return 'الموديل نزل بايظ';}\n"
+            "  if(/selftest/i.test(s)){return 'الموديل مش بيرجّع صوت';}\n"
+            "  if(/espeak-ng/i.test(s)){return 'الفرونت إند مش متظبط';}\n"
+            "  if(/No module named/i.test(s)){return 'بايثون مش متسطّب في النسخة دي';}\n"
+            "  return s.slice(0,60);\n"
+            "}\n")
+
+          old_vs = "return 'المصري (مش جاهز)';}"
+          new_vs = "return 'المصري (مش جاهز'+(es.err?(': '+egWhy(es.err)):'')+')';}"
+
+          eg_anchor = "function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}\n"
+          ensure = "if(vpk()==='eg'&&window.ArzTts){setTimeout(function(){try{ArzTts.ensure();}catch(e){}},1500);}\n"
+
+          wc_anchor = "  try{P('WebAssembly: '+(typeof WebAssembly!=='undefined'?'موجود':'مش موجود'));}catch(e){}\n"
+          wc_line = "  try{var __eg=egSt();P('المصري: have='+__eg.have+' ready='+__eg.ready+' err='+(__eg.err||'-')+' phase='+__eg.phase);}catch(e){}\n"
+
+          s = open('ai-agent/index.html', encoding='utf-8').read()
+          assert s.count(old_vs) == 1, ('vs', s.count(old_vs))
+          s = s.replace(old_vs, new_vs)
+          assert s.count(eg_anchor) == 1, ('egst', s.count(eg_anchor))
+          s = s.replace(eg_anchor, egwhy + eg_anchor + ensure)
+          assert s.count(wc_anchor) == 1, ('voicecheck', s.count(wc_anchor))
+          s = s.replace(wc_anchor, wc_anchor + wc_line)
+          open('ai-agent/index.html', 'w', encoding='utf-8').write(s)
+          print('edits applied')
+          PY
+          echo "--- diff stat ---"
+          git diff --numstat
+          FILES=$(git diff --name-only | tr '\n' ' ')
+          echo "changed: $FILES"
+          if [ "$FILES" != "ai-agent/index.html native-tts/ArzTts.java " ]; then
+            echo "FATAL: unexpected changed file set: $FILES"
+            exit 1
+          fi
+          git diff --stat
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git rm -q .github/voice-apply-request
+          git add -A
+          git commit -m "fix: egyptian voice init on open, honest reasons, keep real error"
+          git push origin HEAD:main

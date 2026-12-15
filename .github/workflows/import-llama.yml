@@ -1,0 +1,45 @@
+name: Import verified llama library
+
+# Internal repair path: brings the observed 1218 CPU library into jniLibs.
+# Both digests are pinned, so this either lands that exact file or changes nothing.
+# It is the observed binary from public release 1218, not a rebuild from the current source pin.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-llama
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch the public 1218 APK and verify its digest
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/nova-1218.apk \
+            "https://github.com/fathyoman/app-factory/releases/download/nova-1218/Nova-1218.apk"
+          echo "c9a555357787a63b4aa238ccfc2bdd337c050379ddf459b33baae92871dcda96  /tmp/nova-1218.apk" | sha256sum -c -
+      - name: Extract the member and verify its digest
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/n1218
+          unzip -o -q /tmp/nova-1218.apk lib/arm64-v8a/libnova_llama.so -d /tmp/n1218
+          echo "b1c1bf8e312641e1e83f766f2036d1d69adad9ebdb1a71d4ba34701cd95035a5  /tmp/n1218/lib/arm64-v8a/libnova_llama.so" | sha256sum -c -
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp /tmp/n1218/lib/arm64-v8a/libnova_llama.so app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+          echo "b1c1bf8e312641e1e83f766f2036d1d69adad9ebdb1a71d4ba34701cd95035a5  app/src/main/jniLibs/arm64-v8a/libnova_llama.so" | sha256sum -c -
+      - name: Commit the binary to main
+        run: |
+          set -euo pipefail
+          git config user.name "nova-integrator"
+          git config user.email "nova-integrator@users.noreply.github.com"
+          git add -f app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+          if git diff --cached --quiet; then echo "library already present and identical"; exit 0; fi
+          git commit -m "jniLibs: import the observed 1218 libnova_llama.so (sha256 b1c1bf8e) [skip ci]"
+          git push origin HEAD:main

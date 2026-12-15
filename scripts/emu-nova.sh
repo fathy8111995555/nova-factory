@@ -1,0 +1,149 @@
+
+#!/usr/bin/env bash
+# Nova emulator smoke test (v6): install, launch, then actually use the app and screenshot each step.
+mkdir -p shots
+PKG=com.fathyoman.aiagent   # build-debug.yml installs this package, not the factory one
+ACT="$PKG/com.builder.htmlapp.MainActivity"
+APK=app/build/outputs/apk/debug/app-debug.apk
+shot() {
+  adb exec-out screencap -p > "shots/$1.png" 2>>shots/adb.log
+  if [ ! -s "shots/$1.png" ]; then
+    adb shell screencap -p /sdcard/s.png >>shots/adb.log 2>&1
+    adb pull /sdcard/s.png "shots/$1.png" >>shots/adb.log 2>&1 || true
+  fi
+}
+dump() {
+  adb shell uiautomator dump /sdcard/ui.xml >>shots/adb.log 2>&1
+  adb pull /sdcard/ui.xml "shots/$1.xml" >>shots/adb.log 2>&1 || true
+}
+tap() { adb shell input tap "$1" "$2" >>shots/adb.log 2>&1; sleep "${3:-1}"; }
+echo "stage=start $(date -u +%H:%M:%S)" > shots/run-info.txt
+adb start-server >>shots/adb.log 2>&1 || true
+adb wait-for-device >>shots/adb.log 2>&1 || true
+for i in $(seq 1 60); do
+  b=$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+  [ "$b" = "1" ] && break
+  sleep 3
+done
+echo "stage=booted" >> shots/run-info.txt
+adb install -r "$APK" >> shots/adb.log 2>&1
+echo "install-exit=$?" >> shots/run-info.txt
+adb shell wm size 720x1600 >> shots/adb.log 2>&1
+adb shell wm density 280 >> shots/adb.log 2>&1
+adb shell settings put global hide_error_dialogs 1 >> shots/adb.log 2>&1
+adb logcat -c >> shots/adb.log 2>&1 || true
+adb shell am start -W -n "$ACT" >> shots/run-info.txt 2>&1
+sleep 14
+echo "pid=$(adb shell pidof $PKG | tr -d '\r')" >> shots/run-info.txt
+shot 01-launch
+dump ui-01
+
+# 1) type into the message box and send
+tap 536 1500 2
+adb shell input text "hello%snova" >> shots/adb.log 2>&1
+sleep 2
+shot 02-typed
+dump ui-02
+tap 68 1500 3
+shot 03-after-send
+dump ui-03
+echo "stage=sent" >> shots/run-info.txt
+
+# 2) microphone
+tap 146 1500 4
+shot 04-mic
+adb shell input keyevent KEYCODE_BACK >> shots/adb.log 2>&1
+sleep 2
+
+# 3) the menu button in the header
+tap 671 144 3
+shot 05-menu
+dump ui-05
+adb shell input keyevent KEYCODE_BACK >> shots/adb.log 2>&1
+sleep 2
+shot 06-back
+
+# 4) scroll the conversation
+adb shell input swipe 360 1200 360 500 300 >> shots/adb.log 2>&1
+sleep 2
+shot 07-scrolled
+
+# 5) Nova Control screen (permissions + app picker)
+adb shell am start -W -n "$PKG/com.builder.htmlapp.NovaControlActivity" >> shots/run-info.txt 2>&1
+sleep 4
+shot 08-control
+dump ui-08
+adb shell input swipe 360 1300 360 400 300 >> shots/adb.log 2>&1
+sleep 2
+shot 09-control-apps
+dump ui-09
+
+# 6) OCR self-test: push pinned models, render Arabic+English text, run Tesseract through the debug receiver
+if [ -f ocr-models/ara.traineddata ] && [ -f ocr-models/eng.traineddata ]; then
+  adb shell "run-as $PKG mkdir -p files/tessdata" >> shots/adb.log 2>&1
+  for m in ara eng; do
+    adb shell "run-as $PKG sh -c 'cat > files/tessdata/$m.traineddata'" < "ocr-models/$m.traineddata" >> shots/adb.log 2>&1
+  done
+  adb shell "run-as $PKG ls -l files/tessdata" > shots/ocr-models-listing.txt 2>&1
+  adb logcat -c >> shots/adb.log 2>&1 || true
+  adb shell am broadcast -n "$PKG/com.builder.htmlapp.OcrSelfTestReceiver" -a com.builder.htmlapp.OCR_SELFTEST >> shots/adb.log 2>&1
+  for i in $(seq 1 40); do
+    adb logcat -d -s NOVA_OCR:I > shots/ocr.txt 2>&1
+    grep -q 'OCR_DONE' shots/ocr.txt && break
+    sleep 3
+  done
+  cat shots/ocr-models-listing.txt >> shots/ocr.txt
+else
+  echo "OCR models missing, self-test skipped" > shots/ocr.txt
+fi
+
+# 7) /ocr command end to end: accessibility service on, Settings app allowed, screenshot + OCR through NovaCommands
+if [ -f ocr-models/ara.traineddata ]; then
+  adb shell settings put secure enabled_accessibility_services "$PKG/com.builder.htmlapp.NovaAccessibilityService" >> shots/adb.log 2>&1
+  adb shell settings put secure accessibility_enabled 1 >> shots/adb.log 2>&1
+  sleep 6
+  adb shell am start -a android.settings.SETTINGS >> shots/adb.log 2>&1
+  sleep 5
+  shot 10-settings-for-ocr
+  adb logcat -c >> shots/adb.log 2>&1 || true
+  adb shell am broadcast -n "$PKG/com.builder.htmlapp.OcrSelfTestReceiver" -a com.builder.htmlapp.OCR_CMD >> shots/adb.log 2>&1
+  for i in $(seq 1 40); do
+    adb logcat -d -s NOVA_OCR:I > shots/ocr-cmd.txt 2>&1
+    grep -q 'OCR_CMD_DONE' shots/ocr-cmd.txt && break
+    sleep 3
+  done
+  { echo "--- /ocr command on the Settings screen ---"; cat shots/ocr-cmd.txt; } >> shots/ocr.txt
+
+  # 8) ScreenDsl end to end: dump the Settings screen through the new ScreenDsl path
+  adb logcat -c >> shots/adb.log 2>&1 || true
+  adb shell am broadcast -n "$PKG/com.builder.htmlapp.OcrSelfTestReceiver" -a com.builder.htmlapp.DSL_CMD >> shots/adb.log 2>&1
+  for i in $(seq 1 20); do
+    adb logcat -d -s NOVA_OCR:I > shots/dsl.txt 2>&1
+    grep -q 'DSL_DONE' shots/dsl.txt && break
+    sleep 3
+  done
+  { echo "--- ScreenDsl dump of the Settings screen ---"; cat shots/dsl.txt; } >> shots/ocr.txt
+fi
+
+adb shell dumpsys activity top > shots/activity-top.txt 2>&1 || true
+adb logcat -d > shots/logcat.txt 2>&1 || true
+echo "stage=done" >> shots/run-info.txt
+ls -l shots > shots/listing.txt 2>&1
+
+# A run that found a red test is not a pass. Every artifact is checked for an explicit failure
+# marker, and the script exits non-zero so the workflow and the reader both see it.
+RED=0
+for f in shots/*.txt; do
+  [ -f "$f" ] || continue
+  if grep -qE 'LLAMA_TEST_FAIL|OCR_CMD_FAIL|DSL_FAIL|SELFTEST_FAIL|"ok":false|FAIL ' "$f"; then
+    echo "RED in $f:"
+    grep -nE 'LLAMA_TEST_FAIL|OCR_CMD_FAIL|DSL_FAIL|SELFTEST_FAIL|"ok":false|FAIL ' "$f" | head -5
+    RED=1
+  fi
+done
+if [ "$RED" -ne 0 ]; then
+  echo "stage=red" >> shots/run-info.txt
+  exit 1
+fi
+echo "stage=green" >> shots/run-info.txt
+exit 0

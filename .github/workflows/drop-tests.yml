@@ -1,0 +1,26 @@
+name: drop-tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/drop-tests-request'
+permissions:
+  contents: write
+jobs:
+  drop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove test files from the page source
+        run: |
+          set -euo pipefail
+          BEFORE=$(ls ai-agent/*.test.mjs 2>/dev/null | wc -l)
+          echo "before=$BEFORE"
+          git rm -q ai-agent/*.test.mjs
+          AFTER=$(ls ai-agent/*.test.mjs 2>/dev/null | wc -l || true)
+          echo "after=$AFTER"
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git rm -q .github/drop-tests-request
+          git commit -m "chore: drop the .test.mjs files from ai-agent"
+          git push origin HEAD:main

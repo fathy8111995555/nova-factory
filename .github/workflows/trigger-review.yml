@@ -1,0 +1,24 @@
+name: trigger-review
+# Temporary: dispatches the release workflow as a private review build.
+# Removed in the same pass once the build is verified.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/trigger-review'
+permissions:
+  actions: write
+  contents: read
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch release.yml (private review artifact, no publish)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh workflow run release.yml -R "$REPO" --ref main
+          sleep 10
+          gh run list -R "$REPO" --workflow release.yml --limit 3 --json databaseId,number,status,headBranch,event

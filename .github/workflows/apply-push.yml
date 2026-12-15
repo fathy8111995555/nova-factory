@@ -1,0 +1,41 @@
+name: apply-push
+# Applies a patch that was committed to .github/pending.patch, then removes it.
+# This is the write path for the factory: drop a patch file, the bot commits the result.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/pending.patch'
+permissions:
+  contents: write
+concurrency:
+  group: apply-push
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Apply the pending patch
+        run: |
+          set -euo pipefail
+          if [ ! -f .github/pending.patch ]; then
+            echo "no pending patch - nothing to do"
+            exit 0
+          fi
+          echo "--- checking ---"
+          if ! git apply --check .github/pending.patch; then
+            echo "PATCH DOES NOT APPLY CLEANLY - stopping without changes"
+            exit 1
+          fi
+          git apply .github/pending.patch
+          git rm -q .github/pending.patch
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git add -A
+          git commit -m "apply: pending.patch"
+          git push origin HEAD:main
+          echo "--- applied ---"
+          git log --oneline -1

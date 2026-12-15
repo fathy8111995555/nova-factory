@@ -1,0 +1,34 @@
+diff --git a/native-tts/ArzTts.java b/native-tts/ArzTts.java
+--- a/native-tts/ArzTts.java
++++ b/native-tts/ArzTts.java
+@@ -406,1 +406,4 @@
+-        if (!ready || session == null || pyTts == null) { err = "speak: not ready"; return; }
++        if (!ready || session == null || pyTts == null) {
++            if (err == null || err.isEmpty()) { err = "speak: not ready"; }
++            return;
++        }
+diff --git a/ai-agent/index.html b/ai-agent/index.html
+--- a/ai-agent/index.html
++++ b/ai-agent/index.html
+@@ -6223,1 +6223,9 @@
+-function vsEngine(){
++function egWhy(s){ s=String(s||'');
++  if(/voice files missing/i.test(s)){return 'ملفات الصوت ناقصة، دوس نزّل تاني';}
++  if(/sha256|hash/i.test(s)){return 'الموديل نزل بايظ';}
++  if(/selftest/i.test(s)){return 'الموديل مش بيرجّع صوت';}
++  if(/espeak-ng/i.test(s)){return 'الفرونت إند مش متظبط';}
++  if(/No module named/i.test(s)){return 'بايثون مش متسطّب في النسخة دي';}
++  return s.slice(0,60);
++}
++function vsEngine(){
+@@ -6232,1 +6232,1 @@
+-  if(vpk()==='eg'&&window.ArzTts){var es=egSt();if(es.ready){return es.err?'مصري (نوفا) - فيه خطأ':'مصري (نوفا)';}return 'المصري (مش جاهز)';}
++  if(vpk()==='eg'&&window.ArzTts){var es=egSt();if(es.ready){return es.err?'مصري (نوفا) - فيه خطأ':'مصري (نوفا)';}return 'المصري (مش جاهز'+(es.err?(': '+egWhy(es.err)):'')+')';}
+@@ -6312,1 +6312,2 @@
+-  try{P('WebAssembly: '+(typeof WebAssembly!=='undefined'?'موجود':'مش موجود'));}catch(e){}
++  try{P('WebAssembly: '+(typeof WebAssembly!=='undefined'?'موجود':'مش موجود'));}catch(e){}
++  try{var __eg=egSt();P('المصري: have='+__eg.have+' ready='+__eg.ready+' err='+(__eg.err||'-')+' phase='+__eg.phase);}catch(e){}
+@@ -6499,1 +6499,2 @@
+-function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
++function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
++if(vpk()==='eg'&&window.ArzTts){setTimeout(function(){try{ArzTts.ensure();}catch(e){}},1500);}

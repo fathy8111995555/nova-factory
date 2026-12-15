@@ -1,0 +1,70 @@
+name: buildyml-apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/buildyml-apply-request'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Add the test-file exclusion and the native-library gate to build-native.yml
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          p = '.github/workflows/build-native.yml'
+          s = open(p, encoding='utf-8').read()
+
+          anchor1 = '          sed -i "s/__APP_NAME__/$APP_NAME/" app/src/main/AndroidManifest.xml\n'
+          add1 = ('          # Test files are not part of the shipped page set.\n'
+                  '          find app/src/main/assets/www -name "*.test.mjs" -delete\n'
+                  '          echo "test files left in assets/www: $(find app/src/main/assets/www -name \'*.test.mjs\' | wc -l)"\n')
+          assert s.count(anchor1) == 1, ('a1', s.count(anchor1))
+          s = s.replace(anchor1, add1 + anchor1)
+
+          anchor2 = '      - name: Sign and verify AAB\n'
+          gate = (
+            '      - name: Verify the signed APK carries the expected native libraries\n'
+            '        run: |\n'
+            '          set -e\n'
+            '          APK="$RUNNER_TEMP/signed.apk"\n'
+            '          sha256sum "$APK"\n'
+            '          LIBS=$(unzip -Z1 "$APK" | grep -E "^lib/arm64-v8a/.*[.]so$" | sort)\n'
+            '          echo "arm64-v8a libraries in the APK:" | tee -a "$GITHUB_STEP_SUMMARY"\n'
+            '          echo "$LIBS" | tee -a "$GITHUB_STEP_SUMMARY"\n'
+            '          MISSING=""\n'
+            '          for want in libnova_llama.so libspake2.so; do\n'
+            '            echo "$LIBS" | grep -qx "lib/arm64-v8a/$want" || MISSING="$MISSING $want"\n'
+            '          done\n'
+            '          if [ -n "$MISSING" ]; then\n'
+            '            echo "FATAL: the signed APK is missing native libraries:$MISSING - the build succeeded but the phone will fail to dlopen them (UnsatisfiedLinkError)"\n'
+            '            exit 1\n'
+            '          fi\n'
+            '          echo "both required libraries present: libnova_llama.so, libspake2.so"\n'
+          )
+          assert s.count(anchor2) == 1, ('a2', s.count(anchor2))
+          s = s.replace(anchor2, gate + anchor2)
+
+          open(p, 'w', encoding='utf-8').write(s)
+          print('build-native.yml patched')
+          PY
+          git diff --numstat
+          FILES=$(git diff --name-only | tr '\n' ' ')
+          if [ "$FILES" != ".github/workflows/build-native.yml " ]; then
+            echo "FATAL: unexpected changed file set: $FILES"; exit 1
+          fi
+          python3 -c "import yaml,sys; yaml.safe_load(open('.github/workflows/build-native.yml')); print('yaml ok')"
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git rm -q .github/buildyml-apply-request
+          git add -A
+          git commit -m "ci: drop test files from assets and fail the build when a native library is missing"
+          git push origin HEAD:main

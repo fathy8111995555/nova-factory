@@ -1,0 +1,92 @@
+name: page-apply
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/page-apply-request'
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Route to cloud when the local engine is not ready, and never leak raw errors
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          p = 'ai-agent/index.html'
+          s = open(p, encoding='utf-8').read()
+
+          helpers = (
+            "/* Local engine readiness and privacy, checked before any local send. */\n"
+            "function nvBrainState(){try{var b=brainB();return JSON.parse((b&&b.statusJson&&b.statusJson())||'{}');}catch(e){return {};}}\n"
+            "function nvBrainReady(){try{var s=nvBrainState();return !!(s&&s.ready&&s.engineReady);}catch(e){return false;}}\n"
+            "function nvSensitive(t){var s=String(t||'').toLowerCase();"
+            "var w=['بنك','فلوس','رصيد','باسورد','كلمة السر','بطاقة','ائتمان','محفظة','تحويل','فاتورة','هوية','رقم قومي','otp','pin','password','bank','iban','wallet','card','cvv','ssn','salary','راتب','اقرض','قرض','استثمار','اسهم'];"
+            "for(var i=0;i<w.length;i++){if(s.indexOf(w[i])>=0){return true;}}return false;}\n"
+            "function nvCleanErr(s){var x=String(s||'');"
+            "if(/llama native lib not loaded|libnova_llama|UnsatisfiedLinkError|engine load failed/i.test(x)){return 'المحرك المحلي مش شغال دلوقتي.';}"
+            "if(/no bridge|not ready/i.test(x)){return 'المحرك المحلي مش جاهز.';}"
+            "if(/timeout|timed out/i.test(x)){return 'المحرك المحلي اتأخر في الرد.';}"
+            "return 'حصلت مشكلة في المحرك المحلي.';}\n"
+          )
+
+          ask_old = "async function nvBrainAsk(lsys,text,ms){\n  var b=brainB();\n"
+          ask_new = helpers + (
+            "async function nvBrainAsk(lsys,text,ms){\n"
+            "  var b=brainB();\n"
+            "  /* The local engine must prove it is loaded before anything is sent to it. */\n"
+            "  if(!nvBrainReady()){return {ok:false,engineDown:true,reason:'local engine not ready'};}\n"
+          )
+          assert s.count(ask_old) == 1, ('ask', s.count(ask_old))
+          s = s.replace(ask_old, ask_new)
+
+          # errors from the job path must not reach the chat as raw text
+          job_old = "    try{return await offlineJob('ask',lsys,text,ms||TEXTGEN_MS);}catch(e){return {ok:false,reason:String((e&&e.message)||e)};}\n"
+          job_new = ("    try{return await offlineJob('ask',lsys,text,ms||TEXTGEN_MS);}catch(e){"
+                     "var raw=String((e&&e.message)||e);"
+                     "return {ok:false,engineDown:/llama native lib not loaded|libnova_llama|engine load failed/i.test(raw),reason:nvCleanErr(raw),detail:raw};}\n")
+          assert s.count(job_old) == 1, ('job', s.count(job_old))
+          s = s.replace(job_old, job_new)
+
+          sync_old = "  try{return JSON.parse(b.ask(lsys,text)||'{}');}catch(e){return {ok:false,reason:String((e&&e.message)||e)};}\n"
+          sync_new = ("  try{return JSON.parse(b.ask(lsys,text)||'{}');}catch(e){"
+                      "var raw2=String((e&&e.message)||e);"
+                      "return {ok:false,engineDown:/llama native lib not loaded|libnova_llama|engine load failed/i.test(raw2),reason:nvCleanErr(raw2),detail:raw2};}\n")
+          assert s.count(sync_old) == 1, ('sync', s.count(sync_old))
+          s = s.replace(sync_old, sync_new)
+
+          # localAnswer: engine down + sensitive text stays on the phone with a clear Arabic line
+          la_old = "async function localAnswer(lsys,text){\n  var b=brainB();if(!b||!b.ask){return null;}\n"
+          la_new = ("async function localAnswer(lsys,text){\n"
+                    "  var b=brainB();if(!b||!b.ask){return null;}\n"
+                    "  if(!nvBrainReady()){\n"
+                    "    if(nvSensitive(text)){return {ok:false,private:true,reason:'المحرك المحلي مش شغال دلوقتي، والكلام ده مش هيتبعت بره الجهاز.'};}\n"
+                    "    return null; /* normal text goes to the cloud provider */\n"
+                    "  }\n")
+          assert s.count(la_old) == 1, ('localAnswer', s.count(la_old))
+          s = s.replace(la_old, la_new)
+
+          open(p, 'w', encoding='utf-8').write(s)
+          print('page edits applied')
+          PY
+          echo "--- changed ---"
+          git diff --numstat
+          FILES=$(git diff --name-only | tr '\n' ' ')
+          echo "changed: $FILES"
+          if [ "$FILES" != "ai-agent/index.html " ]; then
+            echo "FATAL: unexpected changed file set: $FILES"
+            exit 1
+          fi
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git rm -q .github/page-apply-request
+          git add -A
+          git commit -m "page: route to cloud when the local engine is not ready, keep private text on device, hide raw errors"
+          git push origin HEAD:main

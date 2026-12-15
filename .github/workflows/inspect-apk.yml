@@ -1,0 +1,44 @@
+name: inspect-apk
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/inspect-apk-request'
+permissions:
+  actions: read
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Download the artifact with gh
+        run: |
+          set -euo pipefail
+          gh api "/repos/$REPO/actions/runs/49561810699/artifacts" --jq '.artifacts[] | "\(.id) \(.name) \(.size_in_bytes)"' | tee artifacts.txt
+          ID=$(awk '{print $1}' artifacts.txt | head -1)
+          NAME=$(awk '{print $2}' artifacts.txt | head -1)
+          echo "ID=$ID NAME=$NAME"
+          gh run download 49561810699 -R "$REPO" -n "$NAME" -D out || gh api "/repos/$REPO/actions/artifacts/$ID/zip" > out.zip
+          ls -la out 2>/dev/null || true
+          if [ ! -d out ]; then mkdir -p out && unzip -o -q out.zip -d out; fi
+          find out -name '*.apk' -ls
+      - name: Inspect the APK
+        run: |
+          set -euo pipefail
+          APK=$(find out -name '*.apk' | head -1)
+          test -n "$APK" || { echo "::error::no apk in artifact"; exit 1; }
+          echo "APK: $APK"; sha256sum "$APK"
+          echo "--- lib/arm64-v8a ---"
+          unzip -Z1 "$APK" | grep -E '^lib/arm64-v8a/' || echo "(none)"
+          echo "--- page patterns ---"
+          rm -rf web && mkdir -p web && unzip -o -q "$APK" 'assets/www/*' -d web || true
+          for pat in egWhy ArzTts.ensure nova-prov nvBrainReady nvSensitive; do
+            echo "PATTERN $pat files=$(grep -rl -- "$pat" web/assets/www 2>/dev/null | wc -l)"
+          done
+          echo "--- test files ---"
+          echo "test.mjs in apk: $(unzip -Z1 "$APK" | grep -c '\.test\.mjs$' || true)"
+          echo "--- page hash ---"
+          (sha256sum web/assets/www/app.html || sha256sum web/assets/www/index.html) 2>/dev/null

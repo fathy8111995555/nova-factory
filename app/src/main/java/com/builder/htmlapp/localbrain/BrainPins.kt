@@ -1,0 +1,267 @@
+package com.builder.htmlapp.localbrain
+
+/**
+ * One downloadable on-device brain: a single GGUF file on Hugging Face, pinned by repo revision,
+ * byte size and sha256, with the RAM it needs at inference and the disk it needs to download.
+ *
+ * Sizes and hashes were read from the Hugging Face API on 2026-12-10, not from memory:
+ *   unsloth/Qwen3-0.6B-GGUF @ 50968a4468ef4233ed78cd7c3de230dd1d61a56b
+ *     Qwen3-0.6B-Q4_K_M.gguf             396_705_472 B  ac2d9771…524a
+ *   unsloth/Qwen3-1.7B-GGUF @ d7f544eead698dbd1f15126ef60b45a1e1933222
+ *     Qwen3-1.7B-Q4_K_M.gguf           1_107_409_472 B  b139949c…1897
+ *   unsloth/Qwen3-4B-Instruct-2507-GGUF @ a06e946bb6b655725eafa393f4a9745d460374c9
+ *     Qwen3-4B-Instruct-2507-Q4_K_M.gguf 2_497_281_120 B  3605803b…e597
+ *
+ * All three are apache-2.0 and ungated, so no token is needed. The official Qwen/Qwen3-*-GGUF repos
+ * carry only Q8_0, which is why the pins name unsloth's repos: "Qwen's" repo would 404 for these quants.
+ *
+ * Why the strong tier is the 2507 refresh rather than base Qwen3-4B: it is the same family and the same
+ * ChatML template, and its model card reports the multilingual step up (MMLU-ProX 49.6 -> 61.6,
+ * INCLUDE 53.8 -> 60.1 against Qwen3-4B non-thinking). Those are the card's own numbers, not a claim of
+ * mine about Egyptian Arabic. It is also non-thinking only, which matches how Nova runs the smaller tiers.
+ *
+ * The revision is the commit, not "main", so the bytes behind a pin cannot change under it.
+ */
+data class GgufPin(
+    val tier: String,
+    val label: String,
+    val model: String,
+    val repo: String,
+    val revision: String,
+    val file: String,
+    val bytes: Long,
+    val sha256: String,
+    /** Free RAM this tier needs at inference, as decided for the phone class it targets. */
+    val needFreeRamBytes: Long,
+    /**
+     * Free storage demanded before the download starts, stated on the button before it begins.
+     *
+     * Never below the file plus 20 percent, which is the margin ModelDownloader states for its own
+     * default: the download writes one .part, verifies it and renames it, and a re-download over a bad
+     * copy holds the .part and the old file at once. A number under that margin makes the button say
+     * there is room when the write will run out of it.
+     */
+    val needFreeDiskBytes: Long
+) {
+    fun url(): String = "https://${BrainPins.HOST}/$repo/resolve/$revision/$file"
+
+    fun sizeMatches(bytesOnDisk: Long): Boolean = bytesOnDisk == bytes
+
+    /** Free space the download needs: the pinned demand, which is above the file for the part file. */
+    fun needDiskBytes(): Long = needFreeDiskBytes
+
+    fun sizeLabel(): String = BrainPins.sizeLabel(bytes)
+
+    fun diskLabel(): String = BrainPins.sizeLabel(needDiskBytes())
+
+    fun ramLabel(): String = BrainPins.sizeLabel(needFreeRamBytes)
+
+    fun shortHash(): String = sha256.take(8)
+}
+
+/**
+ * The tier that was picked, why, and what the phone would have picked if every tier were installed.
+ *
+ * [wanted] is set only when it differs from [pin]: that is the sentence the screen needs, "it wanted
+ * the strong tier and its file is not here, so it is running the light one".
+ */
+data class TierChoice(
+    val pin: GgufPin,
+    val reason: String,
+    val wanted: GgufPin?,
+    val installed: Boolean
+)
+
+object BrainPins {
+    const val HOST = "huggingface.co"
+
+    const val REASON_PINNED = "pinned"
+    const val REASON_INSTALLED = "installed"
+    const val REASON_INSTALLED_FALLBACK = "installed-fallback"
+    const val REASON_INSTALLED_SLOW = "installed-slow"
+    const val REASON_NOTHING_INSTALLED = "nothing-installed"
+    const val TIER_SMALL = "0.6b"
+    const val TIER_MEDIUM = "1.7b"
+    const val TIER_POWER = "4b"
+    const val TIER_ARABIC = "ar"
+
+
+    /** خفيف: a mid phone. */
+    val SMALL = GgufPin(
+        tier = TIER_SMALL,
+        label = "خفيف",
+        model = "Qwen3-0.6B",
+        repo = "unsloth/Qwen3-0.6B-GGUF",
+        revision = "50968a4468ef4233ed78cd7c3de230dd1d61a56b",
+        file = "Qwen3-0.6B-Q4_K_M.gguf",
+        bytes = 396_705_472L,
+        sha256 = "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a",
+        needFreeRamBytes = 900_000_000L,
+        needFreeDiskBytes = 700_000_000L
+    )
+
+    /** متوسط: the model the build already carried. */
+    val MEDIUM = GgufPin(
+        tier = TIER_MEDIUM,
+        label = "متوسط",
+        model = "Qwen3-1.7B",
+        repo = "unsloth/Qwen3-1.7B-GGUF",
+        revision = "d7f544eead698dbd1f15126ef60b45a1e1933222",
+        file = "Qwen3-1.7B-Q4_K_M.gguf",
+        bytes = 1_107_409_472L,
+        sha256 = "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
+        needFreeRamBytes = 2_200_000_000L,
+        needFreeDiskBytes = 1_800_000_000L
+    )
+
+    /**
+     * قوي: for a phone with 8 GB or more and 5 GB free.
+     *
+     * The pin asked for was IFM/Jais-3-3.7B-GGUF (Arabic-first, 3,156,606,176 B). Jais-3 needs a
+     * llama.cpp that carries its architecture, and this box has no NDK, so the shim could not be built
+     * and the file could not be loaded or asked a single Arabic question here. The rule was: confirm it
+     * loads and answers before it goes in the tree, otherwise use the documented fallback. So this is
+     * the fallback: Qwen3-4B-Instruct-2507, same family and template as the two smaller tiers, 2507's
+     * multilingual step up on its own card (MMLU-ProX 49.6 -> 61.6). Its Arabic is unmeasured by us.
+     * Swapping in Jais-3 is one pin here plus the llama.cpp commit, once a build can test it.
+     */
+    val POWER = GgufPin(
+        tier = TIER_POWER,
+        label = "قوي",
+        model = "Qwen3-4B-Instruct-2507",
+        repo = "unsloth/Qwen3-4B-Instruct-2507-GGUF",
+        revision = "a06e946bb6b655725eafa393f4a9745d460374c9",
+        file = "Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+        bytes = 2_497_281_120L,
+        sha256 = "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
+        needFreeRamBytes = 6_000_000_000L,
+        needFreeDiskBytes = 5_000_000_000L
+    )
+
+    /**
+     * Arabic (experimental): an Arabic-first 0.5B, offered as a visible choice and never picked on auto.
+     *
+     * RightNowAI/RightNow-Arabic-0.5B-Turbo @ fafcfc4f, qwen2 architecture, so the engine that loads
+     * the Qwen tiers loads this one too. Size and sha256 read from the Hugging Face API on 2026-12-15
+     * (423,903,072 B, lfs oid 03a58f3c...11a1); the repo is public and ungated, so no token is needed.
+     * It is last in ALL and the light tier always fits before it, so choose() never lands on it.
+     */
+    val ARABIC = GgufPin(
+        tier = TIER_ARABIC,
+        label = "عربي (تجريبي)",
+        model = "RightNow-Arabic-0.5B-Turbo",
+        repo = "RightNowAI/RightNow-Arabic-0.5B-Turbo",
+        revision = "fafcfc4f6d0a73fb462f57a4bd52296ce790e28a",
+        file = "gguf/RightNow-Arabic-0.5B-Turbo-q4_k_m.gguf",
+        bytes = 423_903_072L,
+        sha256 = "03a58f3cb23af68dbe4247ac2f3f67fdeb8bc3df8bb7e41e0ac0049f8b5211a1",
+        needFreeRamBytes = 700_000_000L,
+        needFreeDiskBytes = 550_000_000L
+    )
+
+    /** Strongest first, so the first fit is the best the phone can carry. */
+    /** The Arabic tier sits last on purpose: auto never picks it, only the owner can. */
+    val ALL: List<GgufPin> = listOf(POWER, MEDIUM, SMALL, ARABIC)
+
+    fun byTier(tier: String?): GgufPin? {
+        val t = tier?.trim()?.lowercase().orEmpty()
+        if (t.isEmpty()) return null
+        return ALL.firstOrNull { it.tier == t }
+    }
+
+    /**
+     * The pin this phone gets on auto: the strongest tier whose free-RAM need is met right now.
+     * When nothing fits, the light tier is still offered, because the RAM reading is a snapshot and
+     * the owner can close apps; the screen says what is missing either way.
+     */
+    fun choose(override: String?, freeRamBytes: Long): GgufPin {
+        byTier(override)?.let { return it }
+        return ALL.firstOrNull { freeRamBytes >= it.needFreeRamBytes } ?: SMALL
+    }
+
+    /**
+     * Strongest tier this phone can hold.
+     *
+     * Storage is the hard gate: the weights are mmapped from the file, so a model larger than free
+     * RAM still runs - it pages in from storage and answers slower. So the picker prefers the
+     * strongest tier that fits both, then the strongest that fits storage alone, and the screen says
+     * which of the two it is.
+     */
+    fun chooseForDevice(override: String?, freeRamBytes: Long, freeDiskBytes: Long): GgufPin =
+        pick(override, freeRamBytes, freeDiskBytes).pin
+
+    /**
+     * The tier to run, and why.
+     *
+     * What went wrong without this: the pick was made from a free-RAM reading and nothing else, so the
+     * same phone chose the light tier in the morning and the strong one in the evening, and with the
+     * strong tier's file not on disk the brain went ABSENT with 0 bytes and nothing fell back. The
+     * file has to exist before a tier can be picked on auto.
+     *
+     * [isInstalled] is the cheap on-disk check (exists, pinned size, GGUF header), not the sha256: it
+     * runs on every status read. When nothing is installed the wanted tier is still offered, because
+     * that is the download screen's job, not a running brain.
+     */
+    fun pick(
+        override: String?,
+        freeRamBytes: Long,
+        freeDiskBytes: Long,
+        isInstalled: (GgufPin) -> Boolean = { true }
+    ): TierChoice {
+        /* The owner's own choice is his, but a choice cannot outrank the phone it runs on: a tier
+           whose file is not here, or one this phone cannot hold in memory, must not be pinned and then
+           fail at the first question. It runs the best tier that is here and fits, and the choice it
+           did not run is carried in [TierChoice.wanted] so the screen can say so in words. */
+        byTier(override)?.let { chosen ->
+            if (isInstalled(chosen) && ramFits(chosen, freeRamBytes)) {
+                return TierChoice(chosen, REASON_PINNED, null, true)
+            }
+            val here = ALL.filter(isInstalled)
+            val usable = here.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+                ?: here.firstOrNull { diskFits(it, freeDiskBytes) }
+                ?: here.firstOrNull()
+            if (usable != null) {
+                return TierChoice(
+                    usable,
+                    if (isInstalled(chosen)) REASON_INSTALLED_SLOW else REASON_INSTALLED_FALLBACK,
+                    chosen,
+                    true
+                )
+            }
+            /* Nothing installed at all: the wanted tier is offered, not pinned as if it were here. */
+            return TierChoice(chosen, REASON_NOTHING_INSTALLED, chosen, false)
+        }
+        val wanted = ALL.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+            ?: ALL.firstOrNull { diskFits(it, freeDiskBytes) }
+            ?: SMALL
+        val here = ALL.filter(isInstalled)
+        if (here.isEmpty()) return TierChoice(wanted, REASON_NOTHING_INSTALLED, null, false)
+        val runnable = here.firstOrNull { ramFits(it, freeRamBytes) && diskFits(it, freeDiskBytes) }
+            ?: here.firstOrNull { diskFits(it, freeDiskBytes) }
+            ?: here.first()
+        val reason = when {
+            !ramFits(runnable, freeRamBytes) -> REASON_INSTALLED_SLOW
+            runnable.tier != wanted.tier -> REASON_INSTALLED_FALLBACK
+            else -> REASON_INSTALLED
+        }
+        return TierChoice(runnable, reason, if (runnable.tier == wanted.tier) null else wanted, true)
+    }
+
+    /** Fits on storage but not in free RAM: it will run, paging from the file, and it will be slow. */
+    fun slowOnThisPhone(pin: GgufPin, freeRamBytes: Long, freeDiskBytes: Long): Boolean =
+        diskFits(pin, freeDiskBytes) && !ramFits(pin, freeRamBytes)
+
+    fun ramFits(pin: GgufPin, freeRamBytes: Long): Boolean = freeRamBytes >= pin.needFreeRamBytes
+
+    fun diskFits(pin: GgufPin, freeDiskBytes: Long): Boolean = freeDiskBytes >= pin.needDiskBytes()
+
+    /** 2.50 جيجا / 397 ميجا, decimal units; two decimals only at 1 GB and above. */
+    fun sizeLabel(bytes: Long): String {
+        if (bytes <= 0L) return "؟"
+        return if (bytes >= 1_000_000_000L) {
+            "%.2f جيجا".format(java.util.Locale.US, bytes / 1_000_000_000.0)
+        } else {
+            "${(bytes + 500_000L) / 1_000_000L} ميجا"
+        }
+    }
+}

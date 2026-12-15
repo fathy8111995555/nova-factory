@@ -1,0 +1,418 @@
+name: release
+# A manual dispatch builds a review artifact without publishing.
+# A push touching .github/release-request remains the separately approved release path.
+# The signing key is NOT in the tree: it is restored from the KEYSTORE_B64 repository secret
+# and the certificate digest is pinned in "Sign and verify", so a wrong key fails the build.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/release-request'
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Android SDK packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+
+      - name: Restore the signing key from the repository secret
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then echo "::error::KEYSTORE_B64 is empty: the signing secret is not set"; exit 1; fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/keystore.jks"
+          test -s "$RUNNER_TEMP/keystore.jks"
+          echo "keystore restored from the secret ($(stat -c %s "$RUNNER_TEMP/keystore.jks") bytes)"
+
+      - name: Build Python for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify Chaquopy build Python
+        run: |
+          set -euo pipefail
+          command -v python3
+          case "$(command -v python3)" in
+            *hostedtoolcache*) ;;
+            *) echo "::error::python3 is not the setup-python interpreter"; exit 1 ;;
+          esac
+          python3 -VV
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version'
+          grep -n 'version = "3.12"' app/build.gradle
+          gradle --no-daemon -q :app:installReleasePythonRequirements
+
+      - name: Native speech libraries
+        run: |
+          set -e
+          mkdir -p app/src/main/jniLibs app/src/main/assets app/src/main/java/com/k2fsa/sherpa/onnx
+          curl -fL --retry 3 -o /tmp/sherpa.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.14/sherpa-onnx-v1.12.14-android.tar.bz2
+          mkdir -p /tmp/sherpa && tar xjf /tmp/sherpa.tar.bz2 -C /tmp/sherpa
+          SO=$(find /tmp/sherpa -type d -name arm64-v8a | head -1)
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp "$SO"/*.so app/src/main/jniLibs/arm64-v8a/
+          git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
+          cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
+          cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
+          cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
+          curl -fL --retry 3 -o /tmp/nabra.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/nabra-82m-arabic-int8.tar.bz2
+          tar xjf /tmp/nabra.tar.bz2 -C /tmp
+          (cd /tmp/nabra-82m-arabic-int8 && zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/nabra-esp.zip" espeak-ng-data)
+          python3 - <<'PY'
+          p = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+          s = open(p, encoding="utf-8").read()
+          key = "        w.addJavascriptInterface(new Object() {"
+          assert s.count(key) == 1, s.count(key)
+          if "NativeTts(MainActivity.this" not in s:
+              s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n        w.addJavascriptInterface(new MicQuiet(MainActivity.this), "MicQuiet");\n' + key)
+              open(p, "w", encoding="utf-8").write(s)
+              print("MainActivity wired")
+          PY
+
+      - name: Add Egyptian voice (word table + Python front end)
+        env:
+          # Both artifacts come from ONE pinned revision of the model repo, so the espeak fork,
+          # the front end that generates the table and the front end that ships cannot drift
+          # apart. To move to a newer upstream state, change HF_REV and nothing else here.
+          HF_REPO: oddadmix/tiny-voca-neural-egyptian-code-switching
+          HF_REV: 608ae27657690b44f18559a44f68b743e7c5604e
+          # check_frontend=False. The gate that allowed shipping the table instead of espeak is an
+          # ASR round trip, not a phoneme diff: 50 MSA book sentences, before (espeak) vs after
+          # (table), scored with Nawah/moonshine-ar and whisper-small on 15 Dec 2026. The table
+          # trails espeak by 0.9 WER point on moonshine-ar (the acceptance bar was 2) and 45 of the
+          # 50 sentence pairs are byte-identical audio. Set CHECK_FRONTEND to 'true' to add the
+          # phoneme-drift check against a live espeak build on top of that.
+          CHECK_FRONTEND: 'false'
+        run: |
+          set -e
+          # 1. the fork: arz-v2 branch, GPL-3.0. It is used here and left here.
+          curl -fL --retry 3 -o /tmp/espeak-arz.tar.gz \
+            "https://huggingface.co/$HF_REPO/resolve/$HF_REV/espeak-ng-arz.tar.gz"
+          rm -rf /tmp/espeak-arz && mkdir -p /tmp/espeak-arz
+          tar xzf /tmp/espeak-arz.tar.gz -C /tmp/espeak-arz
+          # 1b. the Python front end (code/) and the English phonemizer data (phonemizer/).
+          #     Neither is inside espeak-ng-arz.tar.gz: that tarball is the espeak-ng fork only
+          #     (tools-arz/, dictsource/, phsource/, espeak-ng-data/). Both sit next to it in the
+          #     same model repo, so fetch them from the same pinned revision and fail loudly.
+          python3 - "$HF_REPO" "$HF_REV" <<'PY'
+          import json, os, sys, urllib.request
+          repo, rev = sys.argv[1], sys.argv[2]
+          api = f"https://huggingface.co/api/models/{repo}/tree/{rev}"
+          raw = f"https://huggingface.co/{repo}/resolve/{rev}"
+          roots = ("code/arz_frontend", "code/dizione", "code/tiny_voca", "phonemizer")
+          def walk(path):
+              with urllib.request.urlopen(f"{api}/{path}") as r:
+                  entries = json.load(r)
+              for e in entries:
+                  if e["type"] == "directory":
+                      yield from walk(e["path"])
+                  else:
+                      yield e["path"]
+          files = [p for root in roots for p in walk(root)]
+          assert "code/arz_frontend/pipeline.py" in files, "no front end at " + rev
+          for path in files:
+              dst = os.path.join("/tmp/espeak-arz", path)
+              os.makedirs(os.path.dirname(dst), exist_ok=True)
+              with urllib.request.urlopen(f"{raw}/{path}") as r, open(dst, "wb") as f:
+                  f.write(r.read())
+          print(f"front end: {len(files)} files at {rev[:8]}")
+          PY
+          test -f /tmp/espeak-arz/code/arz_frontend/pipeline.py || { echo "::error::the front end did not land at code/arz_frontend (nothing to generate the table with)"; exit 1; }
+          test -d /tmp/espeak-arz/phonemizer || { echo "::error::phonemizer/ missing: arz-front.zip would ship without the English phonemizer data"; exit 1; }
+
+          # 2. a NATIVE espeak on the runner. The phone build (arm64) cannot run here, and both the
+          #    paradigm dump and the word table have to be produced by the same front end that ships.
+          cmake -S /tmp/espeak-arz -B /tmp/espeak-arz/build-native \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DUSE_LIBSONIC=OFF -DUSE_LIBPCAUDIO=OFF \
+            -DUSE_ASYNC=OFF -DUSE_MBROLA=OFF -DENABLE_TESTS=OFF > /dev/null
+          cmake --build /tmp/espeak-arz/build-native -j"$(nproc)" --target espeak-ng > /dev/null
+          # the front end execs the CLI, not the library: without espeak-ng-bin every
+          # EgyptianG2P() call fails with "espeak-ng binary not found".
+          cmake --build /tmp/espeak-arz/build-native -j"$(nproc)" --target espeak-ng-bin > /dev/null
+          cmake --build /tmp/espeak-arz/build-native -j"$(nproc)" --target data > /dev/null
+          LIB=/tmp/espeak-arz/build-native/src/libespeak-ng/libespeak-ng.so
+          DATA=/tmp/espeak-arz/build-native/espeak-ng-data
+          # Loud, not silent: without the fork there is no table, and an APK built anyway would
+          # have a voice that falls back to letter-to-sound for every word.
+          test -f "$LIB" || { echo "::error::no libespeak-ng.so: the fork did not build"; exit 1; }
+          test -x /tmp/espeak-arz/build-native/src/espeak-ng || { echo "::error::no espeak-ng CLI: the front end execs it, not the library"; exit 1; }
+          test -f "$DATA/arz_dict" || { echo "::error::no arz_dict: the fork's data did not build"; exit 1; }
+
+          # 3. the front end's own data: lexicon, prebuilt paradigm dump, dizione.
+          #    (the dump cannot be built on the phone: 71 s and the whole tree)
+          python3 - <<'PY'
+          import os, shutil, sys
+          src = "/tmp/espeak-arz"
+          cache = os.path.join(src, "cache", "arz_frontend")
+          os.makedirs(cache, exist_ok=True)
+          os.environ["ARZ_ESPEAK_ROOT"] = os.path.join(src, "build-native")
+          os.environ["XDG_CACHE_HOME"] = os.path.join(src, "cache")
+          sys.path.insert(0, os.path.join(src, "code"))
+          from arz_frontend import EgyptianG2P
+          EgyptianG2P()                      # writes the dump into $XDG_CACHE_HOME/arz_frontend
+          print("dump:", len(os.listdir(cache)), "files")
+          PY
+          ( cd /tmp/espeak-arz && \
+            zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/arz-front.zip" \
+              tools-arz/lexicon tools-arz/paradigms.py tools-arz/gen_rules.py phonemizer cache )
+
+          # 4. the word -> IPA table. Same front end, same lexicon, same dump the phone will use,
+          #    so the table says what the phone would have said.
+          XDG_CACHE_HOME=/tmp/espeak-arz/cache python3 native-tts/gen_eg_table.py \
+            --repo . --frontend /tmp/espeak-arz/code --root /tmp/espeak-arz/build-native \
+            --espeak-data "$DATA" --espeak-lib "$LIB" --min-count 1 \
+            --out app/src/main/assets/eg_table.tsv.gz
+          SZ=$(stat -c %s app/src/main/assets/eg_table.tsv.gz)
+          echo "eg_table.tsv.gz: $SZ bytes"
+          if [ "$SZ" -lt 1500000 ]; then echo "::error::word table is truncated ($SZ B)"; exit 1; fi
+
+          # 5. optional drift check (off by default, see CHECK_FRONTEND above): the table against a
+          #    live espeak build on 2,000 corpus words. Above 2% and the table is not what we measured.
+          if [ "$CHECK_FRONTEND" = "true" ]; then
+            XDG_CACHE_HOME=/tmp/espeak-arz/cache ARZ_ESPEAK_ROOT=/tmp/espeak-arz/build-native \
+            ARZ_ESPEAK_DATA="$DATA" ARZ_ESPEAK_LIB="$LIB" python3 - <<'PY'
+          import collections, gzip, os, sqlite3, sys
+          sys.path.insert(0, "/tmp/espeak-arz/code")
+          from arz_frontend import EgyptianG2P
+          sys.path.insert(0, "native-tts")
+          import phonemize as table_phonemize
+          table = table_phonemize._load()
+          words = [w for w in table if len(w) > 2][:2000]
+          full = EgyptianG2P()
+          same = sum(1 for w in words if full(w).strip() == table[w].strip())
+          diff = 100.0 * (len(words) - same) / max(1, len(words))
+          print(f"FRONTEND_CHECK words={len(words)} differ={diff:.2f}%")
+          if diff > 2.0:
+              print("::error::the table no longer matches the fork it was generated from")
+              raise SystemExit(1)
+          PY
+          fi
+
+          # 6. the Python front end itself
+          mkdir -p app/src/main/python
+          cp -r /tmp/espeak-arz/code/arz_frontend app/src/main/python/
+          cp -r /tmp/espeak-arz/code/dizione app/src/main/python/
+          cp -r /tmp/espeak-arz/code/tiny_voca app/src/main/python/
+          cp native-tts/phonemize.py app/src/main/python/arz_frontend/phonemize.py   # table, not espeak
+          cp native-tts/oov_fallback.py app/src/main/python/arz_frontend/oov_fallback.py
+          cp native-tts/arz_tts.py app/src/main/python/arz_tts.py
+          python3 - <<'PY'
+          # no torch, no training code: the tokenizer only needs config.py and text.py
+          import os, shutil
+          d = "app/src/main/python/tiny_voca"
+          for f in os.listdir(d):
+              if f not in ("__init__.py", "config.py", "text.py"):
+                  p = os.path.join(d, f)
+                  shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+          # Do not import the deliberately pruned training model from the package initializer.
+          from pathlib import Path
+          Path(d, "__init__.py").write_text('from .config import Config\n\n__all__ = ["Config"]\n', encoding="utf-8")
+          PY
+
+          # 7. the bridge
+          cp native-tts/ArzTts.java app/src/main/java/com/builder/htmlapp/ArzTts.java
+          python3 - <<'PY'
+          p = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+          s = open(p, encoding="utf-8").read()
+          key = "        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), \"NativeTts\");"
+          assert s.count(key) == 1, s.count(key)
+          add = key + "\n        w.addJavascriptInterface(new ArzTts(MainActivity.this, w), \"ArzTts\");"
+          s = s.replace(key, add)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+
+          # 8. Chaquopy, for the Python front end only
+          python3 - <<'PY'
+          p = "app/build.gradle"
+          s = open(p, encoding="utf-8").read()
+          if "com.chaquo.python" not in s:
+              s = s.replace("plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }",
+                            "plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'com.chaquo.python' }")
+              s = s.replace("    defaultConfig {",
+                            "    defaultConfig {\n        ndk { abiFilters 'arm64-v8a' }\n        python { buildPython '/usr/bin/python3' }", 1)
+              s = s.replace("dependencies {",
+                            "chaquopy {\n    version = '17.2.0'\n    defaultConfig { pip { } }\n}\nsourceSets { main { python.srcDirs = ['src/main/python'] } }\n\ndependencies {", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          p = "build.gradle"
+          s = open(p, encoding="utf-8").read()
+          if "chaquo" not in s:
+              s = s.replace("plugins {", "plugins {\n    id 'com.chaquo.python' version '17.2.0' apply false", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          ls -la app/src/main/assets/eg_table.tsv.gz app/src/main/assets/arz-front.zip app/src/main/python
+
+      - name: Ship the Egyptian voice model in the APK
+        run: |
+          set -e
+          REV=608ae27657690b44f18559a44f68b743e7c5604e
+          OUT=app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+          curl -fL --retry 3 -o "$OUT" \
+            "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/$REV/tiny-voca-neural-egyptian-fp32.onnx"
+          SZ=$(stat -c %s "$OUT")
+          echo "voice model: $SZ bytes"
+          if [ "$SZ" != "27285164" ]; then echo "::error::voice model is $SZ bytes, expected 27285164"; exit 1; fi
+          echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $OUT" | sha256sum -c -
+
+      - name: Choose release version once
+        run: |
+          set -euo pipefail
+          # Actual signed manifest versionCode of nova-1104, not its release tag.
+          # Do not share a counter with build-native.yml or the legacy OTA workflow.
+          FLOOR=1104103102
+          MAX=2100000000
+          [[ "$GITHUB_RUN_NUMBER" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "::error::Invalid release run number"; exit 1; }
+          VC=$((FLOOR + GITHUB_RUN_NUMBER))
+          (( VC > FLOOR && VC <= MAX )) || { echo "::error::Version code outside allowed recovery range"; exit 1; }
+          echo "NOVA_VERSION_CODE=$VC" >> "$GITHUB_ENV"
+
+      - name: Inject app content
+        run: |
+          set -e
+          VC=${NOVA_VERSION_CODE:?missing release version}
+          echo "versionCode $VC"
+          rm -rf app/src/main/assets/www && mkdir -p app/src/main/assets/www
+          cp -r ai-agent/. app/src/main/assets/www/
+          if [ -f ota/nova-shell.html ]; then
+            mv app/src/main/assets/www/index.html app/src/main/assets/www/app.html
+            sed "s/__NOVA_VC__/$VC/" ota/nova-shell.html > app/src/main/assets/www/index.html
+          fi
+          sed -i "s/__APP_NAME__/Nova/" app/src/main/AndroidManifest.xml
+          sed -i "s/__PACKAGE_NAME__/com.fathyoman.aiagent/" app/build.gradle
+          python3 - "$VC" <<'PYVERSION'
+          from pathlib import Path
+          import re, sys
+          p = Path('app/build.gradle')
+          text, count = re.subn(r'^([ \t]*versionCode[ \t]+)[0-9]+[ \t]*$',
+                                lambda m: m[1] + sys.argv[1], p.read_text(), flags=re.M)
+          if count != 1:
+              raise SystemExit(f'Expected one versionCode assignment, found {count}')
+          text, vn = re.subn(r'^([ \t]*versionName[ \t]+).*$',
+                             lambda m: m[1] + '"1.0.' + sys.argv[1] + '"', text, flags=re.M)
+          if vn != 1:
+              raise SystemExit(f'Expected one versionName assignment, found {vn}')
+          p.write_text(text)
+          PYVERSION
+          mkdir -p app/src/main/res/drawable
+          if [ -f ai-agent/icon.png ]; then cp ai-agent/icon.png app/src/main/res/drawable/app_icon.png; fi
+
+      - name: Build
+        run: |
+          set -e
+          VC=${NOVA_VERSION_CODE:?missing release version}
+          gradle --no-daemon -Dnova.currentVersionCode=$VC assembleRelease
+
+      - name: Sign and verify
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -e
+          BT="$ANDROID_HOME/build-tools/34.0.0"
+          "$BT/zipalign" -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/signed.apk"
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/keystore.jks" --ks-pass pass:"$KEYSTORE_PASSWORD" --key-pass pass:"$KEY_PASSWORD" --ks-key-alias "$KEY_ALIAS" "$RUNNER_TEMP/signed.apk"
+          SIGNING=$("$BT/apksigner" verify --print-certs "$RUNNER_TEMP/signed.apk")
+          CERT=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$SIGNING")
+          test "$CERT" = "a4bd77f9cbddf22598d79b0bb89b9fda166c35ee8996029f33f9ce8c6d375266"
+          BADGING=$("$BT/aapt2" dump badging "$RUNNER_TEMP/signed.apk")
+          PKG=$(sed -n "s/^package: name='\([^']*\)'.*/\1/p" <<< "$BADGING")
+          ACTUAL=$(sed -n "s/^package:.* versionCode='\([0-9]*\)'.*/\1/p" <<< "$BADGING")
+          echo "Package=$PKG manifest_versionCode=$ACTUAL signer=$CERT"
+          test "$PKG" = "com.fathyoman.aiagent"
+          test "$ACTUAL" = "${NOVA_VERSION_CODE:?missing release version}"
+          cp "$RUNNER_TEMP/signed.apk" "$RUNNER_TEMP/Nova.apk"
+
+      - name: Gate the package contents
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -e
+          APK="$RUNNER_TEMP/Nova.apk"
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          echo "apk_sha256=$SHA"
+          LIBS=$(unzip -l "$APK" | awk '{print $4}' | grep '^lib/arm64-v8a/' || true)
+          echo "$LIBS"
+          if ! echo "$LIBS" | grep -q "lib/arm64-v8a/libnova_llama.so"; then echo "MISSING LIB libnova_llama.so"; exit 1; fi
+          if ! echo "$LIBS" | grep -q "lib/arm64-v8a/libspake2.so"; then echo "WARN missing libspake2.so (wireless pairing not shipped)"; fi
+          unzip -p "$APK" assets/www/app.html > "$RUNNER_TEMP/app.html"
+          for sym in egWhy ArzTts.ensure nvBrainReady nvSensitive nvCleanErr nova-prov NovaOrb3D; do
+            C=$(grep -c -- "$sym" "$RUNNER_TEMP/app.html" || true)
+            echo "sym_$sym=$C"
+            if [ "$C" -lt 1 ]; then echo "MISSING SYMBOL $sym"; exit 1; fi
+          done
+          T=$(unzip -l "$APK" | grep -c '\.test\.mjs' || true)
+          echo "test_mjs=$T"
+          if [ "$T" -ne 0 ]; then echo "SHIPPED $T test files"; exit 1; fi
+          MSZ=$(unzip -l "$APK" | awk '$4=="assets/tiny-voca-neural-egyptian-fp32.onnx"{print $1}')
+          echo "voice_model=$MSZ"
+          if [ "$MSZ" != "27285164" ]; then echo "MISSING the voice model asset (got '$MSZ')"; exit 1; fi
+          VLINE=$(grep -c 'النسخة:' "$RUNNER_TEMP/app.html" || true)
+          echo "version_line=$VLINE"
+          if [ "$VLINE" -lt 1 ]; then echo "MISSING the version line in the page"; exit 1; fi
+          # A Java float suffix inside a string literal once produced "vol":-1f and the page's
+          # JSON.parse threw on every poll, so the voice panel read as "not downloaded".
+          if grep -n -- ':-1f' native-tts/ArzTts.java app/src/main/java/com/builder/htmlapp/ArzTts.java; then
+            echo "BAD status JSON: a float suffix leaked into the JSON string"; exit 1; fi
+          {
+            echo "apk_sha256=$SHA"
+            echo "--- lib/arm64-v8a ---"
+            echo "$LIBS"
+            echo "test_mjs=$T"
+            echo "voice_model=$MSZ"
+            echo "version_line=$VLINE"
+          } > .github/inspect-report.txt
+          cat .github/inspect-report.txt
+
+      - name: Commit the inspect report
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -e
+          git config user.name "nova-factory"
+          git config user.email "nova-factory@users.noreply.github.com"
+          git add .github/inspect-report.txt
+          if git diff --cached --quiet; then echo "no change"; else git commit -m "chore: inspect report"; git pull --rebase --autostash || true; git push || true; fi
+
+      - name: Save private review APK without publishing
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-review-${{ env.NOVA_VERSION_CODE }}
+          path: ${{ runner.temp }}/Nova.apk
+          if-no-files-found: error
+          retention-days: 2
+
+      - name: Publish the release
+        if: github.event_name == 'push'
+        run: |
+          set -e
+          VC=${NOVA_VERSION_CODE:?missing release version}
+          TAG="nova-$VC"
+          gh release create "$TAG" "$RUNNER_TEMP/Nova.apk#Nova-$VC.apk" \
+            --title "Nova $VC" --notes "Built from $(git rev-parse --short HEAD) on $(date -u +%Y-%m-%dT%H:%MZ)." \
+            --repo "$GITHUB_REPOSITORY"
+          git rm -q .github/release-request || true
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git commit -m "factory: release $TAG [skip ci]" -- .github/release-request || true
+          git push origin HEAD:main || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

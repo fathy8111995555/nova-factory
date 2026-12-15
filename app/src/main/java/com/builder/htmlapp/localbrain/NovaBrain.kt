@@ -1,0 +1,735 @@
+package com.builder.htmlapp.localbrain
+
+import android.app.Activity
+import android.os.Build
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import com.builder.htmlapp.access.TrustedCaller
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+import org.json.JSONObject
+
+/**
+ * The page's door to the on-device brain.
+ *
+ * Everything here is local: the model file, the engine, the numbers. Nothing in this class opens a
+ * socket except the one download the owner taps, which goes to the pinned Hugging Face URL only.
+ *
+ * The page asks a question and gets either an answer with its timing, or a plain reason it could not
+ * answer, so the router can decide to go to the cloud instead of pretending a small model knows.
+ */
+class NovaBrain(private val activity: Activity, private val web: WebView, private val trusted: TrustedCaller) {
+
+    private val app get() = activity.applicationContext
+
+    /* On-device work runs here, never on the page's thread.
+     *
+     * A JavaScript bridge call does not return until this Java method does, so anything slow in here
+     * stops the page itself: its timers, its paint, and every message typed after it. So the page does
+     * not wait for the work at all. It starts a job and polls it; the bridge calls answer immediately.
+     *
+     * One job at a time, one thread: a second question asked while the first is still running is told
+     * the phone is busy rather than queued behind it or run beside it on the same model. Nothing is ever
+     * cancelled or retried here, because a native generation cannot be interrupted and a second attempt
+     * on a wedged engine would only wedge the next message too. A job that never finishes keeps the
+     * bridge busy, and every later message is answered at once with that fact instead of hanging. */
+    private val bridge = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "nova-brain-bridge").apply { isDaemon = true }
+    }
+    private val jobIds = AtomicInteger(0)
+    private val jobLock = Any()
+    private var jobId = 0
+    private var jobKind = ""
+    private var jobDone = true
+    private var jobResult: String? = null
+    private var jobStartedAt = 0L
+    /** Moves when a job is retired, so its late result can never be read as the next answer. */
+    private var jobGen = 0
+    /**
+     * Set when the page stopped waiting for the current job.
+     *
+     * Native work keeps running because it cannot be interrupted. Its late result is dropped, but the
+     * worker slot remains occupied until it returns so another model call is not queued behind it.
+     */
+    private var jobAbandoned = false
+    /** How many jobs the page walked away from, and how many were superseded. Read by the report. */
+    private val abandonedJobs = AtomicInteger(0)
+    private val supersededJobs = AtomicInteger(0)
+
+    /**
+     * What the page is waiting on, if anything: for the diagnostic line and for the busy answer. The
+     * age is part of it, because "busy" for four minutes is a different fact from "busy" for two
+     * seconds, and the log is the only place that difference is visible.
+     */
+    private fun running(): String = synchronized(jobLock) {
+        val active = processNativeWorkSlot.isOccupied()
+        if (jobDone && !active) "" else (jobKind.ifBlank { "local" }) + "@" +
+            ((System.currentTimeMillis() -
+                (if (jobDone && active) processNativeWorkSlot.startedAtMillis() else jobStartedAt)) / 1000L) + "s" +
+            (if (jobAbandoned) "!abandoned" else "") +
+            (if (jobDone && active) "!native-still-running" else "")
+    }
+
+    /**
+     * Starts one job and returns at once: {"id":N,"kind":"..."} or {"busy":true,"kind":"..."}.
+     *
+     * [kind] is "books" (the walk, no model), "booksModel" (walk plus generation) or anything else for
+     * a plain local reply. The page polls [jobPoll] with the id it was given.
+     */
+    @JavascriptInterface
+    fun jobStart(kind: String, system: String, user: String): String {
+        if (!trusted.ok()) return ""
+        val k = kind.trim()
+        val id: Int
+        val gen: Int
+        synchronized(jobLock) {
+            if (!jobDone) {
+                /* A job that has outlived its deadline is retired rather than waited on. Without this,
+                   one wedged native call answered every later question with "busy" for the life of the
+                   process, and the tier change queued behind it never ran either: that is the state a
+                   phone was found in. The retired job keeps its own result, and its late answer is
+                   dropped by the generation check below instead of being read by the next question. */
+                val age = System.currentTimeMillis() - jobStartedAt
+                /* A job the page abandoned is superseded at once: the page stopped waiting for it, so
+                   it must not refuse the next question for the rest of the watchdog window. A job that
+                   is merely old is retired by age, as before. */
+                if (!jobAbandoned && age <= JOB_STALE_MS) {
+                    /* Two different facts, so the page can say two different things: "wait a moment"
+                       while the answer may still arrive, "close and reopen" once the job has outlived
+                       every wait the page has. */
+                    return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind) +
+                        ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) + "}"
+                }
+                jobGen++
+                jobDone = true
+                supersededJobs.incrementAndGet()
+                jobResult = "{\"ok\":false,\"kind\":\"TIMEOUT\",\"reason\":" +
+                    JSONObject.quote(
+                        if (jobAbandoned) "the page stopped waiting for the previous answer"
+                        else "the previous answer never finished"
+                    ) + "}"
+            }
+            if (!processNativeWorkSlot.tryAcquire()) {
+                val age = (System.currentTimeMillis() - processNativeWorkSlot.startedAtMillis()).coerceAtLeast(0L)
+                return "{\"busy\":true,\"kind\":" + JSONObject.quote(jobKind.ifBlank { k }) +
+                    ",\"age\":" + (age / 1000L) + ",\"wedged\":" + (age >= WEDGE_MS) +
+                    ",\"reason\":" + JSONObject.quote("previous native work is still running and cannot be safely interrupted") + "}"
+            }
+            id = jobIds.incrementAndGet()
+            jobId = id
+            jobKind = k
+            jobAbandoned = false
+            jobDone = false
+            jobStartedAt = System.currentTimeMillis()
+            jobResult = null
+            gen = jobGen
+        }
+        try {
+            bridge.execute {
+                try {
+                    val out = try {
+                        when (k) {
+                            "books" -> askBooksNow(user)
+                            "booksModel" -> askBooksModelNow(user)
+                            else -> askNow(system, user)
+                        }
+                    } catch (t: Throwable) {
+                        "{\"ok\":false,\"reason\":" + JSONObject.quote(t.javaClass.simpleName + ": " + (t.message ?: "")) + "}"
+                    }
+                    /* A result is kept only for the job that is still current and has not been retired. */
+                    synchronized(jobLock) { if (jobId == id && jobGen == gen) { jobResult = out; jobDone = true } }
+                } finally {
+                    processNativeWorkSlot.release()
+                }
+            }
+        } catch (t: java.util.concurrent.RejectedExecutionException) {
+            processNativeWorkSlot.release()
+            synchronized(jobLock) {
+                if (jobId == id && jobGen == gen) {
+                    jobResult = "{\"ok\":false,\"kind\":\"BUSY\",\"reason\":" +
+                        JSONObject.quote("local worker rejected the job") + "}"
+                    jobDone = true
+                }
+            }
+        }
+        return "{\"id\":" + id + ",\"kind\":" + JSONObject.quote(k) + "}"
+    }
+
+    /**
+     * {"pending":true} while it runs, the job's own JSON once it is done, {"gone":true} for an id that is
+     * no longer current. Reading it again after it is done returns the same answer: polling twice cannot
+     * run anything twice.
+     */
+    @JavascriptInterface
+    fun jobPoll(id: Int): String {
+        if (!trusted.ok()) return ""
+        synchronized(jobLock) {
+            if (id != jobId) return "{\"gone\":true}"
+            if (!jobDone) return "{\"pending\":true}"
+            return jobResult ?: "{\"ok\":false,\"reason\":" + JSONObject.quote("no result") + "}"
+        }
+    }
+
+    /**
+     * The page has stopped waiting for job [id]: it gave up at its own deadline, or the turn was
+     * replaced by a newer one. Returns {"abandoned":true} when this was the current job.
+     *
+     * Nothing is interrupted here. A native generation cannot be cancelled, so the work runs to its
+     * end on the bridge thread; what changes is that the app stops treating it as the answer somebody
+     * is waiting for. Without this, one page-side timeout refused every later question for the rest of
+     * the watchdog window, and the model was never even asked.
+     */
+    @JavascriptInterface
+    fun jobAbandon(id: Int): String =
+        if (!trusted.ok()) "" else "{\"abandoned\":" + abandonJob(id) + "}"
+
+    private fun abandonJob(id: Int): Boolean = synchronized(jobLock) {
+        when {
+            id != jobId || jobDone -> false
+            else -> {
+                jobAbandoned = true
+                abandonedJobs.incrementAndGet()
+                /* Same move as retiring a stale job: the bookkeeping frees the slot and the generation
+                   counter drops whatever this job produces later. */
+                jobGen++
+                jobDone = true
+                jobResult = "{\"ok\":false,\"kind\":\"ABANDONED\",\"reason\":" +
+                    JSONObject.quote("the page stopped waiting for this answer") + "}"
+                true
+            }
+        }
+    }
+
+    /** Which job is running, for the page's diagnostic strip. Empty when nothing runs. */
+    @JavascriptInterface
+    fun jobBusy(): String = if (!trusted.ok()) "" else JSONObject.quote(running())
+
+    /**
+     * The old blocking shape, kept for a page that has not been updated yet: it starts the same job and
+     * waits for it here, but never longer than [deadlineMs]. A wedged job is not retried; it answers
+     * BUSY from then on until it finishes.
+     */
+    private fun awaitJob(kind: String, system: String, user: String, deadlineMs: Long): String {
+        val started = jobStart(kind, system, user)
+        val o = try { JSONObject(started) } catch (_: Throwable) { null }
+        if (o == null) return started
+        if (o.optBoolean("busy")) {
+            return "{\"ok\":false,\"kind\":\"BUSY\",\"stage\":" + JSONObject.quote(kind) +
+                ",\"reason\":" + JSONObject.quote("the phone is still working on the previous reply") + "}"
+        }
+        val id = o.optInt("id")
+        val until = System.currentTimeMillis() + deadlineMs
+        while (System.currentTimeMillis() < until) {
+            val p = jobPoll(id)
+            /* Read the flag, do not search the text: a reply is free to contain the word "pending",
+               and a string match would then hand back a half-finished answer. */
+            val pj = try { JSONObject(p) } catch (_: Throwable) { null }
+            if (pj == null) { if (p.isNotEmpty()) return p } else if (!pj.optBoolean("pending")) return p
+            try { Thread.sleep(50) } catch (_: InterruptedException) { break }
+        }
+        /* Giving up here is the same event as the page giving up: the job is abandoned, so it cannot
+           hold the slot against the next question. */
+        abandonJob(id)
+        return "{\"ok\":false,\"kind\":\"TIMEOUT\",\"stage\":" + JSONObject.quote(kind) +
+            ",\"reason\":" + JSONObject.quote("the phone did not answer within " + (deadlineMs / 1000) + "s") + "}"
+    }
+
+    private fun post(js: String) {
+        try { web.post { web.evaluateJavascript(js, null) } } catch (_: Throwable) {}
+    }
+
+    /** Which model this phone gets, what it costs to download, and how far along it is. */
+    @JavascriptInterface
+    fun statusJson(): String {
+        if (!trusted.ok()) return ""
+        val out = JSONObject()
+        try {
+            /* The tier the button acts on: exactly what download() will fetch. The tier that runs is
+               reported beside it, so the screen and the button can never disagree. */
+            val pin = GgufBrain.pinForJob(app)
+            val running = GgufBrain.chosen(app)
+            /* The live pick, recomputed rather than read from the held job pin, so the line explains
+               a tier that changed under the owner instead of hiding it. */
+            val choice = GgufBrain.pick(app)
+            val install = GgufBrainInstall(app, pin).state()
+            val mgr = GgufBrain.manager(app)
+            val file = GgufBrain.modelFile(app, pin)
+            out.put("model", Build.MODEL ?: "")
+            out.put("sdk", Build.VERSION.SDK_INT)
+            out.put("totalMemMb", AndroidProbes.totalRamBytes(app) / (1024 * 1024))
+            val freeRam = AndroidProbes.availRamBytes(app)
+            val freeDisk = AndroidProbes.freeBytes(GgufBrain.modelFile(app, pin).parentFile ?: app.filesDir)
+            out.put("tier", pin.tier)
+            out.put("tierLabel", pin.label)
+            out.put("tierModel", pin.model)
+            /* What is running right now, which is the tier whose file is on disk. */
+            out.put("runTier", running.tier)
+            out.put("runTierLabel", running.label)
+            out.put("runTierModel", running.model)
+            out.put("runSizeLabel", running.sizeLabel())
+            out.put("tierReason", choice.reason)
+            out.put("tierInstalled", choice.installed)
+            choice.wanted?.let {
+                out.put("tierWanted", it.tier)
+                out.put("tierWantedModel", it.model)
+            }
+            out.put("availRamMb", freeRam / (1024 * 1024))
+            out.put("freeDiskMb", freeDisk / (1024 * 1024))
+            out.put("needDiskMb", pin.needDiskBytes() / (1024 * 1024))
+            out.put("needDiskLabel", pin.diskLabel())
+            out.put("needRamLabel", pin.ramLabel())
+            out.put("ramFits", BrainPins.ramFits(pin, freeRam))
+            out.put("diskFits", BrainPins.diskFits(pin, freeDisk))
+            out.put("slow", BrainPins.slowOnThisPhone(pin, freeRam, freeDisk))
+            val tiers = org.json.JSONArray()
+            for (t in BrainPins.ALL) {
+                tiers.put(
+                    JSONObject()
+                        .put("tier", t.tier)
+                        .put("label", t.label)
+                        .put("model", t.model)
+                        .put("sizeLabel", t.sizeLabel())
+                        .put("ramLabel", t.ramLabel())
+                        .put("diskLabel", t.diskLabel())
+                        .put("bytes", t.bytes)
+                        .put("ramFits", BrainPins.ramFits(t, freeRam))
+                        .put("diskFits", BrainPins.diskFits(t, freeDisk))
+                        .put("slow", BrainPins.slowOnThisPhone(t, freeRam, freeDisk))
+                        .put("installed", GgufBrain.isInstalled(app, t))
+                )
+            }
+            out.put("tiers", tiers)
+            try { out.put("device", JSONObject(DeviceProbe.json(app, override = GgufBrain.tierOverride(app)))) } catch (_: Throwable) { out.put("device", JSONObject().put("unavailable", true)) }
+            out.put("tierAuto", GgufBrain.tierOverride(app) == null)
+            out.put("fileName", pin.file)
+            out.put("expectedBytes", pin.bytes)
+            out.put("sizeLabel", pin.sizeLabel())
+            out.put("sha8", pin.shortHash())
+            out.put("state", install.state.name)
+            out.put("percent", install.percent)
+            out.put("haveBytes", install.haveBytes)
+            out.put("reason", install.reason)
+            out.put("storedError", GgufBrain.prefs(app).getString("error", "") ?: "")
+            out.put("fileBytes", if (file.isFile) file.length() else 0L)
+            out.put("engine", mgr.state.name)
+            out.put("lastError", mgr.lastError ?: "")
+            out.put("ready", install.ready)
+            out.put("engineReady", mgr.isReady)
+            val eng = mgr.lastReplyMetrics
+            if (eng != null) {
+                out.put("lastMs", eng.totalMs)
+                out.put("firstMs", eng.firstChunkMs)
+            }
+            out.put("pssMb", (mgr.lastReplyMetrics?.memory?.pssKb ?: mgr.lastLoadMetrics?.after?.pssKb ?: 0L) / 1024)
+            /* How many processes of this app are running. A second copy holding the microphone is
+               invisible from the page, so the report states the number instead of guessing. */
+            try {
+                val am = app.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                val names = am?.runningAppProcesses?.map { it.processName } ?: emptyList()
+                out.put("appProcesses", InstanceCount.of(names, app.packageName))
+            } catch (_: Throwable) { out.put("appProcesses", 0) }
+            /* What the last reply cost, straight from the engine's own counters: the rate is
+               evaluated tokens over the generation clock, and a trim shows up here as a number. */
+            for ((k, v) in BrainStatsFields.of(mgr.lastReplyMetrics)) out.put(k, v)
+            out.put("nCtx", GgufEngine.N_CTX)
+            /* The context ceiling this phone allows right now, from its own available memory. When that
+               reading fails the ceiling is the smallest one and the report says so, instead of showing
+               a number nothing measured. */
+            val availRam = AndroidProbes.availRamBytes(app)
+            out.put("ctxCeil", ContextBudget.ceiling(availRam))
+            if (availRam <= 0L) out.put("ctxCeilNote", "memory could not be read: the smallest context is used")
+            out.put("threads", GgufEngine.defaultThreads())
+            out.put("mmap", true)
+        } catch (t: Throwable) {
+            try { out.put("error", t.javaClass.simpleName + ": " + (t.message ?: "")) } catch (_: Throwable) {}
+        }
+        return out.toString()
+    }
+
+    @JavascriptInterface
+    /**
+     * Whether the model can answer. The file being complete and verified is the answer to that: the
+     * engine loads on the first question (LocalBrainManager.generate calls load()), so requiring a
+     * loaded engine here meant the page never asked, and the engine therefore never loaded. His log
+     * showed state READY, ready false, a perfect file and an empty error - that deadlock.
+     */
+    fun ready(): Boolean = if (trusted.ok()) try {
+        GgufBrainInstall(app, GgufBrain.chosen(app)).state().ready
+    } catch (t: Throwable) {
+        false
+    } else false
+
+    /**
+     * The one tap. Downloads the pinned file, resuming a part file when there is one.
+     *
+     * The thread body is guarded: anything thrown before the installer starts used to kill the thread
+     * silently, which looked on the phone like a button that does nothing. Now the reason is stored
+     * where the state line reads it and the page is told, so a failure always has words.
+     */
+    @JavascriptInterface
+    fun download() {
+        if (!trusted.ok()) return
+        Thread {
+            try {
+                /* The download is the job: it fetches the tier the job was planned with, whose file
+                   is by definition not on disk yet, so this path keeps the job pin. */
+                val pin = GgufBrain.pinForJob(app)
+                val installer = GgufBrainInstall(app, pin)
+                try {
+                    installer.download(
+                        onProgress = { percent -> post("window.__onBrainProgress&&window.__onBrainProgress($percent)") },
+                        onDone = { state ->
+                            val ok = state.ready
+                            post("window.__onBrainDone&&window.__onBrainDone($ok,${jsQuote(if (ok) "" else state.label)})")
+                        }
+                    )
+                } finally {
+                    /* The job is over either way, so the next question is planned from the numbers of
+                       that moment and not from the ones this download started with. */
+                    GgufBrain.endJob()
+                }
+                return@Thread
+            } catch (t: Throwable) {
+                val why = "فشل قبل التنزيل: " + t.javaClass.simpleName + (t.message?.let { ": " + it } ?: "")
+                try {
+                    GgufBrain.prefs(app).edit().putBoolean("downloading", false).putString("error", why).apply()
+                } catch (_: Throwable) {}
+                post("window.__onBrainDone&&window.__onBrainDone(false,${jsQuote(why)})")
+            }
+        }.start()
+    }
+
+    /** Retrieval only: does the question reach the corpus, and how many passages come back. */
+    @JavascriptInterface
+    fun booksProbe(question: String): String = if (trusted.ok()) try {
+        com.builder.htmlapp.brain.BrainAnswer.probe(app, question)
+    } catch (t: Throwable) {
+        "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + "\"}"
+    } else ""
+
+    /**
+     * The downloader without the download: one range request to the pinned URL, so the report carries
+     * the HTTP status and the host the CDN sent us to. Nothing is written to disk.
+     */
+    @JavascriptInterface
+    fun downloadProbe(): String {
+        if (!trusted.ok()) return ""
+        if (com.builder.htmlapp.net.NovaNet.isOffline(app)) {
+            return "{\"ok\":false,\"reason\":\"" + com.builder.htmlapp.net.NovaNet.refuse("فحص التنزيل") + "\"}"
+        }
+        return try {
+            val pin = GgufBrain.pinForJob(app)
+            val url = pin.url()
+            val started = System.currentTimeMillis()
+            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            c.instanceFollowRedirects = true
+            c.connectTimeout = 15000
+            c.readTimeout = 15000
+            c.setRequestProperty("Range", "bytes=0-0")
+            val code = c.responseCode
+            val host = c.url.host ?: ""
+            val len = c.contentLengthLong
+            try { c.disconnect() } catch (_: Throwable) {}
+            val out = JSONObject()
+            out.put("ok", true)
+            out.put("status", code)
+            out.put("host", host)
+            out.put("bytes", len)
+            out.put("ms", System.currentTimeMillis() - started)
+            out.put("file", pin.file)
+            out.put("expected", pin.bytes)
+            out.toString()
+        } catch (t: Throwable) {
+            val out = JSONObject()
+            try {
+                out.put("ok", false)
+                out.put("reason", t.javaClass.simpleName + ": " + (t.message ?: ""))
+            } catch (_: Throwable) {}
+            out.toString()
+        }
+    }
+
+    @JavascriptInterface
+    fun deleteModel() {
+        if (!trusted.ok()) return
+        Thread {
+            val pin = GgufBrain.pinForJob(app)
+            GgufBrain.unload()
+            val state = try {
+                GgufBrainInstall(app, pin).delete()
+            } finally {
+                GgufBrain.endJob()
+            }
+            post("window.__onBrainDone&&window.__onBrainDone(${state.ready},\"\")")
+        }.start()
+    }
+
+    /** "auto", "1.7b" or "0.6b". Changing it unloads the old tier so the next question reloads. */
+    @JavascriptInterface
+    fun setTier(tier: String) {
+        if (!trusted.ok()) return
+        /* Its own thread, not the job queue: this is the one action that changes which model runs, and
+           it must not be able to wait behind a generation. It queued behind a stuck job once, and the
+           owner's choice then never reached the engine for the life of the process. */
+        Thread({
+            GgufBrain.unload()
+            GgufBrain.setTierOverride(app, if (tier == "auto") null else tier)
+        }, "nova-brain-tier").apply { isDaemon = true }.start()
+    }
+
+    /**
+     * Opens the model now, off the page's thread, so the first question does not pay for the load.
+     *
+     * Off by default: the page calls this only when the owner turned the setting on. It spends his
+     * memory for the whole session, which is his call to make, not a behaviour that turns itself on.
+     */
+    @JavascriptInterface
+    fun warm() {
+        if (!trusted.ok()) return
+        Thread({
+            try { GgufBrain.manager(app).load() } catch (_: Throwable) {}
+        }, "nova-brain-warm").apply { isDaemon = true }.start()
+    }
+
+    @JavascriptInterface
+    fun unload() {
+        if (!trusted.ok()) return
+        /* Same reason as setTier: a control action is not a job and never queues behind one. */
+        Thread({ GgufBrain.unload() }, "nova-brain-unload").apply { isDaemon = true }.start()
+    }
+
+    /** The timings of the last generation, so the panel can report first-token time and rate. */
+    @Volatile private var lastGen: com.builder.htmlapp.localbrain.ReplyMetrics? = null
+
+    /**
+     * Answers from the phone. Blocking on purpose: the page is waiting for this reply and the caller
+     * already shows "بيفكر". A failure comes back as {ok:false, reason} and never as an empty answer.
+     */
+    @JavascriptInterface
+    fun ask(system: String, user: String): String =
+        if (!trusted.ok()) "" else awaitJob("ask", system, user, GEN_DEADLINE_MS)
+
+    /** The generation itself. Runs on the bridge thread, never on the page's thread. */
+    private fun askNow(system: String, user: String): String {
+        val out = JSONObject()
+        val started = System.currentTimeMillis()
+        try {
+            val pin = GgufBrain.chosen(app)
+            val mgr = GgufBrain.manager(app)
+            /* The plan's "closed" is the one line that has to be acted on and not only printed: the
+               system out of memory, or a phone at CRITICAL heat, gets a sentence instead of a model
+               that opens, overheats it further and gets killed halfway through a reply. */
+            val closed = try { DeviceProbe.planNow(app).closed } catch (_: Throwable) { false }
+            if (closed) {
+                out.put("ok", false)
+                out.put("reason", "الجهاز سخن أو الرام مشغولة دلوقتي، فمش هفتح الموديل. استنى دقيقة وجرب تاني.")
+                out.put("kind", "CLOSED")
+                out.put("tier", pin.tier)
+                out.put("elapsedMs", System.currentTimeMillis() - started)
+                return out.toString()
+            }
+            when (val r = mgr.generate(system.ifBlank { null }, user)) {
+                is GenResult.Ok -> {
+                    lastGen = r.metrics
+                    val text = r.text.trim()
+                    out.put("ok", text.isNotEmpty())
+                    out.put("text", text)
+                    out.put("ms", r.metrics.totalMs)
+                    out.put("tier", pin.tier)
+                    out.put("unknown", text.isEmpty() || isUnsure(text))
+                    if (text.isEmpty()) out.put("reason", "reply was empty")
+                }
+                is GenResult.Failed -> {
+                    out.put("ok", false)
+                    out.put("reason", r.reason)
+                    out.put("kind", r.kind.name)
+                    out.put("tier", pin.tier)
+                }
+            }
+        } catch (t: Throwable) {
+            try {
+                out.put("ok", false)
+                out.put("reason", t.javaClass.simpleName + ": " + (t.message ?: ""))
+            } catch (_: Throwable) {}
+        }
+        try { out.put("elapsedMs", System.currentTimeMillis() - started) } catch (_: Throwable) {}
+        /* Said in words when the answer comes from a different tier than the one he picked, because
+           that is the difference he would otherwise have to read a log to find. */
+        try {
+            val ran = GgufBrain.chosen(app).tier
+            val stored = GgufBrain.tierOverride(app)
+            if (stored != null && stored != ran) {
+                out.put(
+                    "tierNote",
+                    "شغلت الموديل " + ran + " مش " + stored + "، لأنه هو اللي موجود على الموبايل وبيقدر يشتغل في الرام الحالية."
+                )
+            }
+        } catch (_: Throwable) {}
+        return out.toString()
+    }
+
+    /**
+     * Answer strictly out of the books. The walk decides whether the books cover the question; if
+     * they do not, the model is never called and the app says so plainly.
+     */
+    @JavascriptInterface
+    fun askBooks(question: String): String =
+        if (!trusted.ok()) "" else awaitJob("books", "", question, WALK_DEADLINE_MS)
+
+    private fun askBooksNow(question: String): String = try {
+        lastGen = null
+        /* The passages are the answer: the walk found the words, so the owner reads them. No model
+           runs on this path, so a generation cannot fail here and the books cannot come back empty. */
+        com.builder.htmlapp.brain.BrainAnswer.answer(app, question)
+    } catch (t: Throwable) {
+        "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
+            (t.message ?: "").replace("\\", " ").replace("\"", " ") + "\"}"
+    }
+
+    /**
+     * The same question, answered by the on-device model instead of the passage text.
+     *
+     * This is the optional mode, called by name from the page: the books path never depends on a
+     * generation, so a model that is slow, out of context or not installed cannot make the main
+     * answer fail.
+     */
+    @JavascriptInterface
+    fun askBooksModel(question: String): String =
+        if (!trusted.ok()) "" else awaitJob("booksModel", "", question, GEN_DEADLINE_MS)
+
+    private fun askBooksModelNow(question: String): String = try {
+        lastGen = null
+        val s = com.builder.htmlapp.brain.BrainAnswer.answer(
+            ctx = app,
+            question = question,
+            generate = { system, user ->
+                when (val r = GgufBrain.manager(app).generate(system.ifBlank { null }, user)) {
+                    is GenResult.Ok -> { lastGen = r.metrics; r.text }
+                    is GenResult.Failed -> throw IllegalStateException(r.reason)
+                }
+            },
+            useModel = true
+        )
+        mergeGen(s)
+    } catch (t: Throwable) {
+        "{\"ok\":false,\"reason\":\"" + t.javaClass.simpleName + ": " +
+            (t.message ?: "").replace("\\", " ").replace("\"", " ") + "\"}"
+    }
+
+    /**
+     * The walk's own JSON, plus the timings of the generation behind it. Token counts are not exposed
+     * by the runtime, so the rate is characters per second - a measured number, not a guess.
+     */
+    private fun mergeGen(s: String): String = try {
+        val o = JSONObject(s)
+        lastGen?.let { m ->
+            o.put("firstMs", m.firstChunkMs)
+            o.put("totalMs", m.totalMs)
+            o.put("chunks", m.chunks)
+            o.put("chars", m.chars)
+            o.put("charsPerSec", m.charsPerSec ?: 0.0)
+        }
+        o.toString()
+    } catch (_: Throwable) { s }
+
+    /** Short device and brain facts for the debug strip: the tier is picked from these numbers. */
+    @JavascriptInterface
+    fun facts(): String = if (trusted.ok()) try {
+        val pin = GgufBrain.chosen(app)
+        val mgr = GgufBrain.manager(app)
+        val totalGb = String.format(java.util.Locale.US, "%.1f", AndroidProbes.totalRamBytes(app) / 1_073_741_824.0)
+        val availRam = AndroidProbes.availRamBytes(app)
+        "dev=${Build.MODEL} ram=${totalGb}G free=${availRam / (1024 * 1024)}M" +
+            " ov=${GgufBrain.tierOverride(app) ?: "auto"} tier=${pin.tier} held=${GgufBrain.pinForJob(app).tier}" +
+            " ctxCeil=${ContextBudget.ceiling(availRam)}${ContextBudget.diagNote(availRam)}" +
+            " brain=${mgr.state.name}#${mgr.id} job=${running().ifEmpty { "-" }}" +
+            " aband=${abandonedJobs.get()},superseded=${supersededJobs.get()}" +
+            " tiers=${tierFacts()}" +
+            (mgr.lastReplyMetrics?.let { " last=${it.totalMs}ms" } ?: "")
+    } catch (t: Throwable) {
+        "dev=? brain=?"
+    } else ""
+
+    /**
+     * What is on disk for each tier, and whether it is certainly complete: the one line that tells a
+     * stale pin from a missing file from a file that is there but not whole. Bytes on disk first,
+     * then "+c" when the header walk accepted it, "-part" when the bytes are there but the file is not
+     * whole. A tier with nothing on disk reads 0.
+     */
+    private fun tierFacts(): String = try {
+        BrainPins.ALL.joinToString(",") { p ->
+            val f = GgufBrain.modelFile(app, p)
+            val have = if (f.isFile) f.length() else 0L
+            val mark = when {
+                have <= 0L -> ""
+                GgufCheck.complete(f, p) -> "+c"
+                else -> "-part"
+            }
+            p.tier + ":" + have + mark
+        }
+    } catch (t: Throwable) {
+        "?"
+    }
+
+    private fun isUnsure(text: String): Boolean {
+        val t = text.trim()
+        if (t.length < 3) return true
+        return UNSURE.any { t.startsWith(it) }
+    }
+
+    companion object {
+        /** Shared across activity recreation because LocalBrain's native engine is process-wide. */
+        private val processNativeWorkSlot = LocalJobSlot()
+
+        /**
+         * How long the old blocking shape may wait before it answers without the phone's brain.
+         *
+         * The walk is a local SQLite lookup: on the shipped corpus (20,568 passages) a full text scan
+         * takes about 100 ms on a desktop, so eight seconds is already a broken walk. A generation is
+         * real CPU work on a small phone, so it gets a minute and a quarter. Neither is a cancellation:
+         * the job keeps running, and the next question is told the phone is busy.
+         */
+        /**
+         * How long the walk gets before the app itself gives up on it. A walk that has not answered
+         * in 25 s is not going to: it is retrieval over a local database, and the slow part of a
+         * books answer was never the walk. The page waits a little longer than this
+         * (BRAIN_WALK_MS, 30 s) so the app always answers first and the page never abandons a job
+         * the app still believes in.
+         */
+        const val WALK_DEADLINE_MS = 25_000L
+        const val GEN_DEADLINE_MS = 75_000L
+
+        /**
+         * How long a job may hold the one slot before the next question retires it. Above the answer
+         * deadline the page uses, so a slow answer that is still wanted is not thrown away, and far
+         * below the minutes a wedged engine can sit there.
+         */
+        const val JOB_STALE_MS = 95_000L
+
+        /**
+         * A job older than this has outlived every wait the page has, so a refusal to start the next
+         * one is no longer "wait a moment": the honest answer is that the app is stuck and needs to be
+         * closed and reopened.
+         */
+        const val WEDGE_MS = 90_000L
+
+        /** The exact phrases the prompt asks for when the phone's model does not know. */
+        val UNSURE = listOf("مش متأكد", "مش عارف", "معرفش", "I don't know", "I am not sure")
+
+        private fun jsQuote(s: String): String {
+            val b = StringBuilder("\"")
+            for (c in s) {
+                when (c) {
+                    '"' -> b.append("\\\"")
+                    '\\' -> b.append("\\\\")
+                    '\n' -> b.append("\\n")
+                    '\r' -> b.append("\\r")
+                    '\t' -> b.append("\\t")
+                    else -> if (c < ' ') b.append("\\u%04x".format(c.code)) else b.append(c)
+                }
+            }
+            return b.append("\"").toString()
+        }
+    }
+}

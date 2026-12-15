@@ -1,0 +1,28 @@
+      - name: Gate the package contents
+        run: |
+          set -euo pipefail
+          APK="$RUNNER_TEMP/Nova.apk"
+          test -f "$APK" || { echo "::error::no signed APK"; exit 1; }
+          { sha256sum "$APK"; echo "--- lib/arm64-v8a ---"; } > .github/inspect-report.txt
+          LIBS=$(unzip -Z1 "$APK" | grep -E '^lib/arm64-v8a/.*[.]so$' | sort || true)
+          echo "$LIBS" >> .github/inspect-report.txt
+          FAIL=0
+          for want in libnova_llama.so libspake2.so; do
+            if ! echo "$LIBS" | grep -qx "lib/arm64-v8a/$want"; then echo "MISSING lib $want" >> .github/inspect-report.txt; FAIL=1; fi
+          done
+          for pat in egWhy ArzTts.ensure nvBrainReady nvSensitive nvCleanErr nova-prov NovaOrb3D; do
+            n=$(unzip -p "$APK" assets/www/app.html | grep -c -- "$pat" || true)
+            echo "PATTERN $pat hits=$n" >> .github/inspect-report.txt
+            if [ "$n" -eq 0 ]; then FAIL=1; fi
+          done
+          T=$(unzip -Z1 "$APK" | grep -c '.test.mjs$' || true)
+          echo "test.mjs files=$T" >> .github/inspect-report.txt
+          if [ "$T" -ne 0 ]; then FAIL=1; fi
+          cat .github/inspect-report.txt
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git add .github/inspect-report.txt
+          git commit -m "ci: package inspection report" || true
+          git push origin HEAD:main || true
+          if [ "$FAIL" -ne 0 ]; then echo "::error::package gate failed - see .github/inspect-report.txt"; exit 1; fi
+          echo "package gate passed"

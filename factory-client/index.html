@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="app-allow-remote" content="true">
+<meta name="theme-color" content="#05060f">
+<title>صانع التطبيقات</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--c1:#22d3ee;--c2:#6366f1;--c3:#a855f7;--ok:#34d399;--bad:#fb7185;--tx:#e6ecff;--mut:#8b97b8;--line:rgba(120,170,255,.16)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:'Tajawal',system-ui,sans-serif;color:var(--tx);min-height:100vh;padding:max(18px,env(safe-area-inset-top)) 16px calc(40px + env(safe-area-inset-bottom));
+background:radial-gradient(900px 500px at 85% -10%,rgba(99,102,241,.28),transparent 60%),radial-gradient(700px 480px at -10% 20%,rgba(34,211,238,.16),transparent 60%),#05060f;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.5;background-image:linear-gradient(rgba(120,170,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,255,.05) 1px,transparent 1px);background-size:34px 34px;-webkit-mask-image:radial-gradient(ellipse at 50% 0,#000,transparent 75%);mask-image:radial-gradient(ellipse at 50% 0,#000,transparent 75%)}
+.wrap{position:relative;max-width:520px;margin:auto}
+.hero{display:flex;align-items:center;gap:14px;margin:6px 2px 20px}
+.logo{flex:0 0 auto;width:56px;height:56px;border-radius:18px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2) 55%,var(--c3));box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 8px 30px rgba(99,102,241,.45);animation:pulse 4s ease-in-out infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 1px rgba(255,255,255,.12) inset,0 8px 30px rgba(99,102,241,.4)}50%{box-shadow:0 0 0 1px rgba(255,255,255,.2) inset,0 8px 42px rgba(34,211,238,.55)}}
+.hero h1{margin:0;font-size:25px;font-weight:800;letter-spacing:.2px}
+.hero p{margin:3px 0 0;color:var(--mut);font-size:13px}
+.tag{font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:1.5px;color:var(--c1);margin-bottom:2px;direction:ltr;text-align:right}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.025));border:1px solid var(--line);border-radius:22px;padding:16px;margin-bottom:14px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.ch{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.num{flex:0 0 auto;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;color:var(--c1);background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.35)}
+.ch b{font-size:16px;font-weight:700}.ch .st{margin-inline-start:auto;font-size:12px;color:var(--mut);display:flex;align-items:center;gap:5px}
+.ok{color:var(--ok)!important}
+label{display:block;margin:12px 0 6px;color:var(--mut);font-size:13px}
+input[type=text],input[type=password]{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(5,8,22,.6);color:var(--tx);font-size:15px;font-family:inherit;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus{border-color:var(--c1);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+.ltr{direction:ltr;text-align:left;font-family:ui-monospace,Menlo,monospace}
+button{font-family:inherit;cursor:pointer}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:13px;margin-top:10px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.06);color:var(--tx);font-size:15px;font-weight:500}
+.btn:active{transform:scale(.98)}
+.note{color:var(--mut);font-size:12px;margin-top:8px;line-height:1.7}
+.drop{display:flex;align-items:center;gap:14px;padding:18px 14px;border:1.5px dashed rgba(34,211,238,.4);border-radius:18px;background:rgba(34,211,238,.05);cursor:pointer;transition:background .2s,border-color .2s}
+.drop:active{background:rgba(34,211,238,.1)}
+.drop.has{border-style:solid;border-color:rgba(52,211,153,.55);background:rgba(52,211,153,.06)}
+.drop.bad{border-style:solid;border-color:rgba(251,113,133,.6);background:rgba(251,113,133,.07)}
+.di{flex:0 0 auto;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(34,211,238,.12);color:var(--c1)}
+.dt b{display:block;font-size:15px;font-weight:700;word-break:break-all}.dt span{font-size:12px;color:var(--mut)}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.bd{font-family:'Orbitron','Tajawal',sans-serif;font-size:10.5px;letter-spacing:.5px;padding:3px 9px;border-radius:9px;background:rgba(99,102,241,.16);color:#b6bcff;border:1px solid rgba(99,102,241,.35)}
+.bd.g{background:rgba(52,211,153,.12);color:var(--ok);border-color:rgba(52,211,153,.35)}
+.row2{display:flex;gap:12px;align-items:center}
+.icoPrev{flex:0 0 auto;width:62px;height:62px;border-radius:18px;border:1px dashed var(--line);display:grid;place-items:center;color:var(--mut);overflow:hidden;cursor:pointer;background:rgba(5,8,22,.6)}
+.icoPrev img{width:100%;height:100%;object-fit:cover}
+.go{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:17px;margin:4px 0 14px;border:0;border-radius:18px;font-size:18px;font-weight:800;color:#fff;background:linear-gradient(135deg,var(--c1),var(--c2) 55%,var(--c3));box-shadow:0 10px 34px rgba(99,102,241,.5)}
+.go:active{transform:scale(.985)}
+.go.busy{filter:saturate(.8);box-shadow:0 6px 24px rgba(34,211,238,.35)}
+.go.busy::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);animation:sh 1.4s linear infinite}
+@keyframes sh{to{transform:translateX(100%)}}
+.steps{display:none;margin-bottom:14px}
+.steps.on{display:block}
+.stp{display:flex;align-items:center;gap:12px;padding:10px 4px;color:var(--mut);font-size:14px}
+.stp .ic{flex:0 0 auto;width:34px;height:34px;border-radius:11px;display:grid;place-items:center;border:1px solid var(--line);background:rgba(5,8,22,.6)}
+.stp .tm{margin-inline-start:auto;font-family:'Orbitron',sans-serif;font-size:11px}
+.stp.act{color:var(--tx)}.stp.act .ic{color:var(--c1);border-color:var(--c1);box-shadow:0 0 16px rgba(34,211,238,.4)}.stp.act .ic svg{animation:spin 2s linear infinite}
+.stp.done{color:var(--ok)}.stp.done .ic{color:var(--ok);border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.1)}
+.stp.err{color:var(--bad)}.stp.err .ic{color:var(--bad);border-color:rgba(251,113,133,.6)}
+.stp:not(:last-child){border-bottom:1px solid rgba(120,170,255,.08)}
+@keyframes spin{to{transform:rotate(360deg)}}
+#res{display:none;border-radius:22px;padding:16px;margin-bottom:14px;border:1px solid rgba(52,211,153,.4);background:rgba(52,211,153,.08);font-size:14px;line-height:1.8}
+#res.bad{border-color:rgba(251,113,133,.5);background:rgba(251,113,133,.08)}
+#res a{color:var(--c1)}
+details{margin-top:4px}summary{color:var(--mut);font-size:13px;cursor:pointer;padding:6px 2px}
+#log{background:rgba(5,8,22,.7);border:1px solid var(--line);border-radius:14px;padding:12px;font-size:12px;white-space:pre-wrap;color:#b7c2e6;max-height:240px;overflow:auto;direction:rtl}
+.foot{text-align:center;color:#56628a;font-size:11px;margin-top:20px;font-family:'Orbitron',sans-serif;letter-spacing:1.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="hero"><div class="logo" id="logo"></div><div><div class="tag">APP FACTORY</div><h1>صانع التطبيقات</h1><p>ارفع ملف HTML أو مشروع ZIP، والمصنع يطلعلك APK جاهز</p></div></div>
+
+<div class="card" id="cKey"><div class="ch"><span class="num">01</span><b>مفتاح GitHub</b><span class="st" id="keySt"></span></div>
+<div id="keyBox"><input type="password" id="token" class="ltr" placeholder="github_pat_..."><button class="btn" onclick="saveToken()"><span data-i="key"></span>حفظ المفتاح</button>
+<div class="note">بيتخزن على موبايلك بس. اعمله من GitHub: Settings - Developer settings - Personal access tokens - Fine-grained - اختار مستودع app-factory بس - صلاحيات Contents: Read and write و Actions: Read and write.</div></div></div>
+
+<div class="card"><div class="ch"><span class="num">02</span><b>ملف التطبيق</b></div>
+<div class="drop" id="drop" onclick="document.getElementById('fileInput').click()"><div class="di" data-i="up" id="dropIc"></div><div class="dt"><b id="fileName">اختار ملف HTML أو ZIP</b><span id="fileSub">ملف واحد index.html، أو مشروع كامل (index.html + صور + مجلدات) في ZIP</span></div></div>
+<input type="file" id="fileInput" accept=".html,.htm,.zip,application/zip,application/x-zip-compressed,text/html" style="display:none">
+<div class="badges" id="badges"></div></div>
+
+<div class="card"><div class="ch"><span class="num">03</span><b>الاسم والأيقونة</b></div>
+<div class="row2"><div class="icoPrev" id="icoPrev" onclick="document.getElementById('iconInput').click()"></div><div style="flex:1"><label style="margin-top:0">اسم التطبيق</label><input type="text" id="appName" placeholder="تطبيقي"></div></div>
+<input type="file" id="iconInput" accept="image/*" style="display:none">
+<div class="note" id="iconNote">اضغط على المربع لاختيار أيقونة (اختياري). لو مااخترتش، بيفضل آخر أيقونة مستخدمة.</div>
+<label>اسم الحزمة (Package name)</label>
+<input type="text" id="pkg" class="ltr" value="com.fathyoman.myapp" placeholder="com.fathyoman.myapp">
+<div class="note">نفس اسم الحزمة = تحديث فوق التطبيق القديم. اسم جديد = تطبيق منفصل.</div></div>
+
+<button class="go" id="buildBtn" onclick="startBuild()"><span data-i="rocket"></span><span id="goTx">ابني APK</span></button>
+
+<div class="card steps" id="steps">
+<div class="stp" id="s1"><span class="ic" data-i="file"></span><span>قراءة الملف</span><span class="tm"></span></div>
+<div class="stp" id="s2"><span class="ic" data-i="up"></span><span>رفع على GitHub</span><span class="tm"></span></div>
+<div class="stp" id="s3"><span class="ic" data-i="cog"></span><span>المصنع بيبني</span><span class="tm"></span></div>
+<div class="stp" id="s4"><span class="ic" data-i="down"></span><span>تنزيل وتثبيت</span><span class="tm"></span></div></div>
+<div id="res"></div>
+<details><summary>تفاصيل التنفيذ</summary><div id="log">لسه مفيش حاجة.</div></details>
+<div class="foot">FACTORY CLIENT v2</div>
+</div>
+<script>
+var OWNER='fathyoman', REPO='app-factory', API='https://api.github.com';
+var S='fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+var I={
+ key:'<svg width="18" height="18" viewBox="0 0 24 24" '+S+'><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M16 7l3 3M14 9l2 2"/></svg>',
+ up:'<svg width="24" height="24" viewBox="0 0 24 24" '+S+'><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>',
+ file:'<svg width="18" height="18" viewBox="0 0 24 24" '+S+'><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+ zip:'<svg width="24" height="24" viewBox="0 0 24 24" '+S+'><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>',
+ cog:'<svg width="18" height="18" viewBox="0 0 24 24" '+S+'><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>',
+ down:'<svg width="18" height="18" viewBox="0 0 24 24" '+S+'><path d="M12 4v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>',
+ check:'<svg width="18" height="18" viewBox="0 0 24 24" '+S+'><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+ x:'<svg width="18" height="18" viewBox="0 0 24 24" '+S+'><path d="M6 6l12 12M18 6L6 18"/></svg>',
+ img:'<svg width="26" height="26" viewBox="0 0 24 24" '+S+'><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-5 4 4 3-3 4 4"/></svg>',
+ rocket:'<svg width="22" height="22" viewBox="0 0 24 24" '+S+'><path d="M12 15l-3-3a22 22 0 012-4 13 13 0 0111-5c0 3-1 8-5 11a22 22 0 01-4 2z"/><path d="M9 12H4s.5-3 2-4c1.6-1 5 0 5 0M12 15v5s3-.5 4-2c1-1.6 0-5 0-5"/></svg>',
+ logo:'<svg width="30" height="30" viewBox="0 0 24 24" '+S+'><path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><path d="M12 7v10M7.5 9.5l9 5M16.5 9.5l-9 5"/></svg>'
+};
+function paintIcons(){var n=document.querySelectorAll('[data-i]');for(var k=0;k<n.length;k++){n[k].innerHTML=I[n[k].getAttribute('data-i')]+(n[k].innerHTML.indexOf('<svg')<0?n[k].innerHTML:'');}}
+paintIcons();
+document.getElementById('logo').innerHTML=I.logo;document.getElementById('icoPrev').innerHTML=I.img;
+function $(id){return document.getElementById(id);}
+var fileInput=$('fileInput'),picked=null;
+function fmt(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.round(n/1024))+' KB';}
+function log(m){var l=$('log');if(l.textContent==='لسه مفيش حاجة.'){l.textContent='';}l.textContent+=m+'\n';l.scrollTop=l.scrollHeight;}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function b64encode(buf){var u=buf instanceof Uint8Array?buf:new Uint8Array(buf),s='',i;for(i=0;i<u.length;i+=8192){s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));}return btoa(s);}
+/* ---- token ---- */
+function keyShow(){var t=localStorage.getItem('ghToken');var st=$('keySt');if(t){st.innerHTML=I.check+' محفوظ';st.className='st ok';$('keyBox').style.display='none';$('cKey').onclick=function(){if($('keyBox').style.display==='none'){$('keyBox').style.display='block';}};}else{st.textContent='مطلوب';st.className='st';$('keyBox').style.display='block';}}
+var saved=localStorage.getItem('ghToken');if(saved){$('token').value=saved;}
+try{var sp=localStorage.getItem('fcPkg');if(sp){$('pkg').value=sp;}$('pkg').addEventListener('change',function(){var v=$('pkg').value.trim();if(v){localStorage.setItem('fcPkg',v);}else{localStorage.removeItem('fcPkg');}});}catch(e){}
+function saveToken(){var t=$('token').value.trim();if(!t){alert('اكتب المفتاح الأول');return;}localStorage.setItem('ghToken',t);log('المفتاح اتحفظ على الجهاز.');keyShow();}
+keyShow();
+/* ---- steps ---- */
+var tms={};
+function step(n,state,txt){var e=$('s'+n);e.className='stp '+state;var ic=e.querySelector('.ic');ic.innerHTML=state==='done'?I.check:state==='err'?I.x:I[['','file','up','cog','down'][n]];if(txt!==undefined){e.querySelector('.tm').textContent=txt;}}
+function resetSteps(){for(var i=1;i<=4;i++){step(i,'','');}$('steps').className='card steps on';$('res').style.display='none';}
+function showRes(html,bad){var r=$('res');r.className=bad?'bad':'';r.style.display='block';r.innerHTML=html;}
+/* ---- ZIP reader (no library) ---- */
+async function inflateRaw(comp){var ds=new DecompressionStream('deflate-raw');return new Uint8Array(await new Response(new Blob([comp]).stream().pipeThrough(ds)).arrayBuffer());}
+async function unzipAll(buf){
+  var u=new Uint8Array(buf),dv=new DataView(buf),e=-1,i;
+  for(i=u.length-22;i>=0&&i>u.length-65558;i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0){throw new Error('ملف ZIP غير سليم');}
+  var n=dv.getUint16(e+10,true),off=dv.getUint32(e+16,true);
+  if(n===0xFFFF||off===0xFFFFFFFF){throw new Error('ZIP كبير جدا (zip64) مش مدعوم');}
+  var out=[];
+  for(var k=0;k<n;k++){
+    if(dv.getUint32(off,true)!==0x02014b50){throw new Error('ملف ZIP غير سليم');}
+    var flag=dv.getUint16(off+8,true),method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true),usize=dv.getUint32(off+24,true);
+    var fnlen=dv.getUint16(off+28,true),exlen=dv.getUint16(off+30,true),cmlen=dv.getUint16(off+32,true),lho=dv.getUint32(off+42,true);
+    var name=new TextDecoder().decode(u.subarray(off+46,off+46+fnlen));
+    off+=46+fnlen+exlen+cmlen;
+    if(name.slice(-1)==='/'){continue;}
+    if(flag&1){throw new Error('الـZIP متشفر بكلمة سر');}
+    if(csize===0xFFFFFFFF||usize===0xFFFFFFFF){throw new Error('ZIP كبير جدا (zip64) مش مدعوم');}
+    if(usize>26214400){throw new Error('الملف '+name+' أكبر من 25 MB');}
+    var lfn=dv.getUint16(lho+26,true),lex=dv.getUint16(lho+28,true),start=lho+30+lfn+lex;
+    var comp=u.subarray(start,start+csize),data;
+    if(method===0){data=comp.slice();}else if(method===8){data=await inflateRaw(comp);}else{throw new Error('طريقة ضغط مش مدعومة في '+name);}
+    out.push({name:name,data:data});
+  }
+  return out;
+}
+function cleanEntries(list){
+  var L=list.filter(function(x){var p=x.name.replace(/\\/g,'/');x.name=p;return p.indexOf('__MACOSX/')!==0&&p.indexOf('/__MACOSX/')<0&&!/(^|\/)(\.DS_Store|Thumbs\.db)$/.test(p)&&!/(^|\/)\.git(\/|$)/.test(p)&&p.indexOf('..')<0&&p.charAt(0)!=='/';});
+  if(!L.some(function(x){return x.name==='index.html';})){
+    var tops={};L.forEach(function(x){tops[x.name.split('/')[0]]=1;});var keys=Object.keys(tops);
+    if(keys.length===1&&L.every(function(x){return x.name.indexOf('/')>0;})){var pre=keys[0]+'/';L.forEach(function(x){x.name=x.name.slice(pre.length);});}
+  }
+  return L;
+}
+var TEXT_EXT=/\.(html?|css|js|mjs|json|svg|txt|md|xml|webmanifest|csv)$/i;
+function asText(x){if(!TEXT_EXT.test(x.name)){return null;}try{var s=new TextDecoder('utf-8',{fatal:true}).decode(x.data);return s.charCodeAt(0)===0xFEFF?null:s;}catch(e){return null;}}
+function setDrop(cls,title,sub,badges){$('drop').className='drop '+cls;$('fileName').textContent=title;$('fileSub').textContent=sub;$('dropIc').innerHTML=cls==='bad'?I.x:(picked&&picked.kind==='zip'?I.zip:I.up);var b=$('badges');b.innerHTML='';(badges||[]).forEach(function(x){var s=document.createElement('span');s.className='bd'+(x[1]?' g':'');s.textContent=x[0];b.appendChild(s);});}
+fileInput.addEventListener('change',async function(){
+  var f=fileInput.files[0];picked=null;if(!f){return;}
+  var isZip=/\.zip$/i.test(f.name)||/zip/.test(f.type);
+  if(!$('appName').value||$('appName').dataset.auto==='1'){$('appName').value=f.name.replace(/\.[^.]+$/,'');$('appName').dataset.auto='1';}
+  if(!isZip){picked={kind:'html',file:f};setDrop('has',f.name,fmt(f.size),[['HTML',1],[fmt(f.size)]]);return;}
+  setDrop('','بيفتح الـZIP...',f.name,[]);
+  try{
+    var ents=cleanEntries(await unzipAll(await f.arrayBuffer()));
+    if(!ents.length){throw new Error('الـZIP فاضي');}
+    if(!ents.some(function(x){return x.name==='index.html';})){throw new Error('مفيش index.html في أول الـZIP. لازم يكون index.html في الجذر (أو جوه مجلد واحد بس).');}
+    if(ents.length>400){throw new Error('عدد الملفات '+ents.length+' كتير. الحد 400 ملف.');}
+    var tot=0,bin=0;ents.forEach(function(x){tot+=x.data.length;if(asText(x)===null){bin++;}});
+    if(tot>52428800){throw new Error('الحجم '+fmt(tot)+' كبير. الحد 50 MB بعد فك الضغط.');}
+    if(bin>150){throw new Error('عدد الصور والملفات الثنائية '+bin+' كتير. الحد 150.');}
+    picked={kind:'zip',file:f,entries:ents,bin:bin,total:tot};
+    setDrop('has',f.name,'مشروع كامل جاهز',[['ZIP',1],[ents.length+' ملف'],[fmt(tot)],['index.html ✓',1]]);
+  }catch(e){picked=null;setDrop('bad',f.name,e.message,[]);}
+});
+$('appName').addEventListener('input',function(){this.dataset.auto='0';});
+$('iconInput').addEventListener('change',function(){var f=$('iconInput').files[0];if(f){var im=document.createElement('img');im.src=URL.createObjectURL(f);$('icoPrev').innerHTML='';$('icoPrev').appendChild(im);$('iconNote').textContent='الأيقونة: '+f.name;}});
+/* ---- GitHub ---- */
+async function gh(path,opts){
+  var t=localStorage.getItem('ghToken')||'';opts=opts||{};
+  opts.headers=Object.assign({'Authorization':'Bearer '+t,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},opts.headers||{});
+  var r=await fetch(API+path,opts);
+  if(!r.ok){var tx=await r.text();throw new Error('GitHub '+r.status+': '+tx.slice(0,150));}
+  var ct=r.headers.get('content-type')||'';
+  return ct.indexOf('json')>=0?r.json():r.arrayBuffer();
+}
+async function unzipFirstApk(buf){
+  var u=new Uint8Array(buf),dv=new DataView(buf),e=-1,i;
+  for(i=u.length-22;i>=0&&i>u.length-65558;i--){if(dv.getUint32(i,true)===0x06054b50){e=i;break;}}
+  if(e<0){throw new Error('zip غير سليم');}
+  var n=dv.getUint16(e+10,true),off=dv.getUint32(e+16,true);
+  for(var k=0;k<n;k++){
+    if(dv.getUint32(off,true)!==0x02014b50){throw new Error('zip غير سليم');}
+    var method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true);
+    var fnlen=dv.getUint16(off+28,true),exlen=dv.getUint16(off+30,true),cmlen=dv.getUint16(off+32,true);
+    var lho=dv.getUint32(off+42,true);
+    var name=new TextDecoder().decode(u.subarray(off+46,off+46+fnlen));
+    if(name.slice(-4)==='.apk'){
+      var lfn=dv.getUint16(lho+26,true),lex=dv.getUint16(lho+28,true);
+      var start=lho+30+lfn+lex;var comp=u.slice(start,start+csize);
+      if(method===0){return comp;}
+      return await inflateRaw(comp);
+    }
+    off+=46+fnlen+exlen+cmlen;
+  }
+  throw new Error('مفيش APK جوه الملف');
+}
+function iconToB64(iconFile){return new Promise(function(res,rej){var img=new Image();img.onload=function(){var c=document.createElement('canvas');c.width=c.height=512;var x=c.getContext('2d');var s2=Math.min(img.width,img.height);x.drawImage(img,(img.width-s2)/2,(img.height-s2)/2,s2,s2,0,0,512,512);res(c.toDataURL('image/png').split(',')[1]);};img.onerror=function(){rej(new Error('الصورة مش سليمة'));};img.src=URL.createObjectURL(iconFile);});}
+/* one Git commit holding the whole project folder (no push-triggered build: only app-content/** triggers one) */
+async function commitFolder(dir,ents,iconB64,appName){
+  var base='/repos/'+OWNER+'/'+REPO;
+  var ref=await gh(base+'/git/ref/heads/main');var head=ref.object.sha;
+  var cm=await gh(base+'/git/commits/'+head);var baseTree=cm.tree.sha;
+  var full=await gh(base+'/git/trees/'+baseTree+'?recursive=1');
+  var old={};(full.tree||[]).forEach(function(t){if(t.type==='blob'&&t.path.indexOf(dir+'/')===0){old[t.path]=1;}});
+  var tree=[],keep={},nb=0;
+  for(var i=0;i<ents.length;i++){
+    var x=ents[i],p=dir+'/'+x.name;keep[p]=1;var tx=asText(x);
+    if(tx!==null){tree.push({path:p,mode:'100644',type:'blob',content:tx});}
+    else{if(nb>0){await sleep(700);}nb++;var b=await gh(base+'/git/blobs',{method:'POST',body:JSON.stringify({content:b64encode(x.data),encoding:'base64'})});tree.push({path:p,mode:'100644',type:'blob',sha:b.sha});if(nb%10===0){log('رفع الملفات الثنائية: '+nb);}}
+  }
+  if(iconB64){if(nb>0){await sleep(700);}var ib=await gh(base+'/git/blobs',{method:'POST',body:JSON.stringify({content:iconB64,encoding:'base64'})});var ip=dir+'/icon.png';keep[ip]=1;tree=tree.filter(function(t){return t.path!==ip;});tree.push({path:ip,mode:'100644',type:'blob',sha:ib.sha});}
+  Object.keys(old).forEach(function(p){if(!keep[p]){tree.push({path:p,mode:'100644',type:'blob',sha:null});}});
+  var nt=await gh(base+'/git/trees',{method:'POST',body:JSON.stringify({base_tree:baseTree,tree:tree})});
+  var nc=await gh(base+'/git/commits',{method:'POST',body:JSON.stringify({message:'build: '+appName+' ('+dir+')',tree:nt.sha,parents:[head]})});
+  await gh(base+'/git/refs/heads/main',{method:'PATCH',body:JSON.stringify({sha:nc.sha})});
+  return {files:tree.length,deleted:Object.keys(old).filter(function(p){return !keep[p];}).length};
+}
+var building=false;
+async function startBuild(){
+  if(building){return;}
+  var t=localStorage.getItem('ghToken');
+  if(!t){alert('احفظ مفتاح GitHub الأول');return;}
+  if(!picked){alert(fileInput.files[0]?'الملف المختار فيه مشكلة، شوف الرسالة تحت الاختيار':'اختار ملف HTML أو ZIP الأول');return;}
+  var appName=$('appName').value.trim()||'My App';
+  var pkg=$('pkg').value.trim()||('com.fathyoman.app'+Date.now().toString().slice(-6));
+  if(!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(pkg)){alert('اسم الحزمة غير صحيح (مثال: com.fathyoman.myapp)');return;}
+  try{if($('pkg').value.trim()){localStorage.setItem('fcPkg',pkg);}}catch(e){}
+  building=true;$('buildBtn').className='go busy';$('goTx').textContent='جاري البناء...';
+  $('log').textContent='';resetSteps();var cur=1;var T0=Date.now();
+  function el(){return Math.round((Date.now()-T0)/1000)+'s';}
+  try{
+    step(1,'act');log('1/4 بيقرأ الملف...');
+    var iconFile=$('iconInput').files[0],iconB64=null,inputs={app_name:appName,package_name:pkg};
+    if(iconFile){log('بيظبط الأيقونة...');iconB64=await iconToB64(iconFile);}
+    var b64=null;if(picked.kind==='html'){b64=b64encode(await picked.file.arrayBuffer());}
+    step(1,'done');cur=2;step(2,'act');log('2/4 بيرفع على GitHub...');
+    if(picked.kind==='html'){
+      var sha;try{var c0=await gh('/repos/'+OWNER+'/'+REPO+'/contents/app-content/index.html');sha=c0.sha;}catch(e){}
+      await gh('/repos/'+OWNER+'/'+REPO+'/contents/app-content/index.html',{method:'PUT',body:JSON.stringify({message:'build: '+appName,content:b64,sha:sha})});
+      if(iconB64){var isha;try{var ic0=await gh('/repos/'+OWNER+'/'+REPO+'/contents/app-content/icon.png');isha=ic0.sha;}catch(e){}await gh('/repos/'+OWNER+'/'+REPO+'/contents/app-content/icon.png',{method:'PUT',body:JSON.stringify({message:'icon: '+appName,content:iconB64,sha:isha})});}
+    }else{
+      var dir='zip-apps/'+pkg.toLowerCase();inputs.content_dir=dir;
+      var rs=await commitFolder(dir,picked.entries,iconB64,appName);
+      log('اترفع مشروع الـZIP في '+dir+' ('+rs.files+' ملف، اتمسح '+rs.deleted+' قديم).');
+    }
+    step(2,'done',el());cur=3;step(3,'act');
+    var t0=new Date(Date.now()-20000).toISOString();
+    await gh('/repos/'+OWNER+'/'+REPO+'/actions/workflows/build.yml/dispatches',{method:'POST',body:JSON.stringify({ref:'main',inputs:inputs})});
+    log('3/4 المصنع بيبني... (دقيقة لثلاث دقايق)');
+    var run=null;
+    for(var i=0;i<40;i++){
+      await sleep(15000);
+      var runs=await gh('/repos/'+OWNER+'/'+REPO+'/actions/workflows/build.yml/runs?per_page=5');
+      var cands=runs.workflow_runs.filter(function(x){return x.created_at>=t0;});
+      var mine=cands.find(function(x){return x.event==='workflow_dispatch';})||cands[0];
+      if(mine&&mine.status==='completed'){run=mine;break;}
+      step(3,'act',el());log('... لسه بيبني ('+(i+1)+')');
+    }
+    if(!run){throw new Error('البناء خد وقت طويل - بص على صفحة Actions');}
+    if(run.conclusion!=='success'){throw new Error('البناء فشل: '+run.html_url);}
+    step(3,'done',el());cur=4;step(4,'act');log('4/4 بينزل الـ APK...');
+    var arts=await gh('/repos/'+OWNER+'/'+REPO+'/actions/runs/'+run.id+'/artifacts');
+    var apk=arts.artifacts.find(function(a){return a.name.indexOf('apk')>=0;})||arts.artifacts[0];
+    if(!apk){throw new Error('مفيش artifact في البناء');}
+    var zip=await gh('/repos/'+OWNER+'/'+REPO+'/actions/artifacts/'+apk.id+'/zip');
+    var installed=false,msg='';
+    if(window.Android&&Android.installApk){
+      try{log('بيجهز ملف التثبيت...');var apkBytes=await unzipFirstApk(zip);Android.installApk(b64encode(apkBytes),'app-'+Date.now()+'.apk');msg='تم! وافق على التثبيت من الشاشة اللي هتظهر.';installed=true;}
+      catch(ie){log('التثبيت المباشر مقدمش ('+ie.message+') - هحفظ الملف مضغوط بداله.');}
+    }
+    if(!installed){
+      if(window.Android&&Android.saveBlob){Android.saveBlob(b64encode(zip),'application/zip');msg='تم! ملف الـ APK (مضغوط zip) في التنزيلات. فك الضغط وثبته.';}
+      else{msg='البناء نجح لكن الحفظ المباشر مش متاح هنا. نزله من صفحة البناء.';}
+    }
+    step(4,'done',el());
+    showRes('<b>'+msg+'</b><br><a href="'+run.html_url+'" target="_blank" rel="noopener">رابط البناء</a>');log('رابط البناء: '+run.html_url);
+  }catch(e){
+    step(cur,'err');log('خطأ: '+e.message);
+    var m=String(e.message||'');showRes('<b>حصلت مشكلة</b><br>'+m.replace(/</g,'&lt;'),true);
+  }
+  building=false;$('buildBtn').className='go';$('goTx').textContent='ابني APK';
+}
+</script>
+</body>
+</html>
+

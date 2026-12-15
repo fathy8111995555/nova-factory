@@ -1,0 +1,368 @@
+package com.builder.htmlapp.localbrain
+
+import android.content.Context
+import android.content.SharedPreferences
+import android.net.Uri
+import com.builder.htmlapp.engine.ModelDownloader
+import java.io.File
+import java.io.InputStream
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Which tier this phone runs, and the one manager that owns it. Nothing loads at construction: the
+ * model is opened on the first question, on a background thread, and stays open afterwards.
+ */
+object GgufBrain {
+    const val PREFS = "nova_gguf_brain"
+
+    /** Where the tier's three answers say what they did. */
+    const val TAG_TIER = "NOVA_TIER"
+
+    @Volatile private var manager: LocalBrainManager? = null
+    @Volatile private var managerTier: String = ""
+
+    /**
+     * Counts the moments the owner's wish changed: a tier picked, a job ended, the brain unloaded.
+     * A generation that started before one of those stops instead of opening the model again.
+     */
+    @Volatile private var epoch: Int = 0
+
+    /** The last tier line that was logged, so the same line is not written on every read. */
+    @Volatile private var lastTierLine: String = ""
+
+    fun epoch(): Int = epoch
+
+    /** Called when the owner cancels or changes something the running model was planned around. */
+    fun cancelGeneration() { synchronized(this) { epoch++ } }
+
+    fun prefs(ctx: Context): SharedPreferences = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun tierOverride(ctx: Context): String? = prefs(ctx).getString("tier", null)?.takeIf { it.isNotBlank() }
+
+    fun setTierOverride(ctx: Context, tier: String?) {
+        val e = prefs(ctx).edit()
+        if (tier.isNullOrBlank()) e.remove("tier") else e.putString("tier", tier.trim().lowercase())
+        e.apply()
+        /* The owner's own choice replaces whatever job pin was held, and stops a chain that is
+           running on the old one. */
+        jobPin.clear()
+        cancelGeneration()
+    }
+
+    /** Whether a tier's own file is on disk and looks like the pinned file. Cheap: no sha256. */
+    fun isInstalled(ctx: Context, pin: GgufPin): Boolean =
+        GgufCheck.check(modelFile(ctx, pin), pin).ok
+
+    /**
+     * Whether a tier's file is certainly complete: the pinned size, the magic, and a walked header
+     * whose tensors and byte count account for the file. This is what the tier decision is allowed to
+     * treat as proof, because a size alone is not.
+     */
+    fun isComplete(ctx: Context, pin: GgufPin): Boolean =
+        GgufCheck.complete(modelFile(ctx, pin), pin)
+
+    /** The live pick, with the reason, for the status line. */
+    fun pick(ctx: Context): TierChoice {
+        val app = ctx.applicationContext
+        val dir = File(app.getExternalFilesDir(null) ?: app.filesDir, "models")
+        return BrainPins.pick(
+            tierOverride(app),
+            AndroidProbes.availRamBytes(app),
+            AndroidProbes.freeBytes(dir)
+        ) { candidate -> GgufCheck.check(modelFile(app, candidate), candidate).ok }
+    }
+
+    fun pin(ctx: Context): GgufPin = pick(ctx).pin
+
+    /**
+     * The pin for the job in hand, chosen once and then held.
+     *
+     * The tier is chosen from live RAM and free space, and a download changes free space as it runs.
+     * Recomputing per call meant the file that was downloaded, the file that was verified and the
+     * file that was loaded could be three different files: the download would finish into one name
+     * and the check would look for another. Chosen once, held until the job ends, and cleared when
+     * the owner changes the tier himself.
+     */
+    private val jobPin = JobPin()
+
+    fun pinForJob(ctx: Context): GgufPin = jobPin.get { pin(ctx) }
+
+    /** Called when the install finishes, when it is abandoned or fails, and when the owner picks. */
+    fun endJob() {
+        /* Ending a job is not cancelling one: this fires after a download finishes, and stopping a
+           chain here would cancel a generation the owner never touched. */
+        jobPin.clear()
+    }
+
+    /** Whether a job pin is being held right now. */
+    fun jobHeld(): Boolean = jobPin.isHeld()
+
+    fun modelFile(ctx: Context, pin: GgufPin): File =
+        File(File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "models"), pin.file)
+
+    /**
+     * The tier that will actually run, and the one the screen must name.
+     *
+     * It is read from the file on disk, not from the number the job holds: a held pin whose file is
+     * not there used to be reported as the tier while another one was what the phone could load.
+     * [TierFallback] holds the three answers and their order; the pin comes back unchanged when
+     * nothing is on disk, so a caller always has something to work with.
+     */
+    fun chosen(ctx: Context): GgufPin {
+        val app = ctx.applicationContext
+        val held = pinForJob(app)
+        val freeRam = AndroidProbes.availRamBytes(app)
+        val r = TierFallback.resolve(
+            held,
+            exists = { File(modelFile(app, it).path).isFile },
+            certain = { isComplete(app, it) },
+            fits = { BrainPins.ramFits(it, freeRam) }
+        )
+        /* Once per change, not once per read: the status line asks for this several times a second. */
+        if (r.step != TierFallback.Step.END_JOB) {
+            val line = "tier held=" + held.tier + " running=" + r.pin.tier + " step=" + r.step.label + " | " + r.log.joinToString("; ")
+            if (line != lastTierLine) {
+                lastTierLine = line
+                android.util.Log.i(TAG_TIER, line)
+            }
+        } else if (lastTierLine.isNotEmpty()) {
+            lastTierLine = ""
+        }
+        return r.pin
+    }
+
+    fun manager(ctx: Context): LocalBrainManager {
+        val app = ctx.applicationContext
+        /* The same tier the screen names, so the report and the running model cannot disagree. */
+        val pin = chosen(app)
+        val existing = manager
+        if (existing != null && managerTier == pin.tier) return existing
+        synchronized(this) {
+            val again = manager
+            if (again != null && managerTier == pin.tier) return again
+            again?.unload()
+            /* The epoch this manager belongs to: a tier change or an unload moves it, and the engine
+               then refuses to open the model again for a wish the owner has already withdrawn. */
+            val at = epoch
+            val fresh = LocalBrainManager(
+                engineFactory = {
+                    /* The phone's memory is read at the moment the engine is used, not once at start:
+                       the context ceiling is computed from it, because growing the context on a phone
+                       eats the same RAM the model sits in. */
+                    /* The thread count comes from the plan, not from the core count alone: the plan
+                       is where heat, free RAM and the tier have already been weighed, so a hot phone
+                       opens the model with fewer threads instead of the same number it had cold. */
+                    val threads = try {
+                        DeviceProbe.planNow(app).threads
+                    } catch (_: Throwable) {
+                        GgufEngine.defaultThreads()
+                    }
+                    GgufEngine(pin, threads = threads, stillWanted = { epoch == at }, freeRamBytes = { AndroidProbes.availRamBytes(app) })
+                },
+                modelFile = { modelFile(app, pin) },
+                cacheDir = { File(app.cacheDir, "gguf").also { it.mkdirs() } },
+                freeSpaceBytes = { AndroidProbes.freeBytes(File(app.filesDir, "models")) },
+                memoryProbe = AndroidMemoryProbe(),
+                check = { f -> GgufCheck.check(f, pin) },
+                log = BrainLog(200) { android.util.Log.i("NovaGgufBrain", it) }
+            )
+            manager = fresh
+            managerTier = pin.tier
+            return fresh
+        }
+    }
+
+    /**
+     * Lets go of the model when the phone is short of memory, and only when nothing is using it:
+     * closing an engine mid-decode is a crash, not a saving. The next question loads it again.
+     */
+    fun unloadIfIdle() {
+        val m = manager ?: return
+        if (m.busy) return
+        unload()
+    }
+
+    fun unload() {
+        cancelGeneration()
+        synchronized(this) {
+            manager?.unload()
+            manager = null
+            managerTier = ""
+        }
+    }
+}
+
+/**
+ * Gets the pinned GGUF onto the phone: download with Range resume, or import a file the owner picked.
+ * Nothing is called ready until the size, the GGUF header and the pinned sha256 all match.
+ */
+class GgufBrainInstall(
+    private val ctx: Context,
+    val pin: GgufPin,
+    /**
+     * Free space on the model's own directory. Android answers this through StatFs, which a JVM test
+     * cannot call, so it is a parameter: the harness runs this whole class off the phone with the
+     * real downloader, the real opener and the real check, and only the disk probe differs.
+     */
+    private val freeBytesProbe: (File) -> Long = { AndroidProbes.freeBytes(it) }
+) {
+
+    companion object {
+        /**
+         * Which hosts a redirect may land on. The download starts on the pinned host, but Hugging Face
+         * answers /resolve/ with a 302 to its own CDN (us.aws.cdn.hf.co), so a single-host check kills
+         * the download on the first hop with nothing written. This is the rule the older model path
+         * already used ([com.builder.htmlapp.engine.HttpModelOpener.hostAllowed]): https, and only
+         * Hugging Face's own domains. The starting URL is still pinned, and the bytes are still
+         * verified against the pinned size and sha256 before they become the model.
+         */
+        fun hostAllowedForRedirect(host: String?): Boolean =
+            com.builder.htmlapp.engine.HttpModelOpener.hostAllowed(host ?: "")
+    }
+
+    fun target(): File = GgufBrain.modelFile(ctx, pin)
+
+    fun part(): File = File(target().parentFile, pin.file + ".part")
+
+    fun state(): BrainInstall {
+        val final = target()
+        val part = part()
+        val check = if (final.isFile) GgufCheck.check(final, pin) else null
+        val p = GgufBrain.prefs(ctx)
+        return BrainInstaller.inspect(
+            configured = true,
+            finalBytes = if (final.isFile) final.length() else 0L,
+            partialBytes = if (part.isFile) part.length() else 0L,
+            check = check,
+            downloading = p.getBoolean("downloading", false),
+            lastError = p.getString("error", "") ?: "",
+            expectedBytes = pin.bytes,
+            fileName = pin.file
+        )
+    }
+
+    fun delete(): BrainInstall {
+        try { target().delete() } catch (_: Throwable) {}
+        try { part().delete() } catch (_: Throwable) {}
+        GgufBrain.prefs(ctx).edit().remove("error").apply()
+        return state()
+    }
+
+    fun download(onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+        val p = GgufBrain.prefs(ctx)
+        /* Offline is a refusal with a sentence, not a download that hangs on a dead socket. */
+        if (com.builder.htmlapp.net.NovaNet.isOffline(ctx)) {
+            p.edit().putBoolean("downloading", false)
+                .putString("error", com.builder.htmlapp.net.NovaNet.refuse("تنزيل الموديل")).apply()
+            onDone(state())
+            return
+        }
+        p.edit().putBoolean("downloading", true).remove("error").apply()
+        try {
+            val part = part()
+            val resumeFrom = if (part.isFile) part.length() else 0L
+            val result = ModelDownloader.download(
+                confirmed = true,
+                dest = target(),
+                open = { url -> openRange(url, 0L) },
+                openAt = { url, from -> openRange(url, from) },
+                freeBytes = { freeBytesProbe(target().parentFile ?: ctx.filesDir) },
+                url = pin.url(),
+                size = pin.bytes,
+                sha256 = pin.sha256,
+                onProgress = { written -> onProgress(((written * 100) / pin.bytes).toInt().coerceIn(0, 100)) },
+                resumeFrom = resumeFrom,
+                verify = { candidate -> GgufCheck.verify(candidate, pin) },
+                needDiskBytes = pin.needFreeDiskBytes
+            )
+            p.edit().putBoolean("downloading", false).apply()
+            when (result) {
+                ModelDownloader.Result.Done -> p.edit().remove("error").apply()
+                is ModelDownloader.Result.Refused -> p.edit().putString("error", result.reason).apply()
+                is ModelDownloader.Result.Failed -> p.edit().putString("error", result.reason).apply()
+            }
+        } catch (t: Throwable) {
+            p.edit().putBoolean("downloading", false).putString("error", t.message ?: "فشل التنزيل").apply()
+        }
+        onDone(state())
+    }
+
+    fun importFrom(uri: Uri, onProgress: (Int) -> Unit, onDone: (BrainInstall) -> Unit) {
+        val p = GgufBrain.prefs(ctx)
+        p.edit().remove("error").apply()
+        val part = part()
+        try {
+            ctx.contentResolver.openInputStream(uri)?.use { input ->
+                part.parentFile?.mkdirs()
+                part.outputStream().use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    var done = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        done += n
+                        onProgress(((done * 100) / pin.bytes).toInt().coerceIn(0, 100))
+                        if (done > pin.bytes) throw java.io.IOException("الملف أكبر من المتوقع")
+                    }
+                }
+            } ?: throw java.io.IOException("مش قادر أقرا الملف المختار")
+            finish()
+        } catch (t: Throwable) {
+            p.edit().putString("error", t.message ?: t.javaClass.simpleName).apply()
+        }
+        onDone(state())
+    }
+
+    private fun finish() {
+        val p = GgufBrain.prefs(ctx)
+        val part = part()
+        val final = target()
+        if (!part.isFile) { p.edit().putString("error", "مفيش ملف نازل").apply(); return }
+        if (!GgufCheck.verify(part, pin)) {
+            val why = GgufCheck.check(part, pin).reason
+            part.delete()
+            p.edit().putString("error", if (why == "ok") "بصمة الملف مش متطابقة" else why).apply()
+            return
+        }
+        if (final.exists()) final.delete()
+        if (!part.renameTo(final)) { p.edit().putString("error", "مش قادر أنقل الملف لمكانه").apply(); return }
+        p.edit().remove("error").apply()
+    }
+
+    /**
+     * The download starts on the pinned host, but Hugging Face answers with a 302 to its own CDN
+     * (us.aws.cdn.hf.co), so the redirect target has to be allowed or the download dies on the first
+     * hop with nothing written. This is the same rule the older model path already used
+     * ([com.builder.htmlapp.engine.HttpModelOpener.hostAllowed]): https, and only Hugging Face's own
+     * domains. The starting URL is still pinned by [ModelDownloader] and the bytes are still verified
+     * against the pinned size and sha256 before they become the model.
+     */
+    /** HTTPS only, pinned host only, Range honoured so a dropped download resumes instead of restarting. */
+    private fun openRange(url: String, from: Long): InputStream {
+        var current = url
+        for (hop in 0..5) {
+            val u = URL(current)
+            if (u.protocol != "https" || !hostAllowedForRedirect(u.host)) throw java.io.IOException("host not allowed")
+            val c = u.openConnection() as HttpURLConnection
+            c.instanceFollowRedirects = false
+            c.connectTimeout = 20_000
+            c.readTimeout = 30_000
+            c.setRequestProperty("User-Agent", "Nova")
+            if (from > 0L) c.setRequestProperty("Range", "bytes=$from-")
+            val code = c.responseCode
+            if (code in 300..399) {
+                val loc = c.getHeaderField("Location") ?: throw java.io.IOException("redirect without location")
+                current = URL(u, loc).toString()
+                c.disconnect()
+                continue
+            }
+            if (code != 200 && code != 206) { c.disconnect(); throw java.io.IOException("HTTP $code") }
+            // طلبنا جزء والسيرفر رجّع الملف كله: الضم على الجزء القديم بيعمل ملف بايظ، فنبدأ من الأول.
+            if (from > 0L && code == 200) { c.disconnect(); throw ModelDownloader.RangeIgnored() }
+            return c.inputStream
+        }
+        throw java.io.IOException("too many redirects")
+    }
+}

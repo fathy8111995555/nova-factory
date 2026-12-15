@@ -1,0 +1,26 @@
+apk_sha256=af3f639a035ab4f3481bb195e2e7fbb6ba505a1b38f46c1aa1a4d65f0d96518d
+--- lib/arm64-v8a ---
+lib/arm64-v8a/libchaquopy_java.so
+lib/arm64-v8a/libconscrypt_jni.so
+lib/arm64-v8a/libcrypto_chaquopy.so
+lib/arm64-v8a/libcrypto_python.so
+lib/arm64-v8a/libjpeg.so
+lib/arm64-v8a/libleptonica.so
+lib/arm64-v8a/liblitertlm_jni.so
+lib/arm64-v8a/libnova_llama.so
+lib/arm64-v8a/libonnxruntime.so
+lib/arm64-v8a/libonnxruntime4j_jni.so
+lib/arm64-v8a/libpngx.so
+lib/arm64-v8a/libpython3.12.so
+lib/arm64-v8a/libpython3.so
+lib/arm64-v8a/libsherpa-onnx-c-api.so
+lib/arm64-v8a/libsherpa-onnx-cxx-api.so
+lib/arm64-v8a/libsherpa-onnx-jni.so
+lib/arm64-v8a/libsqlite3_chaquopy.so
+lib/arm64-v8a/libsqlite3_python.so
+lib/arm64-v8a/libssl_chaquopy.so
+lib/arm64-v8a/libssl_python.so
+lib/arm64-v8a/libtesseract.so
+test_mjs=0
+voice_model=27285164
+version_line=3

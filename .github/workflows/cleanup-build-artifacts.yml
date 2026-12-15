@@ -1,0 +1,63 @@
+name: Keep latest build artifacts
+on:
+  workflow_run:
+    workflows: [Build Aura APK, Build APK (native TTS trial), Build Nova web bundle, Build APK]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview only, do not delete artifacts
+        type: boolean
+        default: true
+permissions:
+  actions: write
+concurrency:
+  group: build-artifact-retention
+  cancel-in-progress: false
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preserve three build copies per app and workflow
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const dryRun = context.eventName === 'workflow_dispatch' && context.payload.inputs?.dry_run !== 'false';
+            const known = new Set(['.github/workflows/build-aura.yml', '.github/workflows/build-native.yml', '.github/workflows/build-nova-web.yml', '.github/workflows/build.yml']);
+            const all = await github.paginate(github.rest.actions.listArtifactsForRepo, { ...context.repo, per_page: 100 });
+            const cache = new Map(), groups = new Map();
+            for (const artifact of all) {
+              const id = artifact.workflow_run?.id;
+              if (!id || artifact.expired) continue;
+              if (!cache.has(id)) cache.set(id, (await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: id })).data);
+              const run = cache.get(id);
+              if (run.status !== 'completed' || !known.has(run.path)) continue;
+              let family;
+              if (run.path === '.github/workflows/build-nova-web.yml') {
+                if (!/^Nova-web-v\d+-b\d+-m\d+$/.test(artifact.name)) continue;
+                family = 'Nova-web';
+              } else {
+                if (!/-(apk|aab)$/.test(artifact.name)) continue;
+                family = artifact.name.replace(/-(apk|aab)$/, '');
+              }
+              const key = run.path + '|' + family;
+              if (!groups.has(key)) groups.set(key, new Map());
+              const copies = groups.get(key);
+              if (!copies.has(id)) copies.set(id, { run, artifacts: [] });
+              copies.get(id).artifacts.push(artifact);
+            }
+            const rows = [];
+            for (const [family, copies] of groups) {
+              const sorted = [...copies.values()].sort((a, b) => Date.parse(b.run.created_at) - Date.parse(a.run.created_at) || b.run.id - a.run.id);
+              for (const [index, copy] of sorted.entries()) {
+                for (const artifact of copy.artifacts) {
+                  if (index < 3) { rows.push(`Keep artifact ${artifact.id} from run ${copy.run.id}`); continue; }
+                  // Read the exact artifact again immediately before deleting it.
+                  const current = (await github.rest.actions.getArtifact({ ...context.repo, artifact_id: artifact.id })).data;
+                  if (current.workflow_run?.id !== copy.run.id || current.name !== artifact.name) throw new Error('Artifact changed, refusing deletion');
+                  rows.push(`${dryRun ? 'Would delete' : 'Delete'} artifact ${artifact.id} from run ${copy.run.id}`);
+                  if (!dryRun) await github.rest.actions.deleteArtifact({ ...context.repo, artifact_id: artifact.id });
+                }
+              }
+            }
+            await core.summary.addHeading(dryRun ? 'Artifact cleanup preview' : 'Artifact cleanup complete').addRaw(rows.join('\n')).write();

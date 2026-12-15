@@ -1,0 +1,54 @@
+name: verify-review-artifact
+on:
+  workflow_run:
+    workflows: ["release"]
+    types: [completed]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the APK from the finished run
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/$REPO"
+          curl -fsSL -H "Authorization: Bearer $TOKEN" -H "Accept: application/vnd.github+json" \
+            "$API/actions/runs/$RUN/artifacts" -o artifacts.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('artifacts.json'))
+          for a in d.get('artifacts', []):
+              print(a['name'], a['size_in_bytes'])
+          apk = [x for x in d.get('artifacts', []) if x['name'].lower().endswith('-apk')]
+          assert apk, 'no apk artifact in this run'
+          open('url.txt', 'w').write(apk[0]['archive_download_url'])
+          PY
+          curl -fsSL -L -H "Authorization: Bearer $TOKEN" "$(cat url.txt)" -o apk.zip
+          mkdir -p dl && unzip -o -q apk.zip -d dl
+          find dl -type f -ls
+      - name: Verify the native libraries inside the signed APK
+        run: |
+          set -euo pipefail
+          APK=$(find dl -name '*.apk' | head -1)
+          test -n "$APK" || { echo "no apk in the artifact"; exit 1; }
+          echo "APK: $APK"; sha256sum "$APK"
+          LIBS=$(unzip -Z1 "$APK" | grep -E '^lib/arm64-v8a/.*\.so$' | sort)
+          echo "arm64-v8a libraries:" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "$LIBS" | tee -a "$GITHUB_STEP_SUMMARY"
+          MISSING=""
+          for want in libnova_llama.so libspake2.so; do
+            echo "$LIBS" | grep -qx "lib/arm64-v8a/$want" || MISSING="$MISSING $want"
+          done
+          if [ -n "$MISSING" ]; then
+            echo "::error::signed APK is missing native libraries:$MISSING"
+            exit 1
+          fi
+          echo "both required libraries present: libnova_llama.so, libspake2.so"
+          unzip -Z1 "$APK" | grep -c '\.test\.mjs$' || echo "no .test.mjs inside the APK"

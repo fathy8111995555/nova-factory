@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nova</title>
+<style>html,body{margin:0;height:100%;background:#0b1020;color:#94a3b8;font-family:sans-serif}</style>
+</head>
+<body>
+<script>
+/* Nova OTA shell. Small on purpose. Loads a stored web bundle if it is compatible, else the bundled app.html. */
+(function(){
+var VC=Number('__NOVA_VC__');if(!(VC>0)){VC=0;}
+var LS=null;try{LS=window.localStorage;}catch(e){}
+function app(){location.replace('app.html?vc='+VC);}
+function drop(why){try{['nvOtaArt','nvOtaBase','nvOtaMin','nvOtaVer','nvOtaTry'].forEach(function(k){LS.removeItem(k);});LS.setItem('nvOtaWhy',why);}catch(e){}
+  try{var q=indexedDB.open('nvota',1);q.onupgradeneeded=function(){q.result.createObjectStore('b');};q.onsuccess=function(){try{q.result.transaction('b','readwrite').objectStore('b').delete('html');}catch(e){}};}catch(e){}}
+function getHtml(cb){try{var q=indexedDB.open('nvota',1);q.onupgradeneeded=function(){q.result.createObjectStore('b');};q.onerror=function(){cb(null);};
+  q.onsuccess=function(){try{var r=q.result.transaction('b','readonly').objectStore('b').get('html');r.onsuccess=function(){cb(r.result||null);};r.onerror=function(){cb(null);};}catch(e){cb(null);}};}catch(e){cb(null);}}
+try{
+ if(!LS||!LS.getItem('nvOtaArt')||LS.getItem('nvOtaOff')==='1'){app();return;}
+ var base=Number(LS.getItem('nvOtaBase'))||0,minN=Number(LS.getItem('nvOtaMin'))||0;
+ if(VC&&(base<VC||VC<minN)){drop('stale');app();return;}
+ var tries=Number(LS.getItem('nvOtaTry'))||0;
+ if(tries>=2){drop('failed');app();return;}
+ LS.setItem('nvOtaTry',String(tries+1));
+ getHtml(function(html){
+  if(!html||html.length<50000||html.indexOf('</html>')<0){drop('missing');app();return;}
+  window.__nvVC=VC;window.__nvOtaRun=1;
+  document.open();document.write(html);document.close();
+  setTimeout(function(){if(window.__nvBooted){try{LS.setItem('nvOtaTry','0');}catch(e){}}else{drop('noboot');app();}},7000);
+ });
+}catch(e){try{drop('error');}catch(x){}app();}
+})();
+</script>
+</body>
+</html>
