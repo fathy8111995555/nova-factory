@@ -88,6 +88,7 @@ public class ArzTts {
     private static final String DIR = "arz-voice";
     private static final String STAGING = ".staging";
     private static final String MARKER = ".complete";
+    private static final String ROUTE_FILE = "route.txt";
 
     private final Activity act;
     private final WebView web;
@@ -122,6 +123,9 @@ public class ArzTts {
     private volatile int threads = 4;
     private volatile int voice = 1;          /* 0 = arzcs_male, 1 = arzcs_female (config.json order) */
     private volatile int gen = 0;
+    /* Which output actually made sound on this phone: "track" or "wav". Kept across runs, so a
+       device that cannot pull an AudioTrack goes straight to MediaPlayer next time. */
+    private volatile String route = null;
     /* When the current run took the single arz-synth thread, so a hung run can be broken. */
     private volatile long busySince = 0;
 
@@ -136,30 +140,54 @@ public class ArzTts {
         this.web = w;
         this.dir = new File(a.getFilesDir(), DIR);
         if (!dir.exists()) { dir.mkdirs(); }
+        try {
+            File rf = new File(dir, ROUTE_FILE);
+            if (rf.exists() && rf.length() < 32) {
+                java.io.FileInputStream in = new java.io.FileInputStream(rf);
+                byte[] b = new byte[(int) rf.length()];
+                try { int n = in.read(b); if (n > 0) { route = new String(b, 0, n, "UTF-8").trim(); } }
+                finally { in.close(); }
+            }
+        } catch (Throwable ignored) { }
     }
 
     /* ── status ─────────────────────────────────────────────────────────── */
 
     @JavascriptInterface public String status() {
-        return "{\"native\":true,\"have\":" + filesOk()
-            + ",\"downloading\":" + downloading
-            + ",\"dlDone\":" + dlDone + ",\"dlTotal\":" + dlTotal
-            + ",\"loading\":" + loading + ",\"ready\":" + ready
-            + ",\"speaking\":" + speaking + ",\"voice\":" + voice
-            + ",\"initMs\":" + initMs + ",\"frontMs\":" + lastFrontMs
-            + ",\"synthMs\":" + lastSynthMs + ",\"audioMs\":" + lastAudioMs
-            + ",\"threads\":" + threads
-            + ",\"msg\":\"" + esc(msg) + "\",\"err\":\"" + esc(err) + "\""
-            + ",\"chunk\":\"" + esc(lastChunk) + "\",\"bench\":\"" + esc(bench) + "\""
-            + ",\"written\":" + lastWritten + ",\"peak\":" + lastPeak
-            + ",\"track\":\"" + esc(trackState) + "\""
-            + ",\"phase\":\"" + esc(phase) + "\""
-            + ",\"gen\":" + gen + ",\"phaseRun\":" + phaseRun
-            + ",\"busyMs\":" + (busySince == 0 ? 0L : (System.currentTimeMillis() - busySince))
-            + ",\"pos\":" + trackPos(track)
-            /* AudioTrack exposes no getVolume(); the ceiling is what the screen can show. */
-            + ",\"vol\":-1,\"volMax\":" + trackVolMax(track)
-            + ",\"table\":\"" + esc(tableName == null ? "" : tableName) + "\"}";
+        /* Built as values, not as a pasted string: a stray float suffix once made this document
+           unreadable and the page showed the voice as not downloaded. ArzStatus is what CI parses. */
+        java.util.LinkedHashMap<String, Object> m = new java.util.LinkedHashMap<String, Object>();
+        m.put("native", Boolean.TRUE);
+        m.put("have", Boolean.valueOf(filesOk()));
+        m.put("downloading", Boolean.valueOf(downloading));
+        m.put("dlDone", Long.valueOf(dlDone));
+        m.put("dlTotal", Long.valueOf(dlTotal));
+        m.put("loading", Boolean.valueOf(loading));
+        m.put("ready", Boolean.valueOf(ready));
+        m.put("speaking", Boolean.valueOf(speaking));
+        m.put("voice", Integer.valueOf(voice));
+        m.put("initMs", Long.valueOf(initMs));
+        m.put("frontMs", Long.valueOf(lastFrontMs));
+        m.put("synthMs", Long.valueOf(lastSynthMs));
+        m.put("audioMs", Long.valueOf(lastAudioMs));
+        m.put("threads", Integer.valueOf(threads));
+        m.put("msg", msg);
+        m.put("err", err);
+        m.put("chunk", lastChunk);
+        m.put("bench", bench);
+        m.put("written", Long.valueOf(lastWritten));
+        m.put("peak", Float.valueOf(lastPeak));
+        m.put("track", trackState);
+        m.put("phase", phase);
+        m.put("gen", Integer.valueOf(gen));
+        m.put("phaseRun", Integer.valueOf(phaseRun));
+        m.put("busyMs", Long.valueOf(busySince == 0 ? 0L : (System.currentTimeMillis() - busySince)));
+        m.put("pos", Integer.valueOf(trackPos(track)));
+        /* AudioTrack exposes no getVolume(); the ceiling is what the screen can show. */
+        m.put("vol", Integer.valueOf(-1));
+        m.put("volMax", Float.valueOf(trackVolMax(track)));
+        m.put("table", tableName == null ? "" : tableName);
+        return ArzStatus.json(m);
     }
 
     /* status() is polled from the page; a track released under it must not throw there. */
@@ -575,6 +603,8 @@ public class ArzTts {
         final java.io.ByteArrayOutputStream pcmAll = new java.io.ByteArrayOutputStream();
         boolean fellBack = false;
         long firstWriteAt = 0;
+        /* Last time this phone only made sound through MediaPlayer: skip the track entirely. */
+        if ("wav".equals(route)) { fellBack = true; }
         Thread producer = new Thread(new Runnable() { public void run() {
             try {
                 for (int i = 0; i < parts.size() && !stop.get(); i++) {
@@ -602,7 +632,7 @@ public class ArzTts {
                 float[] s = (float[]) item[1];
                 if (s == null || s.length == 0) { emptyParts++; continue; }
                 lastAudioMs = (long) (s.length * 1000.0 / 24000);
-                if (at == null) {
+                if (at == null && !fellBack) {
                     int minBuf = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
                     if (minBuf <= 0) { throw new IllegalStateException("getMinBufferSize=" + minBuf); }
                     int size = Math.max(minBuf, 24000 * 2 * 2);
@@ -681,6 +711,9 @@ public class ArzTts {
                 playWav(pcmAll.toByteArray(), my);
             } else if (at != null && !stop.get() && my == gen) {
                 drain(at, written);
+                int head = -1;
+                try { head = at.getPlaybackHeadPosition(); } catch (Throwable ignored) { }
+                if (head > 0 && (err == null || err.isEmpty())) { saveRoute("track"); }
                 try { at.stop(); } catch (Throwable ignored) { }
             }
             /* Nothing reached the mixer: say so instead of finishing silently. */
@@ -763,9 +796,19 @@ public class ArzTts {
             try { mp.stop(); } catch (Throwable ignored) { }
             try { mp.release(); } catch (Throwable ignored) { }
             msg = "played through MediaPlayer";
+            saveRoute("wav");
         } catch (Throwable t) {
             err = "speak: mediaplayer fallback failed: " + t;
         }
+    }
+
+    /* The route that worked is the route used next time; the picker is only a fallback. */
+    private void saveRoute(String r) {
+        route = r;
+        try {
+            FileOutputStream o = new FileOutputStream(new File(dir, ROUTE_FILE));
+            try { o.write(r.getBytes("UTF-8")); } finally { o.close(); }
+        } catch (Throwable ignored) { }
     }
 
     private static void writeInt(java.io.ByteArrayOutputStream o, int v) {
