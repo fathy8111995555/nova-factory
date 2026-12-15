@@ -1,0 +1,62 @@
+package com.nova.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.nova.core.Diagnostic
+import com.nova.core.NovaStatus
+import com.nova.core.StatusLine
+
+/**
+ * Renders the state it is given and keeps nothing of its own. There is no local copy that could
+ * disagree with the holder, which is the point of the whole layout.
+ */
+@Composable
+fun StatusScreen(status: NovaStatus) {
+    val line = Diagnostic.line(status)
+    MaterialTheme(colorScheme = darkColorScheme()) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF07080B)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(28.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("نوفا", color = Color(0xFFEDEFF5), fontSize = 30.sp)
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    line.text,
+                    color = colorFor(line),
+                    fontSize = 16.sp,
+                    textAlign = TextAlign.Center
+                )
+                line.cause?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Text(it, color = Color(0xFF9AA3B2), fontSize = 13.sp, textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+private fun colorFor(line: StatusLine): Color = when (line.level) {
+    StatusLine.Level.OK -> Color(0xFF7CE0A1)
+    StatusLine.Level.ERROR -> Color(0xFFFF8A8A)
+    StatusLine.Level.WORK -> Color(0xFFD9C27A)
+    StatusLine.Level.INFO -> Color(0xFFEDEFF5)
+}
