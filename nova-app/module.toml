@@ -1,0 +1,5 @@
+name = "app"
+owns = "تركيب التطبيق ودورة حياته"
+owner = "nova-app"
+surface = "MainActivity, AppState"
+status = "stage0"
