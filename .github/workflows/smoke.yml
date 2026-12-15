@@ -2,9 +2,29 @@ name: smoke
 on:
   push:
     branches: ["compose"]
+permissions:
+  contents: write
+  actions: read
 jobs:
   smoke:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: echo
         run: echo "smoke ok"
+      - name: Fetch the failed nova-build log
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -x
+          RID=$(gh run list -R "$GITHUB_REPOSITORY" --workflow=nova.yml --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "run id: $RID"
+          gh run view -R "$GITHUB_REPOSITORY" "$RID" --log-failed > failed.txt 2>&1 || true
+          gh run view -R "$GITHUB_REPOSITORY" "$RID" --log > full.txt 2>&1 || true
+          wc -l failed.txt full.txt
+          head -80 failed.txt
+          git config user.email "bot@nova"
+          git config user.name "nova bot"
+          git add failed.txt full.txt
+          git commit -m "diag: nova-build log capture" || true
+          git push || true
