@@ -12,16 +12,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Version code and artifact of the voice build
+      - name: Artifact of the fallback build
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
-          gh api "repos/${{ github.repository }}/actions/runs/49594959884/artifacts" \
+          gh api "repos/${{ github.repository }}/actions/runs/49620662976/artifacts" \
             --jq '.artifacts[] | "id=\(.id) name=\(.name) bytes=\(.size_in_bytes) expired=\(.expired)"' \
             > .github/numbers.txt 2>&1
-          gh run view 49594959884 --log > /tmp/f.log 2>&1
-          grep -m 1 'NOVA_VERSION_CODE:' /tmp/f.log >> .github/numbers.txt
           cat .github/numbers.txt
       - name: Commit
         run: |
@@ -29,6 +27,6 @@ jobs:
           git config user.email nova-integrator@users.noreply.github.com
           rm -f .github/numbers-request
           git add -A
-          git commit -m "ci: numbers of the voice build" || true
+          git commit -m "ci: artifact of the fallback build" || true
           git pull --rebase --autostash || true
           git push origin HEAD:main || true
