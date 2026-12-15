@@ -25,8 +25,13 @@ jobs:
 
       - name: Install SDK components
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-35" "build-tools;37.0.0" || sdkmanager --install "platforms;android-35"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          command -v sdkmanager || echo "sdkmanager not on PATH"
+          ls "$ANDROID_HOME/cmdline-tools" 2>/dev/null || true
+          (yes | sdkmanager --licenses > /dev/null 2>&1) || true
+          sdkmanager --install "platforms;android-35" || true
+          sdkmanager --install "build-tools;37.0.0" || true
+          sdkmanager --list_installed 2>/dev/null | head -40 || true
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -75,7 +80,9 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle --no-daemon :app:assembleRelease
+        run: |
+          gradle --version
+          gradle --no-daemon :app:assembleRelease
 
       - name: Report
         run: |
