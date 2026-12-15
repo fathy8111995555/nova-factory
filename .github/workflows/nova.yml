@@ -1,0 +1,88 @@
+name: nova-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: versionCode
+        required: false
+        default: "1104103128"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install SDK components
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-35" "build-tools;37.0.0" || sdkmanager --install "platforms;android-35"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.3"
+
+      - name: Gate 1 - index cannot drift
+        run: |
+          gradle --no-daemon index
+          echo "----- generated INDEX.md -----"
+          cat INDEX.md
+          echo "----- end -----"
+          git diff --exit-code -- INDEX.md || { echo "::error::INDEX.md drifted from module.toml files"; exit 1; }
+
+      - name: Gate 1b - plan cannot drift, and code cannot change without the plan
+        run: |
+          gradle --no-daemon plan
+          echo "----- generated PLAN.md -----"
+          cat PLAN.md
+          echo "----- end -----"
+          git diff --exit-code -- PLAN.md || { echo "::error::PLAN.md drifted from plan/plan.tsv"; exit 1; }
+          gradle --no-daemon checkPlan
+          git fetch --depth=50 origin main || true
+          CHANGED=$(git diff --name-only origin/main...HEAD 2>/dev/null || git diff --name-only HEAD~1 HEAD)
+          echo "$CHANGED" | grep -E '\.(kt|kts|xml|yml)$' > /tmp/code.txt || true
+          if [ -s /tmp/code.txt ] && ! echo "$CHANGED" | grep -q '^plan/plan.tsv$'; then
+            echo "::error::code changed but plan/plan.tsv was not touched"
+            cat /tmp/code.txt
+            exit 1
+          fi
+
+      - name: Gate 2 - status and cause cannot disagree
+        run: gradle --no-daemon :core:test
+
+      - name: Gate 3 - layout and no error fields
+        run: gradle --no-daemon checkDeps checkNoErrorFields
+
+      - name: Keystore
+        run: echo "$KEYSTORE_B64" | base64 -d > keystore.jks
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+
+      - name: Assemble
+        env:
+          VERSION_CODE: ${{ github.event.inputs.version_code }}
+          NOVA_KEYSTORE: keystore.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Report
+        run: |
+          APK=$(find app/build/outputs/apk/release -name '*.apk' | head -1)
+          echo "APK=$APK"
+          sha256sum "$APK"
+          ls -l "$APK"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nova-stage0-apk
+          path: app/build/outputs/apk/release/*.apk
