@@ -95,7 +95,7 @@ jobs:
           fi
           sed -i "s/__APP_NAME__/Nova/" app/src/main/AndroidManifest.xml
           sed -i "s/__PACKAGE_NAME__/com.fathyoman.aiagent/" app/build.gradle
-          sed -i "s/versionCode 1/versionCode $VC/" app/build.gradle
+          sed -i -E "s/^([[:space:]]*versionCode )[0-9]+/\1$VC/" app/build.gradle
           mkdir -p app/src/main/res/drawable
           if [ -f ai-agent/icon.png ]; then cp ai-agent/icon.png app/src/main/res/drawable/app_icon.png; fi
 
@@ -131,8 +131,7 @@ jobs:
           git rm -q .github/release-request || true
           git config user.name 'nova-integrator'
           git config user.email 'nova-integrator@users.noreply.github.com'
-          git add -A
-          git commit -m "factory: release $TAG [skip ci]" || true
+          git commit -m "factory: release $TAG [skip ci]" -- .github/release-request || true
           git push origin HEAD:main || true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
