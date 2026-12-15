@@ -1,2 +1,4 @@
-id=16908695936 name=nova-review-1104103125 bytes=138442721 expired=false
-release	Inject app content	2026-12-15T17:00:59.9235387Z ^[[36;1mVC=${NOVA_VERSION_CODE:?missing release version}^[[0m
+id=16921140730 name=nova-review-1104103127 bytes=138442618 expired=false
+release	Voice status JSON check (a real parse, before the APK is built)	2026-12-15T19:15:09.4389993Z STATUS_JSON_CHECK_OK {"peak":-1,"vol":-1,"pos":-1}
+release	Inject app content	2026-12-15T19:15:07.7902402Z ^[[36;1mVC=${NOVA_VERSION_CODE:?missing release version}^[[0m
+release	Voice status JSON check (a real parse, before the APK is built)	2026-12-15T19:15:07.8516652Z ^[[36;1mecho "voice_status_check=ok" > .github/voice-check.txt^[[0m
