@@ -56,6 +56,24 @@ jobs:
       - name: Decode keystore
         run: base64 -d .github/keystore.b64 > "$RUNNER_TEMP/keystore.jks"
 
+      - name: Build Python for Chaquopy
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Verify Chaquopy build Python
+        run: |
+          set -euo pipefail
+          command -v python3
+          case "$(command -v python3)" in
+            *hostedtoolcache*) ;;
+            *) echo "::error::python3 is not the setup-python interpreter"; exit 1 ;;
+          esac
+          python3 -VV
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 12), sys.version'
+          grep -n 'version = "3.12"' app/build.gradle
+          gradle --no-daemon -q :app:installReleasePythonRequirements
+
       - name: Native speech libraries
         run: |
           set -e
@@ -342,3 +360,4 @@ jobs:
           git push origin HEAD:main || true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
