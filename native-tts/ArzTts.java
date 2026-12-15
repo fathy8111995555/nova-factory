@@ -602,22 +602,10 @@ public class ArzTts {
                     int minBuf = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
                     if (minBuf <= 0) { throw new IllegalStateException("getMinBufferSize=" + minBuf); }
                     int size = Math.max(minBuf, 24000 * 2 * 10);
-                    /* Speech, not a ringtone: the stream type alone leaves the route and the volume
-                       to whatever the phone was last doing. */
-                    android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
-                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build();
-                    at = new AudioTrack.Builder()
-                        .setAudioAttributes(attrs)
-                        .setAudioFormat(new AudioFormat.Builder()
-                            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                            .setSampleRate(24000)
-                            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                            .build())
-                        .setBufferSizeInBytes(size)
-                        .setTransferMode(AudioTrack.MODE_STREAM)
-                        .build();
+                    /* The plain constructor, not the Builder: this is the one Piper already plays
+                       through on this phone, so the route and the stream type are known good. */
+                    at = new AudioTrack(AudioManager.STREAM_MUSIC, 24000, AudioFormat.CHANNEL_OUT_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT, size, AudioTrack.MODE_STREAM);
                     trackState = "state=" + at.getState() + " rate=" + at.getSampleRate() + " ch=" + at.getChannelCount();
                     if (at.getState() != AudioTrack.STATE_INITIALIZED) {
                         throw new IllegalStateException("AudioTrack not initialized: " + trackState);
@@ -626,6 +614,7 @@ public class ArzTts {
                         throw new IllegalStateException("AudioTrack format changed: " + trackState);
                     }
                     synchronized (lock) { track = at; }
+                    requestFocus();
                     at.setVolume(1.0f);
                     at.play();
                     if (at.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
@@ -684,10 +673,34 @@ public class ArzTts {
         } finally {
             speaking = false;
             busySince = 0;
+            abandonFocus();
             /* Only the run that still owns the bridge may publish a terminal phase. */
             if (my == gen) { phase = err != null && err.length() > 0 ? "failed" : "done"; }
             jsCb("__onArzDone");
         }
+    }
+
+    /* Nothing else in the app asks for focus, so another app is free to duck or stop this
+       stream. Hold it for the utterance and let go when the run ends. */
+    private void requestFocus() {
+        AudioManager am = (AudioManager) act.getSystemService(Activity.AUDIO_SERVICE);
+        if (am == null) { return; }
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                am.requestAudioFocus(new android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setOnAudioFocusChangeListener(new AudioManager.OnAudioFocusChangeListener() {
+                        public void onAudioFocusChange(int f) { }
+                    }).build());
+            } else {
+                am.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    private void abandonFocus() {
+        AudioManager am = (AudioManager) act.getSystemService(Activity.AUDIO_SERVICE);
+        if (am == null) { return; }
+        try { am.abandonAudioFocus(null); } catch (Throwable ignored) { }
     }
 
     /* Wait until the mixer has actually played what was written. */
@@ -702,7 +715,18 @@ public class ArzTts {
             if (!checked && written > 0 && System.currentTimeMillis() - t0 >= 1000) {
                 checked = true;
                 if (pos == 0) {
-                    if (err == null || err.isEmpty()) { err = "speak: the track never started (pos 0)"; }
+                    if (err == null || err.isEmpty()) {
+                        int ps;
+                        try { ps = at.getPlayState(); } catch (Throwable t2) { ps = -1; }
+                        int uc;
+                        try { uc = at.getUnderrunCount(); } catch (Throwable t2) { uc = -1; }
+                        AudioManager am = (AudioManager) act.getSystemService(Activity.AUDIO_SERVICE);
+                        int mv = am == null ? -1 : am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                        int mvm = am == null ? -1 : am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                        err = "speak: the track never started (pos 0, playState=" + ps
+                            + ", underrun=" + uc + ", mediaVol=" + mv + "/" + mvm
+                            + ", rate=" + at.getSampleRate() + ")";
+                    }
                     break;
                 }
             }
@@ -717,7 +741,8 @@ public class ArzTts {
         gen++;
         if (phaseRun == gen - 1) { phase = "stopped"; }
         synchronized (lock) {
-            try { if (track != null) { track.pause(); track.flush(); } } catch (Throwable ignored) { }
+            /* No flush here: on a running track it drops what is queued and resets the head to 0. */
+            try { if (track != null) { track.pause(); } } catch (Throwable ignored) { }
         }
     }
 
