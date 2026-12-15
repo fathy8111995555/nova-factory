@@ -87,6 +87,18 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
 
+      - name: App icon from main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          mkdir -p nova/nova-app/src/main/res/mipmap-xxxhdpi
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" \
+            -o nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          ls -l nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          file nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png || true
+
       - name: Assemble
         env:
           VERSION_CODE: ${{ github.event.inputs.version_code }}
