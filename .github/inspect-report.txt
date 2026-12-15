@@ -1,4 +1,4 @@
-apk_sha256=465676286c04a7208d3b41ef36f8bab820ebd6310df098e0d37be2655b68a18f
+apk_sha256=64d57e3b22368f50a1d9bada97bd6d86dd58493b09a2cf6ca66bf5994c048ba1
 --- lib/arm64-v8a ---
 lib/arm64-v8a/libchaquopy_java.so
 lib/arm64-v8a/libconscrypt_jni.so
@@ -24,3 +24,4 @@ lib/arm64-v8a/libtesseract.so
 test_mjs=0
 voice_model=27285164
 version_line=3
+voice_status_check=ok
