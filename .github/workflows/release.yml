@@ -81,6 +81,175 @@ jobs:
               print("MainActivity wired")
           PY
 
+      - name: Add Egyptian voice (word table + Python front end)
+        env:
+          # Both artifacts come from ONE pinned revision of the model repo, so the espeak fork,
+          # the front end that generates the table and the front end that ships cannot drift
+          # apart. To move to a newer upstream state, change HF_REV and nothing else here.
+          HF_REPO: oddadmix/tiny-voca-neural-egyptian-code-switching
+          HF_REV: 608ae27657690b44f18559a44f68b743e7c5604e
+          # check_frontend=False. The gate that allowed shipping the table instead of espeak is an
+          # ASR round trip, not a phoneme diff: 50 MSA book sentences, before (espeak) vs after
+          # (table), scored with Nawah/moonshine-ar and whisper-small on 15 Dec 2026. The table
+          # trails espeak by 0.9 WER point on moonshine-ar (the acceptance bar was 2) and 45 of the
+          # 50 sentence pairs are byte-identical audio. Set CHECK_FRONTEND to 'true' to add the
+          # phoneme-drift check against a live espeak build on top of that.
+          CHECK_FRONTEND: 'false'
+        run: |
+          set -e
+          # 1. the fork: arz-v2 branch, GPL-3.0. It is used here and left here.
+          curl -fL --retry 3 -o /tmp/espeak-arz.tar.gz \
+            "https://huggingface.co/$HF_REPO/resolve/$HF_REV/espeak-ng-arz.tar.gz"
+          rm -rf /tmp/espeak-arz && mkdir -p /tmp/espeak-arz
+          tar xzf /tmp/espeak-arz.tar.gz -C /tmp/espeak-arz
+          # 1b. the Python front end (code/) and the English phonemizer data (phonemizer/).
+          #     Neither is inside espeak-ng-arz.tar.gz: that tarball is the espeak-ng fork only
+          #     (tools-arz/, dictsource/, phsource/, espeak-ng-data/). Both sit next to it in the
+          #     same model repo, so fetch them from the same pinned revision and fail loudly.
+          python3 - "$HF_REPO" "$HF_REV" <<'PY'
+          import json, os, sys, urllib.request
+          repo, rev = sys.argv[1], sys.argv[2]
+          api = f"https://huggingface.co/api/models/{repo}/tree/{rev}"
+          raw = f"https://huggingface.co/{repo}/resolve/{rev}"
+          roots = ("code/arz_frontend", "code/dizione", "code/tiny_voca", "phonemizer")
+          def walk(path):
+              with urllib.request.urlopen(f"{api}/{path}") as r:
+                  entries = json.load(r)
+              for e in entries:
+                  if e["type"] == "directory":
+                      yield from walk(e["path"])
+                  else:
+                      yield e["path"]
+          files = [p for root in roots for p in walk(root)]
+          assert "code/arz_frontend/pipeline.py" in files, "no front end at " + rev
+          for path in files:
+              dst = os.path.join("/tmp/espeak-arz", path)
+              os.makedirs(os.path.dirname(dst), exist_ok=True)
+              with urllib.request.urlopen(f"{raw}/{path}") as r, open(dst, "wb") as f:
+                  f.write(r.read())
+          print(f"front end: {len(files)} files at {rev[:8]}")
+          PY
+          test -f /tmp/espeak-arz/code/arz_frontend/pipeline.py || { echo "::error::the front end did not land at code/arz_frontend (nothing to generate the table with)"; exit 1; }
+          test -d /tmp/espeak-arz/phonemizer || { echo "::error::phonemizer/ missing: arz-front.zip would ship without the English phonemizer data"; exit 1; }
+
+          # 2. a NATIVE espeak on the runner. The phone build (arm64) cannot run here, and both the
+          #    paradigm dump and the word table have to be produced by the same front end that ships.
+          cmake -S /tmp/espeak-arz -B /tmp/espeak-arz/build-native \
+            -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON -DUSE_LIBSONIC=OFF -DUSE_LIBPCAUDIO=OFF \
+            -DUSE_ASYNC=OFF -DUSE_MBROLA=OFF -DENABLE_TESTS=OFF > /dev/null
+          cmake --build /tmp/espeak-arz/build-native -j"$(nproc)" --target espeak-ng > /dev/null
+          # the front end execs the CLI, not the library: without espeak-ng-bin every
+          # EgyptianG2P() call fails with "espeak-ng binary not found".
+          cmake --build /tmp/espeak-arz/build-native -j"$(nproc)" --target espeak-ng-bin > /dev/null
+          cmake --build /tmp/espeak-arz/build-native -j"$(nproc)" --target data > /dev/null
+          LIB=/tmp/espeak-arz/build-native/src/libespeak-ng/libespeak-ng.so
+          DATA=/tmp/espeak-arz/build-native/espeak-ng-data
+          # Loud, not silent: without the fork there is no table, and an APK built anyway would
+          # have a voice that falls back to letter-to-sound for every word.
+          test -f "$LIB" || { echo "::error::no libespeak-ng.so: the fork did not build"; exit 1; }
+          test -x /tmp/espeak-arz/build-native/src/espeak-ng || { echo "::error::no espeak-ng CLI: the front end execs it, not the library"; exit 1; }
+          test -f "$DATA/arz_dict" || { echo "::error::no arz_dict: the fork's data did not build"; exit 1; }
+
+          # 3. the front end's own data: lexicon, prebuilt paradigm dump, dizione.
+          #    (the dump cannot be built on the phone: 71 s and the whole tree)
+          python3 - <<'PY'
+          import os, shutil, sys
+          src = "/tmp/espeak-arz"
+          cache = os.path.join(src, "cache", "arz_frontend")
+          os.makedirs(cache, exist_ok=True)
+          os.environ["ARZ_ESPEAK_ROOT"] = os.path.join(src, "build-native")
+          os.environ["XDG_CACHE_HOME"] = os.path.join(src, "cache")
+          sys.path.insert(0, os.path.join(src, "code"))
+          from arz_frontend import EgyptianG2P
+          EgyptianG2P()                      # writes the dump into $XDG_CACHE_HOME/arz_frontend
+          print("dump:", len(os.listdir(cache)), "files")
+          PY
+          ( cd /tmp/espeak-arz && \
+            zip -qr "$GITHUB_WORKSPACE/app/src/main/assets/arz-front.zip" \
+              tools-arz/lexicon tools-arz/paradigms.py tools-arz/gen_rules.py phonemizer cache )
+
+          # 4. the word -> IPA table. Same front end, same lexicon, same dump the phone will use,
+          #    so the table says what the phone would have said.
+          XDG_CACHE_HOME=/tmp/espeak-arz/cache python3 native-tts/gen_eg_table.py \
+            --repo . --frontend /tmp/espeak-arz/code --root /tmp/espeak-arz/build-native \
+            --espeak-data "$DATA" --espeak-lib "$LIB" --min-count 1 \
+            --out app/src/main/assets/eg_table.tsv.gz
+          SZ=$(stat -c %s app/src/main/assets/eg_table.tsv.gz)
+          echo "eg_table.tsv.gz: $SZ bytes"
+          if [ "$SZ" -lt 1500000 ]; then echo "::error::word table is truncated ($SZ B)"; exit 1; fi
+
+          # 5. optional drift check (off by default, see CHECK_FRONTEND above): the table against a
+          #    live espeak build on 2,000 corpus words. Above 2% and the table is not what we measured.
+          if [ "$CHECK_FRONTEND" = "true" ]; then
+            XDG_CACHE_HOME=/tmp/espeak-arz/cache ARZ_ESPEAK_ROOT=/tmp/espeak-arz/build-native \
+            ARZ_ESPEAK_DATA="$DATA" ARZ_ESPEAK_LIB="$LIB" python3 - <<'PY'
+          import collections, gzip, os, sqlite3, sys
+          sys.path.insert(0, "/tmp/espeak-arz/code")
+          from arz_frontend import EgyptianG2P
+          sys.path.insert(0, "native-tts")
+          import phonemize as table_phonemize
+          table = table_phonemize._load()
+          words = [w for w in table if len(w) > 2][:2000]
+          full = EgyptianG2P()
+          same = sum(1 for w in words if full(w).strip() == table[w].strip())
+          diff = 100.0 * (len(words) - same) / max(1, len(words))
+          print(f"FRONTEND_CHECK words={len(words)} differ={diff:.2f}%")
+          if diff > 2.0:
+              print("::error::the table no longer matches the fork it was generated from")
+              raise SystemExit(1)
+          PY
+          fi
+
+          # 6. the Python front end itself
+          mkdir -p app/src/main/python
+          cp -r /tmp/espeak-arz/code/arz_frontend app/src/main/python/
+          cp -r /tmp/espeak-arz/code/dizione app/src/main/python/
+          cp -r /tmp/espeak-arz/code/tiny_voca app/src/main/python/
+          cp native-tts/phonemize.py app/src/main/python/arz_frontend/phonemize.py   # table, not espeak
+          cp native-tts/oov_fallback.py app/src/main/python/arz_frontend/oov_fallback.py
+          cp native-tts/arz_tts.py app/src/main/python/arz_tts.py
+          python3 - <<'PY'
+          # no torch, no training code: the tokenizer only needs config.py and text.py
+          import os, shutil
+          d = "app/src/main/python/tiny_voca"
+          for f in os.listdir(d):
+              if f not in ("__init__.py", "config.py", "text.py"):
+                  p = os.path.join(d, f)
+                  shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
+          PY
+
+          # 7. the bridge
+          cp native-tts/ArzTts.java app/src/main/java/com/builder/htmlapp/ArzTts.java
+          python3 - <<'PY'
+          p = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
+          s = open(p, encoding="utf-8").read()
+          key = "        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), \"NativeTts\");"
+          assert s.count(key) == 1, s.count(key)
+          add = key + "\n        w.addJavascriptInterface(new ArzTts(MainActivity.this, w), \"ArzTts\");"
+          s = s.replace(key, add)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+
+          # 8. Chaquopy, for the Python front end only
+          python3 - <<'PY'
+          p = "app/build.gradle"
+          s = open(p, encoding="utf-8").read()
+          if "com.chaquo.python" not in s:
+              s = s.replace("plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }",
+                            "plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'com.chaquo.python' }")
+              s = s.replace("    defaultConfig {",
+                            "    defaultConfig {\n        ndk { abiFilters 'arm64-v8a' }\n        python { buildPython '/usr/bin/python3' }", 1)
+              s = s.replace("dependencies {",
+                            "chaquopy {\n    version = '17.2.0'\n    defaultConfig { pip { } }\n}\nsourceSets { main { python.srcDirs = ['src/main/python'] } }\n\ndependencies {", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          p = "build.gradle"
+          s = open(p, encoding="utf-8").read()
+          if "chaquo" not in s:
+              s = s.replace("plugins {", "plugins {\n    id 'com.chaquo.python' version '17.2.0' apply false", 1)
+          open(p, "w", encoding="utf-8").write(s)
+          PY
+          ls -la app/src/main/assets/eg_table.tsv.gz app/src/main/assets/arz-front.zip app/src/main/python
+
       - name: Inject app content
         run: |
           set -e
