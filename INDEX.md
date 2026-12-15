@@ -4,7 +4,7 @@
 
 | الجزء | مكانه | بيملك إيه | مين مسؤوله | سطحه العام | حالته |
 |---|---|---|---|---|---|
-| app | `app/` | تركيب التطبيق ودورة حياته | nova-app | MainActivity | stage0 |
+| app | `nova-app/` | تركيب التطبيق ودورة حياته | nova-app | MainActivity | stage0 |
 | core | `core/` | الحالة الواحدة وسجل التشخيص | nova-core | NovaStatus, Diagnostic | ready |
 | ui | `ui/` | الشاشة: بترسم الحالة وبس | nova-ui | StatusScreen | ready |
 
