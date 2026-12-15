@@ -571,6 +571,10 @@ public class ArzTts {
         final List<String> parts = split(text);
         final ArrayBlockingQueue<Object[]> q = new ArrayBlockingQueue<Object[]>(2);
         final Object[] endMark = new Object[] { Integer.valueOf(-1), null };
+        /* Kept so a track that never pulls can hand the same audio to MediaPlayer. */
+        final java.io.ByteArrayOutputStream pcmAll = new java.io.ByteArrayOutputStream();
+        boolean fellBack = false;
+        long firstWriteAt = 0;
         Thread producer = new Thread(new Runnable() { public void run() {
             try {
                 for (int i = 0; i < parts.size() && !stop.get(); i++) {
@@ -601,7 +605,7 @@ public class ArzTts {
                 if (at == null) {
                     int minBuf = AudioTrack.getMinBufferSize(24000, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT);
                     if (minBuf <= 0) { throw new IllegalStateException("getMinBufferSize=" + minBuf); }
-                    int size = Math.max(minBuf, 24000 * 2 * 10);
+                    int size = Math.max(minBuf, 24000 * 2 * 2);
                     /* The plain constructor, not the Builder: this is the one Piper already plays
                        through on this phone, so the route and the stream type are known good. */
                     at = new AudioTrack(AudioManager.STREAM_MUSIC, 24000, AudioFormat.CHANNEL_OUT_MONO,
@@ -636,9 +640,14 @@ public class ArzTts {
                     pcm[k] = (short) (v * 32767);
                 }
                 if (bad) { break; }
+                for (int k2 = 0; k2 < pcm.length; k2++) {
+                    pcmAll.write((pcm[k2] >> 8) & 0xFF);
+                    pcmAll.write(pcm[k2] & 0xFF);
+                }
                 int off = 0;
                 long lastProgress = System.currentTimeMillis();
-                while (off < pcm.length && !stop.get() && my == gen) {
+                if (firstWriteAt == 0) { firstWriteAt = System.currentTimeMillis(); }
+                while (!fellBack && off < pcm.length && !stop.get() && my == gen) {
                     int w = at.write(pcm, off, pcm.length - off, AudioTrack.WRITE_NON_BLOCKING);
                     if (w < 0) { err = "speak: write error " + w + " (" + trackState + ")"; break; }
                     if (w == 0) {
@@ -655,8 +664,22 @@ public class ArzTts {
                     written += w;
                     lastWritten = written;
                 }
+                if (!fellBack && written > 0 && System.currentTimeMillis() - firstWriteAt > 1500) {
+                    int head = -1;
+                    try { head = at.getPlaybackHeadPosition(); } catch (Throwable t2) { }
+                    if (head == 0) {
+                        /* Playing, unmuted, no underrun, and the mixer has not moved a single frame:
+                           hand the audio to MediaPlayer, which follows the system route and focus. */
+                        fellBack = true;
+                        try { at.pause(); at.flush(); } catch (Throwable ignored) { }
+                        msg = "mediaplayer fallback";
+                        phase = "fallback";
+                    }
+                }
             }
-            if (at != null && !stop.get() && my == gen) {
+            if (fellBack && pcmAll.size() > 0 && my == gen) {
+                playWav(pcmAll.toByteArray(), my);
+            } else if (at != null && !stop.get() && my == gen) {
                 drain(at, written);
                 try { at.stop(); } catch (Throwable ignored) { }
             }
@@ -704,6 +727,59 @@ public class ArzTts {
     }
 
     /* Wait until the mixer has actually played what was written. */
+    /* MediaPlayer takes the route and the focus from the system instead of from us. When the
+       AudioTrack runs but the mixer never pulls a frame, this is the way out. */
+    private void playWav(byte[] pcm, final int my) {
+        File f = new File(act.getCacheDir(), "arz-say.wav");
+        try {
+            int rate = 24000, ch = 1, bits = 16;
+            java.io.ByteArrayOutputStream h = new java.io.ByteArrayOutputStream();
+            h.write("RIFF".getBytes("US-ASCII"));
+            writeInt(h, 36 + pcm.length);
+            h.write("WAVE".getBytes("US-ASCII"));
+            h.write("fmt ".getBytes("US-ASCII"));
+            writeInt(h, 16);
+            writeShort(h, 1);
+            writeShort(h, ch);
+            writeInt(h, rate);
+            writeInt(h, rate * ch * bits / 8);
+            writeShort(h, ch * bits / 8);
+            writeShort(h, bits);
+            h.write("data".getBytes("US-ASCII"));
+            writeInt(h, pcm.length);
+            FileOutputStream o = new FileOutputStream(f);
+            try {
+                o.write(h.toByteArray());
+                o.write(pcm);
+            } finally { o.close(); }
+            android.media.MediaPlayer mp = new android.media.MediaPlayer();
+            mp.setDataSource(f.getAbsolutePath());
+            mp.prepare();
+            mp.start();
+            long end = System.currentTimeMillis() + 60000;
+            while (mp.isPlaying() && System.currentTimeMillis() < end && my == gen) {
+                try { Thread.sleep(80); } catch (InterruptedException ie) { break; }
+            }
+            try { mp.stop(); } catch (Throwable ignored) { }
+            try { mp.release(); } catch (Throwable ignored) { }
+            msg = "played through MediaPlayer";
+        } catch (Throwable t) {
+            err = "speak: mediaplayer fallback failed: " + t;
+        }
+    }
+
+    private static void writeInt(java.io.ByteArrayOutputStream o, int v) {
+        o.write(v & 0xFF);
+        o.write((v >> 8) & 0xFF);
+        o.write((v >> 16) & 0xFF);
+        o.write((v >> 24) & 0xFF);
+    }
+
+    private static void writeShort(java.io.ByteArrayOutputStream o, int v) {
+        o.write(v & 0xFF);
+        o.write((v >> 8) & 0xFF);
+    }
+
     private void drain(AudioTrack at, int written) throws InterruptedException {
         long end = System.currentTimeMillis() + 60000;
         long t0 = System.currentTimeMillis();
@@ -723,9 +799,20 @@ public class ArzTts {
                         AudioManager am = (AudioManager) act.getSystemService(Activity.AUDIO_SERVICE);
                         int mv = am == null ? -1 : am.getStreamVolume(AudioManager.STREAM_MUSIC);
                         int mvm = am == null ? -1 : am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+                        String routed = "?";
+                        try {
+                            android.media.AudioDeviceInfo dev = at.getRoutedDevice();
+                            if (dev != null) { routed = dev.getType() + "/" + dev.getProductName(); }
+                        } catch (Throwable t2) { }
+                        int mode = am == null ? -1 : am.getMode();
+                        boolean musicActive = am != null && am.isMusicActive();
+                        boolean streamMuted = false;
+                        try { streamMuted = am != null && am.isStreamMute(AudioManager.STREAM_MUSIC); } catch (Throwable t2) { }
                         err = "speak: the track never started (pos 0, playState=" + ps
                             + ", underrun=" + uc + ", mediaVol=" + mv + "/" + mvm
-                            + ", rate=" + at.getSampleRate() + ")";
+                            + ", rate=" + at.getSampleRate()
+                            + ", routed=" + routed + ", mode=" + mode
+                            + ", musicActive=" + musicActive + ", muted=" + streamMuted + ")";
                     }
                     break;
                 }
