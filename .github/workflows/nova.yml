@@ -25,13 +25,13 @@ jobs:
 
       - name: Android SDK
         run: |
-          set -euo pipefail
+          set -eu
           echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
           SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
           if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
           export PATH="$SDKMAN:$PATH"
           command -v sdkmanager
-          yes | sdkmanager --licenses > /dev/null
+          yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0"
 
       - uses: gradle/actions/setup-gradle@v4
