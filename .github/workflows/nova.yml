@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Canary
         run: |
@@ -64,8 +66,7 @@ jobs:
           echo "----- end -----"
           git diff --exit-code -- PLAN.md || { echo "::error::PLAN.md drifted from plan/plan.tsv"; exit 1; }
           gradle --no-daemon -p nova checkPlan
-          git fetch --depth=50 origin main || true
-          CHANGED=$(git diff --name-only origin/main...HEAD 2>/dev/null || git diff --name-only HEAD~1 HEAD)
+          CHANGED=$(git diff --name-only "origin/main...HEAD" 2>/dev/null || echo "")
           echo "$CHANGED" | grep -E '\.(kt|kts|xml|yml)$' > /tmp/code.txt || true
           if [ -s /tmp/code.txt ] && ! echo "$CHANGED" | grep -q '^plan/plan.tsv$'; then
             echo "::error::code changed but plan/plan.tsv was not touched"
