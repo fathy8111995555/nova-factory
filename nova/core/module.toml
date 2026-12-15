@@ -1,5 +1,5 @@
 name = "core"
 owns = "الحالة الواحدة وسجل التشخيص"
 owner = "nova-core"
-surface = "NovaStatus, Diagnostic"
+surface = "NovaStatus, Diagnostic, ModelChoice"
 status = "ready"
