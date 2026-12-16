@@ -2,7 +2,7 @@ name: nova-design-preview
 
 on:
   push:
-    branches: [compose, "nova/motion-review"]
+    branches: [compose, "nova/motion-review", "nova/access"]
     paths:
       - .github/workflows/nova-design-preview.yml
       - nova/ui/src/main/kotlin/com/nova/ui/screens/Screens.kt
