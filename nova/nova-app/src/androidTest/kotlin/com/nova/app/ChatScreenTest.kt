@@ -182,6 +182,9 @@ class ChatScreenTest {
             )
         }
         compose.waitForIdle()
+        /* The picture is taken before the assertions: a failed check must not also cost the
+           evidence, and the summary names whatever failed. */
+        capture("settings")
         compose.onNodeWithText("المزوّد").assertExists()
         compose.onNodeWithText("الموديل المحلي (على الجهاز)").assertExists()
         compose.onNodeWithText("أونلاين (Gemini)").assertExists()
@@ -189,6 +192,5 @@ class ChatScreenTest {
         compose.onNodeWithText("الإجابة من الكتب").assertExists()
         compose.onNodeWithText("19 كتاب · 20568 مقطع").assertExists()
         compose.onNodeWithText("التشخيص").assertExists()
-        capture("settings")
     }
 }
