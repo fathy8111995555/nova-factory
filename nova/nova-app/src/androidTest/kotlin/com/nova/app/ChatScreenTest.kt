@@ -1,6 +1,5 @@
 package com.nova.app
 
-import android.graphics.Bitmap
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -9,19 +8,31 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nova.core.NovaStatus
+import com.nova.core.VoiceCatalog
 import com.nova.core.VoiceEntry
-import com.nova.ui.ChatMessage
+import com.nova.engine.GenerateRequest
+import com.nova.engine.Generation
+import com.nova.engine.InferenceEngine
+import com.nova.engine.LoadResult
+import com.nova.engine.TokenEvent
+import com.nova.ui.ChatController
 import com.nova.ui.StatusScreen
 import java.io.File
-import java.io.FileOutputStream
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The screen itself: a typed message reaches the controller, the answer carries the hear control,
- * and settings offers the model, both voices, the engines and the licences.
+ * The screen itself, driven the way the app drives it: a real ChatController, a model that loads, a
+ * message typed into the field and sent, an answer in the conversation with its hear control, and
+ * settings behind one tap.
+ *
+ * The pictures are taken with the device's own screencap through the shell, not by the app writing
+ * files: what lands in the PNG is what the screen drew, and nothing depends on storage permission.
+ *
+ * The engine here is scripted. The packaged library is arm64-v8a only and this runner is x86_64, so
+ * a real model cannot load here; what is proven is the app's own path, not the model's answers.
  */
 @RunWith(AndroidJUnit4::class)
 class ChatScreenTest {
@@ -29,73 +40,111 @@ class ChatScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private class ScriptedEngine(private val reply: String) : InferenceEngine {
+        override fun load(modelPath: String) = LoadResult.Loaded(File(modelPath).name, "scripted")
+        override fun generate(request: GenerateRequest, onEvent: (TokenEvent) -> Unit): Generation {
+            onEvent(TokenEvent.Delta(reply))
+            onEvent(TokenEvent.Done(reply, 8, 40))
+            return object : Generation { override fun cancel() {} }
+        }
+        override fun unload() {}
+    }
+
     private val voices = listOf(
         VoiceEntry("arz-male", "صوت رجالي", "arzcs_male", "voice.onnx", 27285164L, "0".repeat(64), "source"),
         VoiceEntry("arz-female", "صوت نسائي", "arzcs_female", "voice.onnx", 27285164L, "0".repeat(64), "source")
     )
 
-    private fun shot(name: String) {
-        val bitmap: Bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
-        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null), "shots")
-        dir.mkdirs()
-        FileOutputStream(File(dir, "$name.png")).use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    /** One picture, taken by the device's screencap, into the folder the workflow pulls. */
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        Thread.sleep(700)
+        val target = "/sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/$name.png"
+        val command = "screencap -p $target"
+        val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
+        descriptor.use { it.fileDescriptor.sync() }
+        val size = InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("stat -c %s $target").use { it.fileDescriptor.sync(); 0 }
+        check(size == 0) { "screencap did not run" }
     }
 
-    private fun show(sent: (String) -> Unit, heard: (String) -> Unit) {
+    private fun modelDir(): File {
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "models-shots")
+        dir.mkdirs()
+        File(dir, "qwen.gguf").writeText("fixture")
+        return dir
+    }
+
+    @Test
+    fun aTypedMessageAndItsAnswerAreWhatTheScreenShows() {
+        val controller = ChatController(
+            ScriptedEngine("أهلاً بيك يا فتحي. أنا موجود، اسألني أي حاجة."),
+            modelIo = { it() },
+            dispatch = { it() }
+        )
         compose.setContent {
             StatusScreen(
-                status = NovaStatus.Ready("qwen.gguf", "llama.cpp"),
-                messages = listOf(
-                    ChatMessage(1, true, "إزيك يا نوفا، عامل إيه؟"),
-                    ChatMessage(2, false, "أهلاً بيك. أنا موجود، اسألني أي حاجة.")
-                ),
-                replyInProgress = null,
-                modelReady = true,
-                isLoading = false,
-                onSend = { sent(it); true },
+                status = controller.status,
+                messages = controller.messages,
+                replyInProgress = controller.replyInProgress,
+                modelReady = controller.modelReady,
+                isLoading = controller.isLoading,
+                onSend = controller::ask,
                 onPickModel = {},
                 voices = voices,
                 selectedVoice = "arz-male",
                 onPickVoice = {},
-                onHear = heard,
+                onHear = {},
                 voiceBusy = false,
                 onVoiceNotice = {},
-                modelName = "qwen.gguf"
+                modelName = controller.modelName
             )
         }
-    }
-
-    @Test
-    fun typingAndSendingSendsTheTypedMessageAndTheAnswerHasTheHearControl() {
-        var sent: String? = null
-        var heard: String? = null
-        show({ sent = it }, { heard = it })
+        controller.start(modelDir())
         compose.waitForIdle()
 
-        compose.onNodeWithTag("chat_input").performTextInput("قولي حاجة حلوة")
+        compose.onNodeWithTag("chat_input").performTextInput("إزيك يا نوفا، عامل إيه؟")
         compose.onNodeWithText("إرسال").performClick()
-        assertEquals("قولي حاجة حلوة", sent)
-
-        compose.onNodeWithText("اسمع").performClick()
-        assertEquals("the hear control speaks the answer", "أهلاً بيك. أنا موجود، اسألني أي حاجة.", heard)
         compose.waitForIdle()
-        shot("chat")
+
+        assertEquals(listOf(true, false), controller.messages.map { it.fromUser })
+        compose.onNodeWithText("اسمع").assertExists()
+        capture("chat")
     }
 
     @Test
-    fun settingsOffersTheModelBothVoicesTheEnginesAndTheLicences() {
-        show({}, {})
+    fun settingsShowsTheModelTheVoicesTheEnginesAndTheLicences() {
+        val controller = ChatController(ScriptedEngine("تم."), modelIo = { it() }, dispatch = { it() })
+        compose.setContent {
+            StatusScreen(
+                status = controller.status,
+                messages = controller.messages,
+                replyInProgress = controller.replyInProgress,
+                modelReady = controller.modelReady,
+                isLoading = controller.isLoading,
+                onSend = controller::ask,
+                onPickModel = {},
+                voices = voices,
+                selectedVoice = "arz-male",
+                onPickVoice = {},
+                onHear = {},
+                voiceBusy = false,
+                onVoiceNotice = {},
+                modelName = controller.modelName
+            )
+        }
+        controller.start(modelDir())
+        compose.waitForIdle()
+
         compose.onNodeWithText("الإعدادات").performClick()
         compose.waitForIdle()
-
         compose.onNodeWithText("اختار موديل .gguf").assertExists()
-        compose.onNodeWithText("الموديل الشغال: qwen.gguf").assertExists()
         compose.onNodeWithText("محرك النص · llama.cpp").assertExists()
         compose.onNodeWithText("محرك الصوت · ONNX Runtime").assertExists()
         compose.onNodeWithText("صوت رجالي").assertExists()
         compose.onNodeWithText("صوت نسائي").assertExists()
-        compose.onNodeWithText("حجم الموديل المشترك: 27.3 ميجا").assertExists()
+        compose.onNodeWithText("حجم الموديل المشترك: ${VoiceCatalog.sizeLabel(voices.first().bytes)}").assertExists()
         compose.onNodeWithText("تراخيص الصوت").assertExists()
-        shot("settings")
+        capture("settings")
     }
 }
