@@ -19,16 +19,16 @@ import rikka.shizuku.Shizuku
  */
 class ShizukuAccess(private val context: Context, private val post: (AccessEvent) -> Unit) {
 
+    /** What the last reading said, so a grant that arrives later is a change and not a first look. */
+    private var probed = false
+    private var granted = false
+    private var announced = false
+
     private val onBinder = Shizuku.OnBinderReceivedListener { probe() }
     private val onDead = Shizuku.OnBinderDeadListener { probe() }
     private val onResult = Shizuku.OnRequestPermissionResultListener { code, result ->
         if (code == GRANT_CODE) {
-            if (result == PackageManager.PERMISSION_GRANTED) {
-                post(AccessEvent.GrantLanded)
-                announce()
-            } else {
-                post(AccessEvent.GrantRefused)
-            }
+            if (result == PackageManager.PERMISSION_GRANTED) landed() else post(AccessEvent.GrantRefused)
         }
     }
 
@@ -49,10 +49,16 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
     fun probe() {
         val installed = managerInstalled()
         val running = installed && runCatching { Shizuku.pingBinder() }.getOrDefault(false)
-        val granted = running && runCatching {
+        val isGranted = running && runCatching {
             Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
         }.getOrDefault(false)
-        post(AccessEvent.Probed(installed, running, granted))
+        post(AccessEvent.Probed(installed, running, isGranted))
+        /* The notification belongs to the grant, not to the button that asked for it: a grant that
+           arrives from Shizuku's own app, or while the page is open, is the same event. The first
+           reading only sets the baseline, so opening the app does not announce an old grant. */
+        if (isGranted && probed && !granted) landed()
+        probed = true
+        granted = isGranted
     }
 
     fun askGrant() {
@@ -61,7 +67,7 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
             return
         }
         if (runCatching { Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED }.getOrDefault(false)) {
-            post(AccessEvent.GrantLanded)
+            landed()
             return
         }
         runCatching { Shizuku.requestPermission(GRANT_CODE) }
@@ -69,10 +75,11 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
     }
 
     /**
-     * Wireless pairing belongs to Shizuku, not to this app: on Android 11+ the code is typed in
-     * Shizuku's own pairing screen. This opens it instead of pretending to pair from here.
+     * Wireless pairing is Shizuku's own screen inside Shizuku's own app: Android 11+ gives no public
+     * way to open that screen from another app, and this app does not pair on its own. So this opens
+     * the app, and the page says it opens the app - not that it opens the pairing screen.
      */
-    fun openPairing() {
+    fun openManager() {
         val launch = context.packageManager.getLaunchIntentForPackage(MANAGER)
         if (launch == null) {
             post(AccessEvent.Probed(false, false, false))
@@ -80,7 +87,7 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
         }
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val opened = runCatching { context.startActivity(launch) }.isSuccess
-        if (opened) post(AccessEvent.PairingOpened) else post(AccessEvent.Probed(true, false, false))
+        if (opened) post(AccessEvent.ManagerOpened) else post(AccessEvent.Probed(true, false, false))
     }
 
     fun reject() = post(AccessEvent.GrantRefused)
@@ -97,6 +104,14 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
         context.packageManager.getPackageInfo(MANAGER, 0)
         true
     }.getOrDefault(false)
+
+    /** One grant, one notification, whichever path produced it. */
+    private fun landed() {
+        post(AccessEvent.GrantLanded)
+        if (announced) return
+        announced = true
+        announce()
+    }
 
     /** The notification Fa asked for: it appears when Android actually grants the permission. */
     @SuppressLint("MissingPermission")

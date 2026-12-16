@@ -64,3 +64,9 @@
 # build trigger: delivery build, model fetched on first launch (retry)
 # build trigger: unified visual design and its emulator evidence pending review
 # build trigger: verify the final Arabic screens and the private packaged corpus
+14	شغال	الرد: ميزانية البرومبت بالتوكن من tokenizer الموديل نفسه، وقالب شات مطابق عشان الدور يخلص، ورسالة خطأ بتقول السبب لما الرد يرجع فاضي	اختبار وحدة في :ui بيقطع السؤال للميزانية (٣ اختبارات) + المحاكي لازم يطبع prompt_tokens و max_tokens والرد
+14	شغال	اختبار المحاكي بيكتب ملاحظاته في مجلد التطبيق وlogcat بدل ملف فاضي	الملف بيتسحب من الجهاز في الـworkflow وبيتحفظ على فرع evidence
+14	شغال	المكتبة الأصلية (JNI + llama.cpp) بتتبني من المصدر في بناء الإصدار، ورمز الـtokenizer بيتأكد جوه الـAPK	nm -D على libnova_llama.so اللي جوه الحزمة + unzip -Z1
+14	شغال	رقم البناء بيزيد واحد كل بناء وبيتقرأ من الحزمة الناتجة	aapt2 dump badging على الـAPK الموقّع، وطبعه في التقرير
+14	شغال	صفحة الصلاحيات: المايك بيتقرأ من الجهاز، «مش عايز» و«رجوع» لكل واحد معنى، زر شيزوكو بيقول إنه بيفتح التطبيق، والإشعار بيطلع من أي مسار منح	اختبارات :ui للانتقالات + checkSelfPermission في MainActivity
+14	مستني فا	إثبات الصفحة على جهازه: الإشعار، الاقتران من تطبيق شيزوكو، والمايك	مستني يجرّب — مفيش جهاز عندي

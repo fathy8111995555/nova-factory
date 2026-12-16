@@ -10,6 +10,7 @@ import com.nova.engine.GenerateRequest
 import com.nova.engine.InferenceEngine
 import com.nova.engine.LlamaCppEngine
 import com.nova.engine.LoadResult
+import com.nova.engine.PromptBudget
 import com.nova.engine.TokenEvent
 import com.nova.engine.toStatus
 import java.io.File
@@ -31,8 +32,17 @@ class InMemoryChatStore : ChatStore {
         ChatMessage((rows.lastOrNull()?.id ?: 0L) + 1, fromUser, text).also { rows.add(it) }
 }
 
-/** Characters the model can take in one prompt at the engine's context size, with room to answer. */
-private const val PROMPT_BUDGET = 4_000
+/**
+ * The chat template the model was trained on.
+ *
+ * Qwen2.5-Instruct is tuned on ChatML. A bare question is not a turn the model knows how to finish:
+ * it keeps writing until the token limit instead of ending the answer, which on a phone is a reply
+ * that never arrives. The markers are the model's own, and <|im_end|> is already a stop sequence in
+ * the engine, so the turn ends where the template says it does.
+ */
+private const val SYSTEM_LINE = "أنت نوفا، مساعد مصري. بترد بالمصري، وباختصار، ولو مش عارف تقول مش عارف."
+private const val IM_START = "<|im_start|>"
+private const val IM_END = "<|im_end|>"
 
 class ChatController(
     private val engine: InferenceEngine,
@@ -53,6 +63,15 @@ class ChatController(
         private set
     var isLoading: Boolean by mutableStateOf(false)
         private set
+
+    /** The prompt cost of the last question, measured in the model's own tokens. */
+    var lastPromptTokens: Int = 0
+        private set
+
+    /** The reply room the last question was sent with, in tokens. */
+    var lastMaxTokens: Int = 0
+        private set
+
     private var closed = false
     private var closeQueued = false
 
@@ -157,51 +176,73 @@ class ChatController(
         val context = messages.takeLast(4).joinToString("\n") {
             (if (it.fromUser) "المستخدم: " else "نوفا: ") + it.text.takeLast(125)
         }
-        /* Two short passages, not four long ones. The context is 4096 tokens and the reply needs
-           room too: an oversized prompt does not degrade, it fails outright in the native layer. */
+        /* Two short passages, not four long ones. */
         val grounding = retriever?.invoke(prompt)?.filter { it.isNotBlank() }?.take(2)?.joinToString("\n---\n") { it.take(600) }
-        /* A plain first question stays exactly the question: the model gets no wrapper it did not
-           need, and the tests that pin that wording stay honest. Grounding and history are added
-           only when there is something to add. */
-        fun assemble(ground: String?, history: String): String =
-            if (ground.isNullOrBlank() && history.isEmpty()) {
-                prompt
-            } else {
-                buildString {
-                    if (!ground.isNullOrBlank()) {
-                        append("مقاطع من الكتب اللي عندك. استخدمها لو ليها علاقة بالسؤال:\n")
-                        append(ground)
-                        append("\n\n")
-                    }
-                    if (history.isNotEmpty()) {
-                        append(history)
-                        append("\n")
-                    }
-                    append("المستخدم: ")
-                    append(prompt)
-                    append("\nنوفا:")
-                }
-            }
 
-        /* Fit the window: the books give way first, then the history, then the question is trimmed.
-           A prompt over the context is not a slow answer, it is no answer at all. */
-        var input = assemble(grounding, context)
-        if (input.length > PROMPT_BUDGET) {
+        /* The budget is measured, not assumed. The engine's own tokenizer counts the prompt; when it
+           has none loaded, the byte count is a ceiling that cannot be too low. A prompt that does not
+           fit is not a slow answer, it is no answer at all: the native layer refuses it outright. */
+        val room = PromptBudget.room(engine.contextSize())
+        fun cost(text: String): Int = engine.countTokens(text) ?: PromptBudget.ceiling(text)
+
+        var input = assemble(grounding, context, prompt)
+        if (cost(input) > room) {
             DiagLog.add("books", "grounding dropped to fit the context")
-            input = assemble(null, context)
+            input = assemble(null, context, prompt)
         }
-        if (input.length > PROMPT_BUDGET) input = assemble(null, "")
-        if (input.length > PROMPT_BUDGET) input = prompt.take(PROMPT_BUDGET)
-        DiagLog.add("ask", prompt.take(60))
+        if (cost(input) > room) input = assemble(null, "", prompt)
+        if (cost(input) > room) input = trimToFit(prompt, room) { assemble(null, "", it) }
+
+        lastPromptTokens = cost(input)
+        lastMaxTokens = PromptBudget.REPLY_TOKENS
+        DiagLog.add("ask", "${prompt.take(40)} · ${lastPromptTokens} tokens, max ${lastMaxTokens}, room $room")
         if (!saveMessage(true, prompt)) return false
         replyInProgress = ""
         status = NovaStatus.Working("نوفا بترد…", null)
         try {
-            engine.generate(GenerateRequest(input)) { event -> dispatch { handleReply(event) } }
+            engine.generate(GenerateRequest(input, PromptBudget.REPLY_TOKENS)) { event -> dispatch { handleReply(event) } }
         } catch (_: Exception) {
             handleReply(TokenEvent.Error("native_generate", "نوفا ماقدرتش ترد. جرّب تاني."))
         }
         return true
+    }
+
+    /**
+     * The longest prefix of the question that fits the room, found by halving rather than by
+     * chopping one character at a time: the prompt is already known not to fit, so this converges in
+     * a few tokenizer calls instead of thousands.
+     */
+    private fun trimToFit(question: String, room: Int, build: (String) -> String): String {
+        fun cost(text: String): Int = engine.countTokens(text) ?: PromptBudget.ceiling(text)
+        var lo = 0
+        var hi = question.length
+        while (lo < hi) {
+            val mid = (lo + hi + 1) / 2
+            if (cost(build(question.take(mid))) <= room) lo = mid else hi = mid - 1
+        }
+        DiagLog.add("ask", "question trimmed to $lo of ${question.length} chars")
+        return build(question.take(lo))
+    }
+
+    /**
+     * One ChatML turn: a system line, the books and the history inside the user turn when there are
+     * any, then the question and the assistant marker the model answers from.
+     */
+    private fun assemble(ground: String?, history: String, question: String): String = buildString {
+        append(IM_START).append("system\n").append(SYSTEM_LINE).append(IM_END).append("\n")
+        append(IM_START).append("user\n")
+        if (!ground.isNullOrBlank()) {
+            append("مقاطع من الكتب اللي عندك. استخدمها لو ليها علاقة بالسؤال:\n")
+            append(ground)
+            append("\n\n")
+        }
+        if (history.isNotEmpty()) {
+            append(history)
+            append("\n")
+        }
+        append(question)
+        append(IM_END).append("\n")
+        append(IM_START).append("assistant\n")
     }
 
     private fun handleReply(event: TokenEvent) {
@@ -221,7 +262,7 @@ class ChatController(
                     status = NovaStatus.Failed("empty_reply", "نوفا مرجّعتش رد. جرّب تاني.", System.currentTimeMillis())
                 } else {
                     DiagLog.add("reply", "${event.text.trim().length} chars in ${event.ms} ms")
-                if (saveMessage(false, event.text.trim())) {
+                    if (saveMessage(false, event.text.trim())) {
                         status = NovaStatus.Ready(modelName, LlamaCppEngine.ENGINE)
                     } else {
                         // The answer can still be read in this session if the disk write failed.

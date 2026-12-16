@@ -41,6 +41,10 @@ import com.nova.ui.access.ShizukuState
  * The permissions page. It shows where Shizuku stands and exactly one action that belongs to that
  * state, with «مش عايز» under it and nothing else: an action with no use in this state is not drawn.
  * The microphone is a separate card and a separate permission, asked for when it is used.
+ *
+ * Two ways out, and they mean different things. «مش عايز» is the decision: it says the page is not
+ * wanted again and opens the app. «رجوع» only appears when the page was opened from the settings
+ * after that decision, and it closes the page without touching the decision.
  */
 @Composable
 fun AccessScreen(
@@ -69,7 +73,7 @@ fun AccessScreen(
             "شيزوكو بتدي نوفا تشوف الجهاز. المايك ليه إذن لوحده، وبيتطلب وقت الاستخدام.",
         ) { NovaOrbit(Modifier.size(72.dp)) }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
-            Section("٠١", "شيزوكو", "الحالة، والفعل اللي ليها بس.") {
+            Section("٠١", "شيزوكو", "الحالة، والفعل اللي ليها بس. الاقتران اللاسلكي بيتم جوه تطبيق شيزوكو نفسه.") {
                 AccessRow(shizukuLabel(snapshot.shizuku), shizukuTone(snapshot.shizuku))
                 val action = shizukuAction(snapshot.shizuku)
                 if (action != null) {
@@ -96,9 +100,9 @@ fun AccessScreen(
                 if (seconds != null) {
                     Text("آخر تسجيل: $seconds ثانية", color = NovaPalette.gold, fontSize = 12.sp)
                 }
-                val issue = snapshot.micIssue
-                if (issue != null) {
-                    Text(issue, color = NovaPalette.danger, fontSize = 12.sp, lineHeight = 18.sp)
+                val failure = snapshot.micFailure
+                if (failure != null) {
+                    Text(failure.text, color = NovaPalette.danger, fontSize = 12.sp, lineHeight = 18.sp)
                 }
                 Spacer(Modifier.height(9.dp))
                 when (snapshot.mic) {
@@ -118,11 +122,14 @@ fun AccessScreen(
                     ) { Text("افتح إعدادات التطبيق", maxLines = 1, softWrap = false) }
                 }
             }
-            if (firstRun) {
-                Button(
+            /* First run: «مش عايز» is the way into the app, so a second button that does exactly the
+               same thing is not drawn. Opened again from the settings: the decision already stands,
+               so the only thing missing is a way back out of the page. */
+            if (!firstRun) {
+                OutlinedButton(
                     onClick = onDone,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                ) { Text("كمّل", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                ) { Text("رجوع", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             }
             Spacer(Modifier.height(6.dp))
         }
@@ -133,7 +140,9 @@ fun AccessScreen(
 private fun shizukuAction(state: ShizukuState): String? = when (state) {
     ShizukuState.CHECKING -> null
     ShizukuState.MISSING -> "إعادة اتصال"
-    ShizukuState.STOPPED -> "اقترن لاسلكي"
+    /* It opens the Shizuku app, so it says that. The pairing screen belongs to Shizuku, and a
+       button that promises to pair from here would be promising something this app does not do. */
+    ShizukuState.STOPPED -> "افتح شيزوكو"
     ShizukuState.NEEDS_GRANT -> "اسمح بشيزوكو"
     ShizukuState.ASKING -> "إلغاء"
     ShizukuState.GRANTED -> "إعادة اتصال"

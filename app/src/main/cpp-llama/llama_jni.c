@@ -106,6 +106,21 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeFree(JNIEnv *env, jclass clazz
     free(h);
 }
 
+/* The model's own tokenizer: what a prompt costs in tokens, before anything is decoded.
+   The Kotlin side measures the prompt with this, so a budget is a token budget and not a
+   character count. Returns -1 when there is no handle or the text cannot be read. */
+JNIEXPORT jint JNICALL
+Java_com_builder_htmlapp_engine_LlamaNative_nativeCountTokens(JNIEnv *env, jclass clazz, jlong ptr, jstring text) {
+    NovaLlama *h = (NovaLlama *)(intptr_t) ptr;
+    if (h == NULL || text == NULL) return -1;
+    const char *s = (*env)->GetStringUTFChars(env, text, NULL);
+    if (s == NULL) return -1;
+    int len = (int) strlen(s);
+    int n = -llama_tokenize(h->vocab, s, len, NULL, 0, true, true);
+    (*env)->ReleaseStringUTFChars(env, text, s);
+    return (jint) n;
+}
+
 /* The sampler chain, in the order llama.cpp applies it: penalties, then the truncations, then the
    temperature, then the draw. temperature 0 (or top_k 1 with no nucleus cut) keeps the greedy
    sampler, which is exactly the loop this shim ran before the chain existed. */
@@ -141,7 +156,8 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
 
     int n = -llama_tokenize(h->vocab, text, text_len, NULL, 0, true, true);
     if (n <= 0 || n + max_tokens >= h->n_ctx) {
-        LOGI("prompt too long or empty: tokens=%d ctx=%d", n, h->n_ctx);
+        LOGI("refused: tokens=%d max_tokens=%d ctx=%d (%s)", n, max_tokens, h->n_ctx,
+             n <= 0 ? "empty prompt" : "prompt plus reply does not fit the context");
         (*env)->ReleaseStringUTFChars(env, prompt, text);
         return NULL;
     }
@@ -169,7 +185,7 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
     for (int i = keep; i < n; i += h->n_batch) {
         int cnt = n - i < h->n_batch ? n - i : h->n_batch;
         if (llama_decode(h->ctx, llama_batch_get_one(toks + i, cnt)) != 0) {
-            LOGI("prompt decode failed");
+            LOGI("refused: prompt decode failed at token %d of %d (ctx=%d)", i, n, h->n_ctx);
             free(toks);
             return NULL;
         }
@@ -209,7 +225,7 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
 
     struct llama_sampler *smpl = nova_sampler(temperature, top_p, top_k, repeat_penalty, repeat_last_n,
                                               seed, llama_vocab_n_tokens(h->vocab));
-    if (smpl == NULL) { free(toks); return NULL; }
+    if (smpl == NULL) { LOGI("refused: sampler allocation failed"); free(toks); return NULL; }
     /* The tail of the prompt is part of what the model has just said, so the repetition penalty has
        to see it. Accepted here, before the first draw, exactly once. */
     if (repeat_penalty > 1.0f && repeat_last_n > 0) {
@@ -220,7 +236,7 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
 
     size_t cap = (size_t) max_tokens * 16 + 64;
     char *out = (char *) malloc(cap);
-    if (out == NULL) { llama_sampler_free(smpl); return NULL; }
+    if (out == NULL) { LOGI("refused: output buffer allocation failed"); llama_sampler_free(smpl); return NULL; }
     size_t len = 0;
     for (int i = 0; i < max_tokens; i++) {
         llama_token tok = llama_sampler_sample(smpl, h->ctx, -1);
@@ -251,6 +267,7 @@ Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate(JNIEnv *env, jclass c
         if (stopped) break;
     }
     llama_sampler_free(smpl);
+    LOGI("generated %d bytes from %d prompt tokens (ctx=%d, max_tokens=%d)", (int) len, n, h->n_ctx, max_tokens);
 
     jbyteArray arr = (*env)->NewByteArray(env, (jsize) len);
     if (arr != NULL && len > 0) (*env)->SetByteArrayRegion(env, arr, 0, (jsize) len, (const jbyte *) out);

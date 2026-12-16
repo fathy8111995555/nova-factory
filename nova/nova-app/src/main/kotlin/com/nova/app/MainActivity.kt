@@ -233,14 +233,21 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(controller.status) { appState.set(controller.status) }
 
                 val waiting = install
-                if (reopen || access.showsPermissions(accessDone)) {
+                val onPage = reopen || access.showsPermissions(accessDone)
+                /* Opening the page reads the microphone from the phone itself. Without this the card
+                   said «لسه ما اتطلبش» while Android had already granted it, because the only thing
+                   that ever set the state was this app's own request. */
+                LaunchedEffect(onPage) {
+                    if (onPage) {
+                        micObserved()
+                        askNotifications()
+                    }
+                }
+                if (onPage) {
                     AccessScreen(
                         snapshot = access,
-                        firstRun = !prefs.getBoolean("access_done", false),
-                        onPair = {
-                            askNotifications()
-                            shizuku.openPairing()
-                        },
+                        firstRun = !prefs.getBoolean("access_done", false) && !reopen,
+                        onPair = { shizuku.openManager() },
                         onAsk = {
                             askNotifications()
                             shizuku.askGrant()
@@ -271,12 +278,9 @@ class MainActivity : ComponentActivity() {
                                 ),
                             )
                         },
-                        onDone = {
-                            accessState.send(AccessEvent.Skip)
-                            prefs.edit().putBoolean("access_done", true).apply()
-                            accessDone = true
-                            reopen = false
-                        },
+                        /* «رجوع»: the decision already stands, so this closes the page and does not
+                           write it again. «مش عايز» is the decision, and it is the only one. */
+                        onDone = { reopen = false },
                     )
                 } else if (waiting != null) {
                     ModelInstallScreen(
@@ -430,8 +434,17 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        /* Coming back from Shizuku's own pairing screen: read the phone again, do not guess. */
+        /* Coming back from Shizuku's own app or from the system settings: read the phone again,
+           both permissions, and do not guess either of them. */
         if (::shizuku.isInitialized) shizuku.probe()
+        micObserved()
+    }
+
+    /** The microphone's real answer, taken from the permission itself. */
+    private fun micObserved() {
+        val granted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        val permanent = !granted && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+        accessState.send(AccessEvent.MicObserved(granted, permanent))
     }
 
     override fun onDestroy() {

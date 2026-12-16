@@ -19,6 +19,9 @@ internal object LlamaNative {
 
     external fun nativeFree(ptr: Long)
 
+    /** The model's own tokenizer, so the prompt budget is measured in tokens and not in characters. */
+    external fun nativeCountTokens(ptr: Long, text: String): Int
+
     external fun nativeGenerate(
         ptr: Long,
         prompt: String,

@@ -15,13 +15,36 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class LlamaCppEngine(
     private val loadLibrary: () -> Unit,
-    private val nCtx: Int = 4096,
+    private val nCtx: Int = PromptBudget.DEFAULT_CONTEXT,
     private val threads: Int = 4
 ) : InferenceEngine {
 
     private val lock = Any()
     private var handle = 0L
     private var libraryError: String? = null
+
+    /** The last prompt measured by the model's own tokenizer. Read by diagnostics, never guessed. */
+    @Volatile
+    var lastPromptTokens: Int = 0
+        private set
+
+    /** The reply room the last call was given, in tokens. */
+    @Volatile
+    var lastMaxTokens: Int = 0
+        private set
+
+    override fun contextSize(): Int = nCtx
+
+    override fun countTokens(text: String): Int? {
+        val h = synchronized(lock) { handle }
+        if (h == 0L) return null
+        return try {
+            LlamaNative.nativeCountTokens(h, text).takeIf { it >= 0 }
+        } catch (t: Throwable) {
+            /* An old library without the symbol falls back to the byte ceiling, never to a guess. */
+            null
+        }
+    }
 
     override fun load(modelPath: String): LoadResult {
         synchronized(lock) {
@@ -47,24 +70,30 @@ class LlamaCppEngine(
 
     override fun generate(request: GenerateRequest, onEvent: (TokenEvent) -> Unit): Generation {
         val cancelled = AtomicBoolean(false)
-        /* The native layer answers a prompt that does not fit with a null array, which reaches the
-           screen as "returned null" and tells nobody anything. Refuse here, in words. */
-        if (request.prompt.length > MAX_PROMPT_CHARS) {
-            onEvent(
-                TokenEvent.Error(
-                    "prompt_too_long",
-                    "السؤال مع المقاطع أطول من سعة الموديل. قلّل السؤال أو اقفل «الإجابة من الكتب».",
-                ),
-            )
-            return object : Generation {
-                override fun cancel() = Unit
-            }
-        }
         val h = synchronized(lock) { handle }
         if (h == 0L) {
             onEvent(TokenEvent.Error(code = "not_loaded", cause = libraryError ?: "call load() before generate()"))
             return object : Generation {
                 override fun cancel() { cancelled.set(true) }
+            }
+        }
+        /* The native layer refuses a prompt whose tokens plus the reply do not fit, and answers a
+           refusal with a null array - "returned null" and nothing else. Measure here, in tokens,
+           and say what did not fit instead of letting the native layer fail silently. */
+        val measured = countTokens(request.prompt) ?: PromptBudget.ceiling(request.prompt)
+        lastPromptTokens = measured
+        lastMaxTokens = request.maxTokens
+        val room = PromptBudget.room(nCtx)
+        if (measured > room || measured + request.maxTokens >= nCtx) {
+            onEvent(
+                TokenEvent.Error(
+                    "prompt_too_long",
+                    "البرومبت ${measured} توكن والمتاح ${room} (سياق $nCtx، رد ${request.maxTokens}). " +
+                        "قلّل السؤال أو اقفل «الإجابة من الكتب».",
+                ),
+            )
+            return object : Generation {
+                override fun cancel() = Unit
             }
         }
         val worker = Runnable {
@@ -82,7 +111,16 @@ class LlamaCppEngine(
             }
             if (cancelled.get()) return@Runnable
             if (bytes == null) {
-                onEvent(TokenEvent.Error(code = "empty_reply", cause = "nativeGenerate returned null"))
+                /* The native side has already logged why (prompt too long, decode failed, a null
+                   allocation). Carry its reason and the measured numbers into the error, so the
+                   screen and the device test print something a person can act on. */
+                onEvent(
+                    TokenEvent.Error(
+                        code = "empty_reply",
+                        cause = "nativeGenerate returned null (prompt_tokens=$measured, " +
+                            "max_tokens=${request.maxTokens}, ctx=$nCtx)",
+                    ),
+                )
                 return@Runnable
             }
             val text = String(bytes, Charsets.UTF_8)
@@ -115,7 +153,5 @@ class LlamaCppEngine(
 
     companion object {
         const val ENGINE = "llama.cpp"
-        /** Conservative for a 4096-token context with room to answer: Arabic runs ~2 chars a token. */
-        private const val MAX_PROMPT_CHARS = 6_000
     }
 }

@@ -21,7 +21,13 @@ android {
         applicationId = "com.builder.htmlapp.nova2"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt() ?: 1104103131
+        /* One build, one number. It was a constant (1104103130) and every build carried it, so the
+           phone saw builds 304 and 305 as the same version and an install over the old APK had
+           nothing to compare. The workflow's own run number makes it grow by one per build, and the
+           report step reads it back out of the signed APK. */
+        versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt()
+            ?: System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { 1_104_110_000 + it }
+            ?: 1_104_103_132
         versionName = "2.1.0"
         /* One ABI: his phone is arm64-v8a, and the voice engine ships four. The other three would
            add about 45 MB of native libraries nobody runs. */

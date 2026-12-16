@@ -85,10 +85,31 @@ class AccessModelTest {
     }
 
     @Test
-    fun pairingHandsOverToShizukuWithoutClaimingSuccess() {
-        val s = AccessSnapshot().next(AccessEvent.Probed(true, false, false)).next(AccessEvent.PairingOpened)
+    fun openingShizukuHandsOverWithoutClaimingAPairingHappened() {
+        val s = AccessSnapshot().next(AccessEvent.Probed(true, false, false)).next(AccessEvent.ManagerOpened)
         assertEquals(ShizukuState.STOPPED, state(s))
         assertFalse(s.entered)
+    }
+
+    /**
+     * The microphone card reads the phone, not this app's own history: a grant that happened in the
+     * system dialog or in Settings shows as granted, a revoked one stops showing as granted, and a
+     * permission nobody has asked for is not turned into a refusal.
+     */
+    @Test
+    fun theMicrophoneIsReadFromThePhoneAndNotFromThisAppsOwnRequest() {
+        val grantedElsewhere = AccessSnapshot(mic = MicState.NOT_ASKED)
+            .next(AccessEvent.MicObserved(granted = true, permanent = false))
+        assertEquals(MicState.GRANTED, mic(grantedElsewhere))
+
+        val revoked = AccessSnapshot(mic = MicState.GRANTED, micSeconds = 2)
+            .next(AccessEvent.MicObserved(granted = false, permanent = false))
+        assertEquals(MicState.DENIED, mic(revoked))
+        assertNull(revoked.micSeconds)
+
+        val neverAsked = AccessSnapshot(mic = MicState.NOT_ASKED)
+            .next(AccessEvent.MicObserved(granted = false, permanent = true))
+        assertEquals("إذن ما اتطلبش مش رفض", MicState.NOT_ASKED, mic(neverAsked))
     }
 
     @Test
@@ -104,15 +125,33 @@ class AccessModelTest {
     fun aFinishedRecordingIsTheMicrophoneWorking() {
         val s = AccessSnapshot(mic = MicState.GRANTED).next(AccessEvent.MicRecorded(2))
         assertEquals(2, s.micSeconds ?: -1)
-        assertNull(s.micIssue)
+        assertNull(s.micFailure)
     }
 
     @Test
     fun aFailedRecordingClearsTheClaimAndKeepsTheReason() {
         val s = AccessSnapshot(mic = MicState.GRANTED, micSeconds = 2)
-            .next(AccessEvent.MicStopped("التسجيل فشل: IllegalStateException"))
+            .next(AccessEvent.MicStopped(MicFailure.UNKNOWN))
         assertNull(s.micSeconds)
-        assertEquals("التسجيل فشل: IllegalStateException", s.micIssue)
+        assertEquals(MicFailure.UNKNOWN, s.micFailure)
+    }
+
+    /** The page talks to a person: no class name, no English machine words, just what happened. */
+    @Test
+    fun aRecordingFailureNeverShowsTheMachineNameToThePerson() {
+        val s = AccessSnapshot(mic = MicState.GRANTED, micSeconds = 2)
+            .next(AccessEvent.MicStopped(MicFailure.UNKNOWN))
+        val shown = s.micFailure?.text ?: ""
+        assertTrue("مفيش رسالة", shown.isNotBlank())
+        assertTrue("الرسالة فيها حروف لاتينية: $shown", shown.none { it in 'A'..'Z' || it in 'a'..'z' })
+        assertTrue("الرسالة مش عربية: $shown", shown.any { it in '\u0600'..'\u06FF' })
+        assertTrue("الرسالة مش بتقول إيه اللي حصل: $shown", shown.contains("التسجيل"))
+        MicFailure.values().forEach { failure ->
+            assertTrue(
+                "الرسالة فيها حروف لاتينية: ${failure.text}",
+                failure.text.none { it in 'A'..'Z' || it in 'a'..'z' },
+            )
+        }
     }
 
     /**
@@ -125,7 +164,6 @@ class AccessModelTest {
         val refused = AccessSnapshot(
             shizuku = ShizukuState.MISSING,
             mic = MicState.BLOCKED,
-            micIssue = "المايك مرفوض نهائيًا",
         ).next(AccessEvent.Skip)
 
         assertTrue(refused.entered)
