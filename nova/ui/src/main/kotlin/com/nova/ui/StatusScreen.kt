@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -26,7 +27,7 @@ import com.nova.core.StatusLine
  * disagree with the holder, which is the point of the whole layout.
  */
 @Composable
-fun StatusScreen(status: NovaStatus, answer: String? = null) {
+fun StatusScreen(status: NovaStatus, answer: String? = null, onPickModel: (() -> Unit)? = null) {
     val line = Diagnostic.line(status)
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF07080B)) {
@@ -51,6 +52,12 @@ fun StatusScreen(status: NovaStatus, answer: String? = null) {
                 }
                 /* The reply is the answer itself, not a status: it goes under the line, in the
                    reading colour, and it is the only thing on this screen that came from the model. */
+                /* The picker is a visible choice, never hidden behaviour: he decides which model
+                   the app uses, and the app says what it did with it. */
+                onPickModel?.let {
+                    Spacer(Modifier.height(26.dp))
+                    Button(onClick = it) { Text("اختار موديل .gguf") }
+                }
                 answer?.takeIf { it.isNotBlank() }?.let {
                     Spacer(Modifier.height(22.dp))
                     Text(it, color = Color(0xFFEDEFF5), fontSize = 15.sp, textAlign = TextAlign.Center)
