@@ -2,262 +2,291 @@ name: nova-stage2-draft
 
 # Run the named test, sign arm64, and stage only in a verified owner-only draft.
 on:
-  workflow_dispatch:
-  push:
-    branches: ["compose"]
-    paths:
-      - ".github/workflows/nova-stage2-draft.yml"
+ workflow_dispatch:
+ push:
+ branches: ["compose"]
+ paths:
+ - ".github/workflows/nova-stage2-draft.yml"
 
 permissions:
-  contents: read
+ contents: read
 
 jobs:
-  opens:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
+ opens:
+ runs-on: ubuntu-latest
+ timeout-minutes: 40
+ steps:
+ - uses: actions/checkout@v6
+ with:
+ persist-credentials: false
 
-      - name: Apply the staged voice source to this checkout only
-        run: |
-          printf '%s  %s\n' de218de5fc1e14bf9325627772f2524b4c51247c20e10e4907da961f1f47c1e3 nova/offline-voice-stage2.patch | sha256sum -c -
-          git apply --exclude='.github/workflows/*' nova/offline-voice-stage2.patch
-          # x86_64 emulator only: use the throwaway debug key on the unshrunk release variant.
-          sed -i '/^android {/a\    testBuildType = "release"' nova/nova-app/build.gradle.kts
-          sed -i 's/signingConfig = signingConfigs.findByName("release")/signingConfig = signingConfigs.getByName("debug")/' nova/nova-app/build.gradle.kts
-          grep -F 'isMinifyEnabled = false' nova/nova-app/build.gradle.kts
+ - name: Apply the staged voice source to this checkout only
+ run: |
+ printf '%s %s\n' de218de5fc1e14bf9325627772f2524b4c51247c20e10e4907da961f1f47c1e3 nova/offline-voice-stage2.patch | sha256sum -c -
+ git apply --exclude='.github/workflows/*' nova/offline-voice-stage2.patch
+ # x86_64 emulator only: use the throwaway debug key on the unshrunk release variant.
+ sed -i '/^android {/a\ testBuildType = "release"' nova/nova-app/build.gradle.kts
+ sed -i 's/signingConfig = signingConfigs.findByName("release")/signingConfig = signingConfigs.getByName("debug")/' nova/nova-app/build.gradle.kts
+ grep -F 'isMinifyEnabled = false' nova/nova-app/build.gradle.kts
 
-      # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
-      # no network at all. Its digest is checked here, so a changed or truncated download fails the
-      # build instead of shipping a voice that cannot speak.
-      - name: Voice model
-        run: |
-          set -euo pipefail
-          mkdir -p nova/nova-app/src/main/assets
-          ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
-          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
-          test -s "$ASSET"
-          echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
-          ls -l "$ASSET"
+ # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
+ # no network at all. Its digest is checked here, so a changed or truncated download fails the
+ # build instead of shipping a voice that cannot speak.
+ - name: Voice model
+ run: |
+ set -euo pipefail
+ mkdir -p nova/nova-app/src/main/assets
+ ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+ curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+ test -s "$ASSET"
+ echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64 $ASSET" | sha256sum -c -
+ ls -l "$ASSET"
 
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
+ # The model ships inside the APK, so the first launch is a chat and not a setup screen.
+ # A size floor catches a truncated or HTML-error download here, not on his phone.
+ - name: The model that ships in the app
+ run: |
+ set -euo pipefail
+ mkdir -p nova/nova-app/src/main/assets
+ MODEL=nova/nova-app/src/main/assets/model.gguf
+ curl -fsSL -o "$MODEL" "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+ BYTES=$(stat -c '%s' "$MODEL")
+ echo "model bytes: $BYTES"
+ echo "model sha256: $(sha256sum "$MODEL" | cut -d' ' -f1)"
+ test "$BYTES" -gt 300000000
+ ls -l "$MODEL"
 
-      - name: Android SDK
-        run: |
-          set -euo pipefail
-          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
-          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
-          export PATH="$SDKMAN:$PATH"
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358" "system-images;android-30;default;x86_64" "emulator" "platform-tools"
+ - uses: actions/setup-java@v5
+ with:
+ distribution: temurin
+ java-version: "17"
 
-      - name: Compile the separate offline phonemizer
-        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh x86_64
+ - name: Android SDK
+ run: |
+ set -euo pipefail
+ SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+ if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+ export PATH="$SDKMAN:$PATH"
+ yes | sdkmanager --licenses > /dev/null || true
+ sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358" "system-images;android-30;default;x86_64" "emulator" "platform-tools"
 
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "9.9.3"
-          cache-read-only: true
+ - name: Compile the separate offline phonemizer
+ run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh x86_64
 
-      # The launcher icon is injected by the build workflow, not committed, so a debug build fails
-      # at processDebugResources without it. Same step here, so the gate tests the app, not the gap.
-      - name: App icon from main
-        run: |
-          set -euo pipefail
-          mkdir -p nova/nova-app/src/main/res/mipmap-xxxhdpi
-          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" -o nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          test -s nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+ - uses: gradle/actions/setup-gradle@v6
+ with:
+ gradle-version: "9.9.3"
+ cache-read-only: true
 
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
+ # The launcher icon is injected by the build workflow, not committed, so a debug build fails
+ # at processDebugResources without it. Same step here, so the gate tests the app, not the gap.
+ - name: App icon from main
+ run: |
+ set -euo pipefail
+ mkdir -p nova/nova-app/src/main/res/mipmap-xxxhdpi
+ curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" -o nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+ test -s nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
-      - name: Require the named Android voice test to run
-        run: |
-          cat > nova/run-offline-voice-test.sh <<'SCRIPT'
-          set -euo pipefail
-          gradle -p nova :app:assembleRelease :app:assembleReleaseAndroidTest --max-workers=2
-          adb install -r nova/nova-app/build/outputs/apk/release/app-release.apk
-          adb install -r nova/nova-app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
-          adb logcat -c
-          adb shell pm list instrumentation
-          set +e
-          adb shell am instrument -w -r -e class com.nova.app.OfflineVoiceTest \
-            com.builder.htmlapp.nova2.test/androidx.test.runner.AndroidJUnitRunner | tee voice-instrumentation.txt
-          set -e
-          tr -d '\r' < voice-instrumentation.txt > voice-instrumentation-clean.txt
-          if ! grep -Fx 'INSTRUMENTATION_STATUS: test=mixedTextRunsThePackagedProcessAndBothVoicesPlay' voice-instrumentation-clean.txt ||
-             ! grep -Fx 'OK (1 test)' voice-instrumentation-clean.txt; then
-            adb logcat -b crash -d -t 160
-            adb logcat -d -t 320 -s AndroidRuntime:E TestRunner:D TestExecutor:D linker:E ActivityManager:I art:E
-            exit 1
-          fi
-          SCRIPT
+ - name: Enable KVM
+ run: |
+ echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+ sudo udevadm control --reload-rules
+ sudo udevadm trigger --name-match=kvm
 
-      - name: The app opens and speaks on a real Android runtime
-        env:
-          NOVA_VOICE_TEST_ABI: x86_64
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 30
-          target: default
-          arch: x86_64
-          disable-animations: true
-          script: bash nova/run-offline-voice-test.sh
+ - name: Require the named Android voice test to run
+ run: |
+ cat > nova/run-offline-voice-test.sh <<'SCRIPT'
+ set -euo pipefail
+ gradle -p nova :app:assembleRelease :app:assembleReleaseAndroidTest --max-workers=2
+ adb install -r nova/nova-app/build/outputs/apk/release/app-release.apk
+ adb install -r nova/nova-app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
+ adb logcat -c
+ adb shell pm list instrumentation
+ set +e
+ adb shell am instrument -w -r -e class com.nova.app.OfflineVoiceTest \
+ com.builder.htmlapp.nova2.test/androidx.test.runner.AndroidJUnitRunner | tee voice-instrumentation.txt
+ set -e
+ tr -d '\r' < voice-instrumentation.txt > voice-instrumentation-clean.txt
+ if ! grep -Fx 'INSTRUMENTATION_STATUS: test=mixedTextRunsThePackagedProcessAndBothVoicesPlay' voice-instrumentation-clean.txt ||
+ ! grep -Fx 'OK (1 test)' voice-instrumentation-clean.txt; then
+ adb logcat -b crash -d -t 160
+ adb logcat -d -t 320 -s AndroidRuntime:E TestRunner:D TestExecutor:D linker:E ActivityManager:I art:E
+ exit 1
+ fi
+ SCRIPT
 
-  sign_and_hold_draft:
-    needs: opens
-    if: github.ref == 'refs/heads/compose' && github.repository == 'fathy8111995555/nova-factory'
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
+ - name: The app opens and speaks on a real Android runtime
+ env:
+ NOVA_VOICE_TEST_ABI: x86_64
+ uses: reactivecircus/android-emulator-runner@v2
+ with:
+ api-level: 30
+ target: default
+ arch: x86_64
+ disable-animations: true
+ script: bash nova/run-offline-voice-test.sh
 
-      - name: Apply the staged voice source to this checkout only
-        run: |
-          printf '%s  %s\n' de218de5fc1e14bf9325627772f2524b4c51247c20e10e4907da961f1f47c1e3 nova/offline-voice-stage2.patch | sha256sum -c -
-          git apply --exclude='.github/workflows/*' nova/offline-voice-stage2.patch
-      # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
-      # no network at all. Its digest is checked here, so a changed or truncated download fails the
-      # build instead of shipping a voice that cannot speak.
-      - name: Voice model
-        run: |
-          set -euo pipefail
-          mkdir -p nova/nova-app/src/main/assets
-          ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
-          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
-          test -s "$ASSET"
-          echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
-          ls -l "$ASSET"
+ sign_and_hold_draft:
+ needs: opens
+ if: github.ref == 'refs/heads/compose' && github.repository == 'fathy8111995555/nova-factory'
+ runs-on: ubuntu-latest
+ timeout-minutes: 40
+ permissions:
+ contents: write
+ steps:
+ - uses: actions/checkout@v6
+ with:
+ persist-credentials: false
 
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
+ - name: Apply the staged voice source to this checkout only
+ run: |
+ printf '%s %s\n' de218de5fc1e14bf9325627772f2524b4c51247c20e10e4907da961f1f47c1e3 nova/offline-voice-stage2.patch | sha256sum -c -
+ git apply --exclude='.github/workflows/*' nova/offline-voice-stage2.patch
+ # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
+ # no network at all. Its digest is checked here, so a changed or truncated download fails the
+ # build instead of shipping a voice that cannot speak.
+ - name: Voice model
+ run: |
+ set -euo pipefail
+ mkdir -p nova/nova-app/src/main/assets
+ ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+ curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+ test -s "$ASSET"
+ echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64 $ASSET" | sha256sum -c -
+ ls -l "$ASSET"
 
-      - name: Android SDK
-        run: |
-          set -euo pipefail
-          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
-          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
-          export PATH="$SDKMAN:$PATH"
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358"
+ # The model ships inside the APK, so the first launch is a chat and not a setup screen.
+ # A size floor catches a truncated or HTML-error download here, not on his phone.
+ - name: The model that ships in the app
+ run: |
+ set -euo pipefail
+ mkdir -p nova/nova-app/src/main/assets
+ MODEL=nova/nova-app/src/main/assets/model.gguf
+ curl -fsSL -o "$MODEL" "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+ BYTES=$(stat -c '%s' "$MODEL")
+ echo "model bytes: $BYTES"
+ echo "model sha256: $(sha256sum "$MODEL" | cut -d' ' -f1)"
+ test "$BYTES" -gt 300000000
+ ls -l "$MODEL"
 
-      - name: Compile the separate offline phonemizer
-        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh arm64-v8a
+ - uses: actions/setup-java@v5
+ with:
+ distribution: temurin
+ java-version: "17"
 
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-version: "9.9.3"
-          cache-read-only: true
+ - name: Android SDK
+ run: |
+ set -euo pipefail
+ SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+ if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+ export PATH="$SDKMAN:$PATH"
+ yes | sdkmanager --licenses > /dev/null || true
+ sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358"
 
-      # The launcher icon is injected by the build workflow, not committed, so a debug build fails
-      # at processDebugResources without it. Same step here, so the gate tests the app, not the gap.
-      - name: Sign and verify the exact arm64 release
-        env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          set -euo pipefail
-          umask 077
-          export NOVA_KEYSTORE="$RUNNER_TEMP/nova-release.jks"
-          trap 'rm -f -- "$NOVA_KEYSTORE"' EXIT
-          printf '%s' "$KEYSTORE_B64" | base64 -d > "$NOVA_KEYSTORE"
-          test -s "$NOVA_KEYSTORE"
-          unset KEYSTORE_B64
-          set -euo pipefail
-          : "${ANDROID_HOME:?Android SDK required}"
-          : "${NOVA_KEYSTORE:?Existing production keystore required}"
-          : "${KEYSTORE_PASSWORD:?Existing production keystore password required}"
-          : "${KEY_ALIAS:?Production signing alias required}"
-          : "${KEY_PASSWORD:?Existing production signing password required}"
-          if [[ ${NOVA_VOICE_TEST_ABI:-} != '' ]]; then echo 'Expected production arm64, not an emulator override'; exit 1; fi
-          gradle -p nova index plan checkPlan checkBatch :core:test :engine:test :ui:testDebugUnitTest checkDeps checkNoErrorFields :ui:lintRelease :app:lintRelease :app:assembleRelease
-          apk=nova/nova-app/build/outputs/apk/release/app-release.apk
-          test -s "$apk"
-          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk"
-          listing=$(mktemp)
-          trap 'rm -f -- "$listing" "$NOVA_KEYSTORE"' EXIT
-          unzip -Z1 "$apk" > "$listing"
-          for entry in assets/licenses/VOICE-NOTICE.txt assets/licenses/TINY-VOCA-LICENSE.txt assets/arz-data/COPYING assets/arz-data/arz_dict assets/arz-data/en_dict assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv lib/arm64-v8a/libnova_arz.so lib/arm64-v8a/libnova_llama.so; do
-            grep -Fx "$entry" "$listing"
-          done
-          if grep '^lib/' "$listing" | grep -v '^lib/arm64-v8a/'; then echo 'Non-arm64 native libraries in release'; exit 1; fi
-          printf 'APK bytes: '
-          stat -c '%s' "$apk"
-          sha256sum "$apk"
+ - name: Compile the separate offline phonemizer
+ run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh arm64-v8a
 
-      - name: Verify ACL and anonymous access, then upload to draft only
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          repo="$GITHUB_REPOSITORY"
-          test "$repo" = fathy8111995555/nova-factory
-          owner=$(gh api "repos/$repo" --jq .owner.login)
-          test "$owner" = fathy8111995555
-          # The draft's audience must not extend beyond the repository owner.
-          gh api --paginate --slurp "repos/$repo/collaborators?affiliation=all&per_page=100" > "$RUNNER_TEMP/stage2-writers.json"
-          jq -e --arg owner "$owner" 'type == "array" and (length > 0) and all(.[]; (type == "array") and all(.[]; .login == $owner))' "$RUNNER_TEMP/stage2-writers.json"
-          gh api --paginate --slurp "repos/$repo/releases?per_page=100" > "$RUNNER_TEMP/stage2-existing.json"
-          jq -e 'all(.[][]; .tag_name != "stage2")' "$RUNNER_TEMP/stage2-existing.json"
-          gh api --paginate --slurp "repos/$repo/tags?per_page=100" > "$RUNNER_TEMP/stage2-tags.json"
-          jq -e 'all(.[][]; .name != "stage2")' "$RUNNER_TEMP/stage2-tags.json"
-          apk=nova/nova-app/build/outputs/apk/release/app-release.apk
-          size=$(stat -c '%s' "$apk")
-          digest=$(sha256sum "$apk" | cut -d ' ' -f1)
-          cp "$apk" "$RUNNER_TEMP/nova-stage2-arm64.apk"
-          notes="$RUNNER_TEMP/stage2-notes.md"
-          cat > "$notes" <<'NOTES'
-          اختار صوت مصري رجالي أو نسائي. تقدر تكتب كلام وتسمعه أو تخلي نوفا تقرا الرد. الموديل وأداة النطق جوّه التطبيق ومفيش تنزيل للصوت.
+ - uses: gradle/actions/setup-gradle@v6
+ with:
+ gradle-version: "9.9.3"
+ cache-read-only: true
 
-          اختبار أندرويد عدّى للصوتين على محاكي x86_64. نسخة arm64-v8a اتبنت واتوقّعت، لكن لسه ما اتشغّلتش على جهاز arm64. أول تشغيل على تليفونك هو الاختبار الحقيقي.
+ # The launcher icon is injected by the build workflow, not committed, so a debug build fails
+ # at processDebugResources without it. Same step here, so the gate tests the app, not the gap.
+ - name: Sign and verify the exact arm64 release
+ env:
+ KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+ KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+ KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+ KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+ run: |
+ set -euo pipefail
+ umask 077
+ export NOVA_KEYSTORE="$RUNNER_TEMP/nova-release.jks"
+ trap 'rm -f -- "$NOVA_KEYSTORE"' EXIT
+ printf '%s' "$KEYSTORE_B64" | base64 -d > "$NOVA_KEYSTORE"
+ test -s "$NOVA_KEYSTORE"
+ unset KEYSTORE_B64
+ set -euo pipefail
+ : "${ANDROID_HOME:?Android SDK required}"
+ : "${NOVA_KEYSTORE:?Existing production keystore required}"
+ : "${KEYSTORE_PASSWORD:?Existing production keystore password required}"
+ : "${KEY_ALIAS:?Production signing alias required}"
+ : "${KEY_PASSWORD:?Existing production signing password required}"
+ if [[ ${NOVA_VOICE_TEST_ABI:-} != '' ]]; then echo 'Expected production arm64, not an emulator override'; exit 1; fi
+ gradle -p nova index plan checkPlan checkBatch :core:test :engine:test :ui:testDebugUnitTest checkDeps checkNoErrorFields :ui:lintRelease :app:lintRelease :app:assembleRelease
+ apk=nova/nova-app/build/outputs/apk/release/app-release.apk
+ test -s "$apk"
+ "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose --print-certs "$apk"
+ listing=$(mktemp)
+ trap 'rm -f -- "$listing" "$NOVA_KEYSTORE"' EXIT
+ unzip -Z1 "$apk" > "$listing"
+ for entry in assets/licenses/VOICE-NOTICE.txt assets/licenses/TINY-VOCA-LICENSE.txt assets/arz-data/COPYING assets/arz-data/arz_dict assets/arz-data/en_dict assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/model.gguf lib/arm64-v8a/libnova_arz.so lib/arm64-v8a/libnova_llama.so; do
+ grep -Fx "$entry" "$listing"
+ done
+ if grep '^lib/' "$listing" | grep -v '^lib/arm64-v8a/'; then echo 'Non-arm64 native libraries in release'; exit 1; fi
+ printf 'APK bytes: '
+ stat -c '%s' "$apk"
+ sha256sum "$apk"
 
-          Tiny Voca Neural Egyptian Code-Switching من oddadmix برخصة Apache-2.0. التطبيق بيشغّل eSpeak NG arz كبرنامج منفصل تحت GPLv3. نصوص الرخص جوّه التطبيق. توثيق الفرع بينسب جزء من مصادر القاموس لـ WikiPron/Wiktionary؛ ده النسب المكتوب في التوثيق، مش مراجعة مستقلة لكل مدخل. مجموعة التدريب المنفصلة مش جوّه التطبيق.
+ - name: Verify ACL and anonymous access, then upload to draft only
+ env:
+ GH_TOKEN: ${{ github.token }}
+ run: |
+ set -euo pipefail
+ repo="$GITHUB_REPOSITORY"
+ test "$repo" = fathy8111995555/nova-factory
+ owner=$(gh api "repos/$repo" --jq .owner.login)
+ test "$owner" = fathy8111995555
+ # The draft's audience must not extend beyond the repository owner.
+ gh api --paginate --slurp "repos/$repo/collaborators?affiliation=all&per_page=100" > "$RUNNER_TEMP/stage2-writers.json"
+ jq -e --arg owner "$owner" 'type == "array" and (length > 0) and all(.[]; (type == "array") and all(.[]; .login == $owner))' "$RUNNER_TEMP/stage2-writers.json"
+ gh api --paginate --slurp "repos/$repo/releases?per_page=100" > "$RUNNER_TEMP/stage2-existing.json"
+ jq -e 'all(.[][]; .tag_name != "stage2")' "$RUNNER_TEMP/stage2-existing.json"
+ gh api --paginate --slurp "repos/$repo/tags?per_page=100" > "$RUNNER_TEMP/stage2-tags.json"
+ jq -e 'all(.[][]; .name != "stage2")' "$RUNNER_TEMP/stage2-tags.json"
+ apk=nova/nova-app/build/outputs/apk/release/app-release.apk
+ size=$(stat -c '%s' "$apk")
+ digest=$(sha256sum "$apk" | cut -d ' ' -f1)
+ cp "$apk" "$RUNNER_TEMP/nova-stage2-arm64.apk"
+ notes="$RUNNER_TEMP/stage2-notes.md"
+ cat > "$notes" <<'NOTES'
+ اختار صوت مصري رجالي أو نسائي. تقدر تكتب كلام وتسمعه أو تخلي نوفا تقرا الرد. الموديل وأداة النطق جوّه التطبيق ومفيش تنزيل للصوت.
 
-          [المصدر المثبّت لأداة النطق](https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/blob/608ae27657690b44f18559a44f68b743e7c5604e/espeak-ng-arz.tar.gz)
-          NOTES
-          printf '\nالحجم: %s بايت. SHA-256: `%s`.\n' "$size" "$digest" >> "$notes"
-          printf '\nحزمة الكود وتعليمات بناء الأداة موجودة في `nova/offline-voice-stage2.patch` عند commit `%s`.\n' "$GITHUB_SHA" >> "$notes"
-          jq -n --arg target "$GITHUB_SHA" --rawfile body "$notes" '{tag_name:"stage2",target_commitish:$target,name:"Nova stage2 | الصوت المصري من غير إنترنت",body:$body,draft:true,prerelease:false}' > "$RUNNER_TEMP/stage2-request.json"
-          gh api --method POST "repos/$repo/releases" --input "$RUNNER_TEMP/stage2-request.json" > "$RUNNER_TEMP/stage2-draft.json"
-          draft="$RUNNER_TEMP/stage2-draft.json"
-          jq -e '.draft == true and .published_at == null and .tag_name == "stage2"' "$draft"
-          release_id=$(jq -er .id "$draft")
-          upload=$(jq -er '.upload_url | split("{")[0]' "$draft")
-          test "$upload" = "https://uploads.github.com/repos/$repo/releases/$release_id/assets"
-          test -n "$release_id"
-          printf 'draft access probe (contains no release content)\n' > "$RUNNER_TEMP/draft-access-probe.txt"
-          gh api --method POST "$upload?name=draft-access-probe.txt" -H 'Content-Type: text/plain' --input "$RUNNER_TEMP/draft-access-probe.txt" > "$RUNNER_TEMP/draft-access-probe.json"
-          probe_id=$(jq -er .id "$RUNNER_TEMP/draft-access-probe.json")
-          probe_url=$(jq -er .browser_download_url "$RUNNER_TEMP/draft-access-probe.json")
-          case "$probe_url" in "https://github.com/$repo/releases/download/"*) ;; *) exit 1 ;; esac
-          check_denied() {
-            local code
-            code=$(curl --silent --show-error --max-time 20 --output "$RUNNER_TEMP/draft-anon-test" --write-out '%{http_code}' "$@")
-            case "$code" in 401|403|404) printf 'Signed-out access denied (%s)\n' "$code" ;; *) printf 'Unexpected response (%s). Not uploading APK.\n' "$code"; return 1 ;; esac
-          }
-          if ! check_denied "$probe_url" || ! check_denied -H 'Accept: application/octet-stream' "https://api.github.com/repos/$repo/releases/assets/$probe_id"; then
-            gh api --method DELETE "repos/$repo/releases/assets/$probe_id"
-            gh api --method DELETE "repos/$repo/releases/$release_id"
-            exit 1
-          fi
-          gh api --method DELETE "repos/$repo/releases/assets/$probe_id"
-          gh api "repos/$repo/releases/$release_id" --jq '.draft and (.published_at == null)' | grep -Fx true
-          gh api --method POST "$upload?name=nova-stage2-arm64.apk" -H 'Content-Type: application/vnd.android.package-archive' --input "$RUNNER_TEMP/nova-stage2-arm64.apk" > "$RUNNER_TEMP/stage2-asset.json"
-          jq -e --arg digest "sha256:$digest" --argjson size "$size" '.state == "uploaded" and .size == $size and .digest == $digest' "$RUNNER_TEMP/stage2-asset.json"
-          gh api "repos/$repo/releases/$release_id" --jq '{draft,published_at,tag_name,html_url,assets:[.assets[]|{name,size,digest}]}'
+ اختبار أندرويد عدّى للصوتين على محاكي x86_64. نسخة arm64-v8a اتبنت واتوقّعت، لكن لسه ما اتشغّلتش على جهاز arm64. أول تشغيل على تليفونك هو الاختبار الحقيقي.
+
+ Tiny Voca Neural Egyptian Code-Switching من oddadmix برخصة Apache-2.0. التطبيق بيشغّل eSpeak NG arz كبرنامج منفصل تحت GPLv3. نصوص الرخص جوّه التطبيق. توثيق الفرع بينسب جزء من مصادر القاموس لـ WikiPron/Wiktionary؛ ده النسب المكتوب في التوثيق، مش مراجعة مستقلة لكل مدخل. مجموعة التدريب المنفصلة مش جوّه التطبيق.
+
+ [المصدر المثبّت لأداة النطق](https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/blob/608ae27657690b44f18559a44f68b743e7c5604e/espeak-ng-arz.tar.gz)
+ NOTES
+ printf '\nالحجم: %s بايت. SHA-256: \`%s\`.\n' "$size" "$digest" >> "$notes"
+ printf '\nحزمة الكود وتعليمات بناء الأداة موجودة في \`nova/offline-voice-stage2.patch\` عند commit \`%s\`.\n' "$GITHUB_SHA" >> "$notes"
+ jq -n --arg target "$GITHUB_SHA" --rawfile body "$notes" '{tag_name:"stage2",target_commitish:$target,name:"Nova stage2 | الصوت المصري من غير إنترنت",body:$body,draft:true,prerelease:false}' > "$RUNNER_TEMP/stage2-request.json"
+ gh api --method POST "repos/$repo/releases" --input "$RUNNER_TEMP/stage2-request.json" > "$RUNNER_TEMP/stage2-draft.json"
+ draft="$RUNNER_TEMP/stage2-draft.json"
+ jq -e '.draft == true and .published_at == null and .tag_name == "stage2"' "$draft"
+ release_id=$(jq -er .id "$draft")
+ upload=$(jq -er '.upload_url | split("{")[0]' "$draft")
+ test "$upload" = "https://uploads.github.com/repos/$repo/releases/$release_id/assets"
+ test -n "$release_id"
+ printf 'draft access probe (contains no release content)\n' > "$RUNNER_TEMP/draft-access-probe.txt"
+ gh api --method POST "$upload?name=draft-access-probe.txt" -H 'Content-Type: text/plain' --input "$RUNNER_TEMP/draft-access-probe.txt" > "$RUNNER_TEMP/draft-access-probe.json"
+ probe_id=$(jq -er .id "$RUNNER_TEMP/draft-access-probe.json")
+ probe_url=$(jq -er .browser_download_url "$RUNNER_TEMP/draft-access-probe.json")
+ case "$probe_url" in "https://github.com/$repo/releases/download/"*) ;; *) exit 1 ;; esac
+ check_denied() {
+ local code
+ code=$(curl --silent --show-error --max-time 20 --output "$RUNNER_TEMP/draft-anon-test" --write-out '%{http_code}' "$@")
+ case "$code" in 401|403|404) printf 'Signed-out access denied (%s)\n' "$code" ;; *) printf 'Unexpected response (%s). Not uploading APK.\n' "$code"; return 1 ;; esac
+ }
+ if ! check_denied "$probe_url" || ! check_denied -H 'Accept: application/octet-stream' "https://api.github.com/repos/$repo/releases/assets/$probe_id"; then
+ gh api --method DELETE "repos/$repo/releases/assets/$probe_id"
+ gh api --method DELETE "repos/$repo/releases/$release_id"
+ exit 1
+ fi
+ gh api --method DELETE "repos/$repo/releases/assets/$probe_id"
+ gh api "repos/$repo/releases/$release_id" --jq '.draft and (.published_at == null)' | grep -Fx true
+ gh api --method POST "$upload?name=nova-stage2-arm64.apk" -H 'Content-Type: application/vnd.android.package-archive' --input "$RUNNER_TEMP/nova-stage2-arm64.apk" > "$RUNNER_TEMP/stage2-asset.json"
+ jq -e --arg digest "sha256:$digest" --argjson size "$size" '.state == "uploaded" and .size == $size and .digest == $digest' "$RUNNER_TEMP/stage2-asset.json"
+ gh api "repos/$repo/releases/$release_id" --jq '{draft,published_at,tag_name,html_url,assets:[.assets[]|{name,size,digest}]}'
+
