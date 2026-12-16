@@ -19,7 +19,10 @@ import java.io.InputStream
  * It lives in :ui because :app may depend on :ui and :core but not on :engine (checkDeps enforces
  * that), so :ui is the only module that can see both the engine and the status type.
  */
-class ChatController(private val engine: InferenceEngine) {
+class ChatController(
+    private val engine: InferenceEngine,
+    private val voice: Voice? = null
+) {
 
     var status: NovaStatus by mutableStateOf(NovaStatus.Starting)
         private set
@@ -90,6 +93,31 @@ class ChatController(private val engine: InferenceEngine) {
         }
         start(modelDir)
         return status is NovaStatus.Ready || status is NovaStatus.Working
+    }
+
+    /**
+     * Speaks the current answer, if there is one.
+     *
+     * Returns false when there is nothing to say or no voice is installed, and the state says which
+     * - the screen never gets a button that does nothing quietly.
+     */
+    fun speak(): Boolean {
+        val v = voice ?: run {
+            status = NovaStatus.Standby(
+                what = "الصوت لسه مش متسطّب",
+                why = "محرك الصوت موجود في البناء، لكن الموديل بينزل أول مرة تتكلم"
+            )
+            return false
+        }
+        if (answer.isBlank()) return false
+        status = NovaStatus.Working("بينطق بصوت فصحى", null)
+        v.speak(answer) { result ->
+            status = when (result) {
+                is VoiceResult.Spoken -> NovaStatus.Ready(model = modelName, engine = "llama.cpp")
+                is VoiceResult.Failed -> NovaStatus.Failed(result.code, result.cause, System.currentTimeMillis())
+            }
+        }
+        return true
     }
 
     fun ask(prompt: String) {
