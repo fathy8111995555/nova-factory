@@ -70,13 +70,14 @@ jobs:
       - name: no workflow step may fail silently, and no workflow may disable the daemon
         run: |
           set -euo pipefail
-          # Scoped to the nova workflows on purpose: the older factory workflows in this repo still
-          # pass --no-daemon, and a repo-wide grep would fail on them forever.
-          if grep -rn "continue-on-error: true" .github/workflows/nova.yml .github/workflows/gate-canary.yml; then
+          # Only nova.yml is grepped. Grepping this file too would match the patterns inside these
+          # very commands - the first version of this step failed exactly that way. A repo-wide grep
+          # would also fail forever on the older factory workflows, which still pass --no-daemon.
+          if grep -n "continue-on-error" .github/workflows/nova.yml; then
             echo "::error::a workflow step is allowed to fail silently"
             exit 1
           fi
-          if grep -rn -- "--no-daemon" .github/workflows/nova.yml .github/workflows/gate-canary.yml; then
+          if grep -n "no-daemon" .github/workflows/nova.yml; then
             echo "::error::a workflow still disables the Gradle daemon"
             exit 1
           fi
