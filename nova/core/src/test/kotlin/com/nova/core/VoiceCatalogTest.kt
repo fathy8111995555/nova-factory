@@ -81,4 +81,11 @@ class VoiceCatalogTest {
             assertEquals("${v.id}: sha256 مش 64", 64, v.sha256.length)
         }
     }
+
+    @Test
+    fun `the digest of bytes in memory matches the digest of the same file`() {
+        val f: java.io.File = java.nio.file.Files.createTempFile("nova-bytes", ".bin").toFile()
+        f.writeText("abc")
+        assertEquals(VoiceCatalog.sha256(f), VoiceCatalog.sha256(f.readBytes()))
+    }
 }
