@@ -55,3 +55,4 @@
 # build trigger: the delivery build after the no-error-fields fix
 # build trigger: the delivery build with the shell file in place
 # build trigger: the delivery build with the prompt wording pinned
+# build trigger: the delivery build with the model fetched on first launch
