@@ -1,0 +1,5 @@
+# قايمة الأصوات. السطر هو الصوت: مش لازم كود عشان صوت يتزود أو يتشال.
+# الأعمدة: المعرّف، الاسم اللي بيتقال للمستخدم، اسم المتحدث جوه الموديل، ملف الأصل، الحجم بالبايت، sha256، المصدر
+# الحجم اللي الشاشة بتقوله بيتقري من العمود ده، مش من ثابت في الكود.
+arz-male	صوت رجالي	arzcs_male	tiny-voca-neural-egyptian-fp32.onnx	27285164	f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64	https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching
+arz-female	صوت نسائي	arzcs_female	tiny-voca-neural-egyptian-fp32.onnx	27285164	f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64	https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching
