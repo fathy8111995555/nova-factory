@@ -27,7 +27,12 @@ import com.nova.core.StatusLine
  * disagree with the holder, which is the point of the whole layout.
  */
 @Composable
-fun StatusScreen(status: NovaStatus, answer: String? = null, onPickModel: (() -> Unit)? = null) {
+fun StatusScreen(
+    status: NovaStatus,
+    answer: String? = null,
+    onPickModel: (() -> Unit)? = null,
+    onSpeak: (() -> Unit)? = null
+) {
     val line = Diagnostic.line(status)
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF07080B)) {
@@ -57,6 +62,12 @@ fun StatusScreen(status: NovaStatus, answer: String? = null, onPickModel: (() ->
                 onPickModel?.let {
                     Spacer(Modifier.height(26.dp))
                     Button(onClick = it) { Text("اختار موديل .gguf") }
+                }
+                /* Offered only when there is an answer and a voice. The label carries the truth:
+                   فصحى, not مصري. */
+                if (onSpeak != null && !answer.isNullOrBlank()) {
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = onSpeak) { Text(VOICE_LABEL) }
                 }
                 answer?.takeIf { it.isNotBlank() }?.let {
                     Spacer(Modifier.height(22.dp))
