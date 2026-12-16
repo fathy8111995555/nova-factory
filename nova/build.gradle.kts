@@ -5,9 +5,13 @@ plugins {
     alias(libs.plugins.compose.compiler) apply false
 }
 
+/* Configuration cache: the root directory is captured once, at configuration time, as a plain File.
+   Reading Project state inside doLast is what the configuration cache rejects. */
+val rootDirFile: File = rootDir
+
 /* The index is generated from module.toml files. It is never typed by hand. */
 val moduleFiles = providers.provider {
-    rootDir.walkTopDown()
+    rootDirFile.walkTopDown()
         .filter { it.isFile && it.name == "module.toml" && !it.path.contains("/build/") && !it.path.contains("/.git/") }
         .sortedBy { it.path }
         .toList()
@@ -22,9 +26,19 @@ fun parseModuleFile(f: File): Map<String, String> = f.readLines()
     }
     .toMap()
 
+/* The module.toml files are the input of the index. Declaring them is what keeps the drift gate
+   alive: an output with no declared inputs has a constant cache key, so a cached INDEX.md could be
+   restored from the build cache and the diff check would pass with nothing regenerated. */
+val moduleTomls = fileTree(projectDir) {
+    include("**/module.toml")
+    exclude("**/build/**", "**/.git/**")
+}
+
 tasks.register("index") {
     val mods = moduleFiles
     val out = layout.projectDirectory.file("INDEX.md")
+    inputs.files(moduleTomls)
+    outputs.file(out)
     doLast {
         val sb = StringBuilder()
         sb.appendLine("# NOVA — فهرس المشروع")
@@ -35,7 +49,7 @@ tasks.register("index") {
         sb.appendLine("|---|---|---|---|---|---|")
         for (f in mods.get()) {
             val m = parseModuleFile(f)
-            val dir = f.parentFile.relativeTo(rootDir).path
+            val dir = f.parentFile.relativeTo(rootDirFile).path
             sb.appendLine("| ${m["name"] ?: dir} | `${dir}/` | ${m["owns"] ?: "?"} | ${m["owner"] ?: "?"} | ${m["surface"] ?: "?"} | ${m["status"] ?: "?"} |")
         }
         sb.appendLine()
@@ -53,11 +67,13 @@ val allowedEdges = mapOf(
     ":core" to emptySet<String>()
 )
 
+val moduleDirs: Map<String, File> = subprojects.associate { it.path to it.projectDir }
+
 tasks.register("checkDeps") {
     doLast {
         var bad = 0
-        val projectDirs = subprojects.associate { it.path to it.projectDir }
-        val tomlDirs = rootDir.walkTopDown()
+        val projectDirs = moduleDirs
+        val tomlDirs = rootDirFile.walkTopDown()
             .filter { it.isFile && it.name == "module.toml" && !it.path.contains("/build/") && !it.path.contains("/.git/") }
             .map { it.parentFile.absolutePath }
             .toSet()
@@ -96,12 +112,12 @@ tasks.register("checkNoErrorFields") {
     doLast {
         val pattern = Regex("""\b(var|val)\s+(lastError|errorMessage|lastErr|err|errorText)\b""")
         var hits = 0
-        rootDir.walkTopDown()
+        rootDirFile.walkTopDown()
             .filter { it.isFile && it.extension == "kt" && !it.path.contains("/build/") && it.name != "Status.kt" }
             .forEach { f ->
                 f.readLines().forEachIndexed { i, line ->
                     if (pattern.containsMatchIn(line) && !line.trim().startsWith("//")) {
-                        println("ERROR FIELD OUTSIDE Status.kt: ${f.relativeTo(rootDir)}:${i + 1}: ${line.trim()}")
+                        println("ERROR FIELD OUTSIDE Status.kt: ${f.relativeTo(rootDirFile)}:${i + 1}: ${line.trim()}")
                         hits++
                     }
                 }
@@ -124,6 +140,8 @@ val allowedStates = setOf("لم يبدأ", "شغال", "خلص", "متعطل", "
 tasks.register("plan") {
     val src = planFile
     val out = layout.projectDirectory.file("PLAN.md")
+    inputs.file(src)
+    outputs.file(out)
     doLast {
         val rows = planRows()
         val sb = StringBuilder()
@@ -152,6 +170,7 @@ tasks.register("plan") {
 
 tasks.register("checkPlan") {
     dependsOn("plan")
+    inputs.file(planFile)
     doLast {
         val rows = planRows()
         var bad = 0
@@ -174,6 +193,7 @@ tasks.register("checkPlan") {
 /* The batch rule: a stage cannot be declared done as a batch with fewer than ten proven changes. */
 tasks.register("checkBatch") {
     dependsOn("plan")
+    inputs.file(planFile)
     doLast {
         val rows = planRows()
         var bad = 0
