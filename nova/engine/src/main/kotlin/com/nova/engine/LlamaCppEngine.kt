@@ -54,7 +54,7 @@ class LlamaCppEngine(
                 override fun cancel() { cancelled.set(true) }
             }
         }
-        Thread({
+        val worker = Runnable {
             val started = System.currentTimeMillis()
             val bytes = try {
                 LlamaNative.nativeGenerate(
@@ -65,12 +65,12 @@ class LlamaCppEngine(
                 )
             } catch (t: Throwable) {
                 onEvent(TokenEvent.Error(code = "native_generate", cause = t.toString()))
-                return@Thread
+                return@Runnable
             }
-            if (cancelled.get()) return@Thread
+            if (cancelled.get()) return@Runnable
             if (bytes == null) {
                 onEvent(TokenEvent.Error(code = "empty_reply", cause = "nativeGenerate returned null"))
-                return@Thread
+                return@Runnable
             }
             val text = String(bytes, Charsets.UTF_8)
             val tokens = try {
@@ -80,7 +80,8 @@ class LlamaCppEngine(
             }
             onEvent(TokenEvent.Delta(text))
             onEvent(TokenEvent.Done(text = text, tokens = tokens, ms = System.currentTimeMillis() - started))
-        }, "nova-generate").start()
+        }
+        Thread(worker, "nova-generate").start()
         return object : Generation {
             override fun cancel() { cancelled.set(true) }
         }
