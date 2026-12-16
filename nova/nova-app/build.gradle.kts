@@ -9,6 +9,11 @@ plugins {
 val keystorePath = System.getenv("NOVA_KEYSTORE") ?: "keystore.jks"
 val keystoreFile = File(keystorePath).let { if (it.isAbsolute) it else rootProject.file("../$keystorePath") }
 
+/* The voice engine arrives as a file, so Gradle needs a flat repository to resolve it by name. */
+repositories {
+    flatDir { dirs("libs") }
+}
+
 android {
     namespace = "com.nova.app"
     compileSdk = 37
