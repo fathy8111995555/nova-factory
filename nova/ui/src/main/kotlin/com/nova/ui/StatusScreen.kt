@@ -26,7 +26,7 @@ import com.nova.core.StatusLine
  * disagree with the holder, which is the point of the whole layout.
  */
 @Composable
-fun StatusScreen(status: NovaStatus) {
+fun StatusScreen(status: NovaStatus, answer: String? = null) {
     val line = Diagnostic.line(status)
     MaterialTheme(colorScheme = darkColorScheme()) {
         Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF07080B)) {
@@ -48,6 +48,12 @@ fun StatusScreen(status: NovaStatus) {
                 line.cause?.let {
                     Spacer(Modifier.height(10.dp))
                     Text(it, color = Color(0xFF9AA3B2), fontSize = 13.sp, textAlign = TextAlign.Center)
+                }
+                /* The reply is the answer itself, not a status: it goes under the line, in the
+                   reading colour, and it is the only thing on this screen that came from the model. */
+                answer?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.height(22.dp))
+                    Text(it, color = Color(0xFFEDEFF5), fontSize = 15.sp, textAlign = TextAlign.Center)
                 }
             }
         }
