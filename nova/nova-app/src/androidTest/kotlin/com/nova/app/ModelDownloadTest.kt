@@ -43,13 +43,15 @@ class ModelDownloadTest {
         val part = File(dir, ModelDownloader.NAME + ".part")
 
         /* Seed a third of the file through a range request, exactly as an interrupted run leaves it. */
-        val seed = fetchRange(0, ModelDownloader.BYTES / 3)
-        part.writeBytes(seed)
-        note("seeded " + seed.size + " bytes of " + ModelDownloader.BYTES)
+        val seedBytes = ModelDownloader.BYTES / 32
+        fetchPrefix(part, seedBytes)
+        note("seeded " + part.length() + " bytes of " + ModelDownloader.BYTES)
 
+        var firstDone: Long? = null
         var lastDone = 0L
         var lastTotal = 0L
         val failure = downloader.download { done, total ->
+            if (firstDone == null) firstDone = done
             lastDone = done
             lastTotal = total
         }
@@ -58,6 +60,7 @@ class ModelDownloadTest {
         val installed = downloader.installed()
         assertNotNull("the file must be in place after a clean download", installed)
         assertEquals("the file must be the pinned size", ModelDownloader.BYTES, installed!!.length())
+        assertEquals("the first progress report must start at the existing prefix", seedBytes, firstDone)
         assertTrue("the resume must have carried the seeded bytes", lastDone >= ModelDownloader.BYTES - 8L * 1024 * 1024)
 
         /* A second call finds the file and does no network work at all. */
@@ -69,15 +72,27 @@ class ModelDownloadTest {
         dir.deleteRecursively()
     }
 
-    private fun fetchRange(from: Long, to: Long): ByteArray {
+    private fun fetchPrefix(file: File, bytes: Long) {
         val connection = (URL(ModelDownloader.URL_TEXT).openConnection() as HttpURLConnection).apply {
             instanceFollowRedirects = true
             connectTimeout = 20_000
             readTimeout = 60_000
-            setRequestProperty("Range", "bytes=$from-$to")
+            setRequestProperty("Accept-Encoding", "identity")
+            setRequestProperty("Range", "bytes=0-${bytes - 1}")
         }
-        return try {
-            connection.inputStream.use { it.readBytes() }
+        try {
+            connection.inputStream.use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    var left = bytes
+                    while (left > 0) {
+                        val n = input.read(buffer, 0, minOf(left, buffer.size.toLong()).toInt())
+                        check(n > 0) { "Publisher returned fewer prefix bytes than requested" }
+                        output.write(buffer, 0, n)
+                        left -= n
+                    }
+                }
+            }
         } finally {
             connection.disconnect()
         }
