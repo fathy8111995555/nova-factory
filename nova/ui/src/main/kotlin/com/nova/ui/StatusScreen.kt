@@ -1,33 +1,28 @@
 package com.nova.ui
 
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,16 +30,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nova.core.Diagnostic
 import com.nova.core.NovaStatus
-import com.nova.core.VoiceCatalog
 import com.nova.core.VoiceEntry
+import com.nova.ui.screens.NovaHeader
+import com.nova.ui.screens.NovaMark
+import com.nova.ui.screens.NovaPalette
+import com.nova.ui.screens.NovaTheme
 
 @Composable
 fun StatusScreen(
@@ -63,7 +64,7 @@ fun StatusScreen(
     onVoiceNotice: () -> Unit,
     logo: Painter? = null,
     modelName: String? = null,
-    onOpenSettings: (() -> Unit)? = null
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val textLimit = 1200
@@ -71,89 +72,86 @@ fun StatusScreen(
     val sendEnabled = modelReady && !isLoading && !generating && draft.isNotBlank() && draft.length <= textLimit
     val line = Diagnostic.line(status)
     val listState = rememberLazyListState()
+    val focus = LocalFocusManager.current
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFE7C878))) {
-            Surface(color = Color(0xFF101216), modifier = Modifier.fillMaxSize()) {
-                Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            logo?.let { Image(it, contentDescription = null, modifier = Modifier.size(34.dp)) }
-                            Text("نوفا", color = Color(0xFFF4DEA2), style = MaterialTheme.typography.titleLarge)
-                        }
-                        TextButton(onClick = { onOpenSettings?.invoke() }) { Text("الإعدادات") }
-                    }
-                    if (messages.isEmpty() && !generating) {
-                        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-                            Text(if (modelReady) "ابدأ الشات برسالة." else "بحمّل الموديل…", color = Color(0xFFB9C0CC))
-                        }
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).testTag("chat_messages"),
-                            state = listState,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            items(messages, key = { it.id }) { message ->
-                                MessageBubble(message.fromUser, message.text, canHear = !message.fromUser && !voiceBusy) {
-                                    if (selectedVoice == null) onOpenSettings?.invoke() else onHear(message.text)
-                                }
-                            }
-                            if (generating) item(key = "reply-in-progress") {
-                                MessageBubble(false, replyInProgress.orEmpty().ifBlank { "بتكتب…" }, canHear = false) {}
-                            }
-                        }
-                    }
-                    Text(
-                        line.text,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("chat_status"),
-                        color = if (status is NovaStatus.Failed) MaterialTheme.colorScheme.error else Color(0xFFB9C0CC),
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2
-                    )
-                    line.cause?.let {
-                        Text(it, modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 28.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextField(
-                            value = draft,
-                            onValueChange = { draft = it },
-                            modifier = Modifier.weight(1f).testTag("chat_input"),
-                            placeholder = { Text("اكتب رسالتك") },
-                            maxLines = 4,
-                            isError = draft.length > textLimit
-                        )
-                        Button(enabled = sendEnabled, onClick = { if (onSend(draft)) draft = "" }) { Text("إرسال") }
-                    }
-                    if (draft.length > textLimit) {
-                        Text("الرسالة طويلة. الحد $textLimit حرف.", modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+    LaunchedEffect(messages.size, generating) {
+        val last = messages.lastIndex + if (generating) 1 else 0
+        if (last >= 0) listState.scrollToItem(last)
+    }
+
+    NovaTheme {
+        Column(Modifier.fillMaxSize().background(NovaPalette.ink)) {
+            NovaHeader("محادثة", "نوفا", "اسأل بطريقتك.")
+            if (messages.isEmpty() && !generating) {
+                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Column(Modifier.fillMaxWidth().align(Alignment.Center).clip(RoundedCornerShape(22.dp))
+                        .background(Brush.verticalGradient(listOf(NovaPalette.surfaceHi, NovaPalette.ink)))
+                        .border(1.dp, NovaPalette.line, RoundedCornerShape(22.dp)).padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        NovaMark(Modifier.size(70.dp))
+                        Text(if (modelReady) "ابدأ الشات برسالة." else if (status is NovaStatus.Failed) "الموديل مش جاهز" else "بحمّل الموديل…",
+                            color = NovaPalette.text, fontSize = 18.sp, lineHeight = 25.sp,
+                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+                        if (modelReady) Text("اسأل عن فكرة أو عن حاجة بتحاول تفهمها.", color = NovaPalette.dim,
+                            fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
                     }
                 }
+            } else {
+                LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("chat_messages"), state = listState,
+                    contentPadding = PaddingValues(horizontal = 15.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    items(messages, key = { it.id }) { message ->
+                        MessageBubble(message.fromUser, message.text, canHear = !message.fromUser && !voiceBusy &&
+                            (selectedVoice != null || onOpenSettings != null)) {
+                            if (selectedVoice == null) onOpenSettings?.invoke() else onHear(message.text)
+                        }
+                    }
+                    if (generating) item(key = "reply-in-progress") {
+                        MessageBubble(false, replyInProgress.orEmpty().ifBlank { "نوفا بتكتب…" }, canHear = false, working = true) {}
+                    }
+                }
+            }
+            val failed = status is NovaStatus.Failed
+            val tone = if (failed) NovaPalette.danger else if (modelReady && !generating) NovaPalette.ok else NovaPalette.gold
+            Column(Modifier.fillMaxWidth().background(NovaPalette.surface).padding(horizontal = 13.dp, vertical = 7.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(tone))
+                    Text(line.text, modifier = Modifier.weight(1f).testTag("chat_status"), color = tone, fontSize = 11.sp,
+                        lineHeight = 15.sp, maxLines = 2)
+                    if (onOpenSettings != null) TextButton(onClick = onOpenSettings) { Text("الإعدادات", fontSize = 11.sp) }
+                }
+                line.cause?.let { Text(it, color = NovaPalette.danger, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(draft, { draft = it }, modifier = Modifier.weight(1f).testTag("chat_input"),
+                        placeholder = { Text("اكتب رسالتك") }, maxLines = 3, isError = draft.length > textLimit,
+                        shape = RoundedCornerShape(17.dp))
+                    Button(enabled = sendEnabled, modifier = Modifier.heightIn(min = 48.dp), onClick = {
+                        if (onSend(draft)) { draft = ""; focus.clearFocus() }
+                    }) { Text("إرسال") }
+                }
+                if (draft.length > textLimit) Text("الرسالة طويلة. الحد $textLimit حرف.", color = NovaPalette.danger, fontSize = 12.sp)
             }
         }
     }
 }
 
 @Composable
-private fun MessageBubble(fromUser: Boolean, text: String, canHear: Boolean, hear: () -> Unit) {
+private fun MessageBubble(fromUser: Boolean, text: String, canHear: Boolean, working: Boolean = false, hear: () -> Unit) {
+    val shape = if (fromUser) RoundedCornerShape(topStart = 4.dp, topEnd = 17.dp, bottomStart = 17.dp, bottomEnd = 17.dp)
+        else RoundedCornerShape(topStart = 17.dp, topEnd = 4.dp, bottomStart = 17.dp, bottomEnd = 17.dp)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (fromUser) Alignment.Start else Alignment.End) {
-        Surface(
-            Modifier.widthIn(max = 360.dp).fillMaxWidth(0.92f),
-            shape = MaterialTheme.shapes.large,
-            color = if (fromUser) Color(0xFF39301D) else Color(0xFF20242C)
-        ) {
-            Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp)) {
-                Text(if (fromUser) "أنت" else "نوفا", style = MaterialTheme.typography.labelMedium, color = Color(0xFFE7C878))
-                Text(text, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF4F1EB))
-                if (canHear) TextButton(onClick = hear) { Text("اسمع") }
+        Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(if (fromUser) .85f else .95f)
+            .clip(shape).background(if (fromUser) NovaPalette.goldWash else NovaPalette.surface)
+            .border(1.dp, NovaPalette.line, shape).padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (!fromUser) NovaMark(Modifier.size(18.dp))
+                Text(if (fromUser) "أنت" else if (working) "نوفا · بتكتب" else "نوفا", color = NovaPalette.gold,
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
+            Text(text, color = NovaPalette.text, fontSize = 15.sp, lineHeight = 23.sp)
+            if (canHear) TextButton(onClick = hear) { Text("اسمع", fontSize = 13.sp) }
         }
     }
 }
