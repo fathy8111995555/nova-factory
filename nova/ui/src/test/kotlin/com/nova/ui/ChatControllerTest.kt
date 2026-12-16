@@ -46,6 +46,16 @@ class ChatControllerTest {
         override fun unload() {}
     }
 
+    private class FakeVoice(private val result: VoiceResult) : Voice {
+        var spoken: String? = null
+        override fun isReady() = true
+        override fun speak(text: String, onDone: (VoiceResult) -> Unit) {
+            spoken = text
+            onDone(result)
+        }
+        override fun release() {}
+    }
+
     private fun modelDir(vararg names: String): File {
         val dir = Files.createTempDirectory("nova-models").toFile()
         names.forEach { File(dir, it).writeText("not a real model") }
@@ -114,5 +124,43 @@ class ChatControllerTest {
         status as NovaStatus.Failed
         assertEquals("empty_reply", status.code)
         assertEquals("nativeGenerate returned null", Diagnostic.line(status).cause)
+    }
+
+    @Test
+    fun `speaking the answer says the voice is فصحى and returns to ready`() {
+        val voice = FakeVoice(VoiceResult.Spoken)
+        val controller = ChatController(FakeEngine(LoadResult.Loaded(model = "tiny.gguf", engine = "fake")), voice)
+        controller.start(modelDir("tiny.gguf"))
+
+        assertTrue(controller.speak())
+
+        assertEquals("the answer is what gets spoken", "أهلاً بيك.", voice.spoken)
+        assertEquals(StatusLine.Level.OK, Diagnostic.line(controller.status).level)
+        assertTrue(VOICE_LABEL.contains("فصحى"))
+    }
+
+    @Test
+    fun `a voice that fails is an error line, never ready`() {
+        val voice = FakeVoice(VoiceResult.Failed(code = "voice_load", cause = "model files missing"))
+        val controller = ChatController(FakeEngine(LoadResult.Loaded(model = "tiny.gguf", engine = "fake")), voice)
+        controller.start(modelDir("tiny.gguf"))
+
+        controller.speak()
+
+        val line = Diagnostic.line(controller.status)
+        assertEquals(StatusLine.Level.ERROR, line.level)
+        assertFalse(line.text.startsWith("جاهز"))
+    }
+
+    @Test
+    fun `no voice installed is standby, and it never claims to have spoken`() {
+        val controller = ChatController(FakeEngine(LoadResult.Loaded(model = "tiny.gguf", engine = "fake")))
+        controller.start(modelDir("tiny.gguf"))
+
+        assertFalse(controller.speak())
+
+        val line = Diagnostic.line(controller.status)
+        assertEquals(StatusLine.Level.INFO, line.level)
+        assertFalse(line.text.startsWith("جاهز"))
     }
 }
