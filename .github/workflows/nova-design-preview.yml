@@ -226,7 +226,7 @@ jobs:
               }
               @Test fun accessDenied() {
                   access(
-                      AccessSnapshot(shizuku = ShizukuState.DENIED, mic = MicState.BLOCKED, micIssue = "المايك مرفوض نهائيًا. افتح إعدادات التطبيق."),
+                      AccessSnapshot(shizuku = ShizukuState.DENIED, mic = MicState.BLOCKED, micIssue = "التسجيل فشل: IllegalStateException"),
                       true, "22-access-denied-jvm",
                   )
               }
