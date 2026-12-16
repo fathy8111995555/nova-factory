@@ -28,4 +28,11 @@ dependencies {
        takes an InferenceEngine, so the type is part of this module's public surface and the app has
        to be able to see it. */
     api(project(":engine"))
+    testImplementation(libs.junit)
+}
+
+/* The JVM cousin of the "dead app" test: the real controller, a fake engine, no emulator.
+   A failed load must never end up rendering جاهز. */
+tasks.withType<Test>().configureEach {
+    testLogging { events("passed", "failed", "skipped") }
 }
