@@ -23,4 +23,7 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     api(project(":core"))
+    /* The UI holds the conversation state, so it is the only module that can see both the engine
+       and the status type. checkDeps allows :ui -> :engine. */
+    implementation(project(":engine"))
 }
