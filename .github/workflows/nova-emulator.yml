@@ -80,7 +80,25 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          script: gradle -p nova :app:connectedDebugAndroidTest
+          script: |
+            set +e
+            gradle -p nova :app:connectedDebugAndroidTest
+            STATUS=$?
+            mkdir -p shots
+            adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/. shots/ 2>/dev/null || true
+            adb shell am start -n com.builder.htmlapp.nova2/com.nova.app.MainActivity || true
+            sleep 8
+            adb shell screencap -p /sdcard/nova-launch.png && adb pull /sdcard/nova-launch.png shots/nova-launch.png || true
+            ls -l shots
+            exit $STATUS
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-screens
+          path: shots/
+          if-no-files-found: warn
 
       - name: Keep the evidence when it fails
         if: failure()
