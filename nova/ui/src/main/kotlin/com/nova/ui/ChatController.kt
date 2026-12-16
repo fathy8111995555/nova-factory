@@ -155,19 +155,26 @@ class ChatController(
             (if (it.fromUser) "المستخدم: " else "نوفا: ") + it.text.takeLast(125)
         }
         val grounding = retriever?.invoke(prompt)?.filter { it.isNotBlank() }?.take(4)?.joinToString("\n---\n") { it.take(900) }
-        val input = buildString {
-            if (!grounding.isNullOrBlank()) {
-                append("مقاطع من الكتب اللي عندك. استخدمها لو ليها علاقة بالسؤال:\n")
-                append(grounding)
-                append("\n\n")
+        /* A plain first question stays exactly the question: the model gets no wrapper it did not
+           need, and the tests that pin that wording stay honest. Grounding and history are added
+           only when there is something to add. */
+        val input = if (grounding.isNullOrBlank() && context.isEmpty()) {
+            prompt
+        } else {
+            buildString {
+                if (!grounding.isNullOrBlank()) {
+                    append("مقاطع من الكتب اللي عندك. استخدمها لو ليها علاقة بالسؤال:\n")
+                    append(grounding)
+                    append("\n\n")
+                }
+                if (context.isNotEmpty()) {
+                    append(context)
+                    append("\n")
+                }
+                append("المستخدم: ")
+                append(prompt)
+                append("\nنوفا:")
             }
-            if (context.isNotEmpty()) {
-                append(context)
-                append("\n")
-            }
-            append("المستخدم: ")
-            append(prompt)
-            append("\nنوفا:")
         }
         DiagLog.add("ask", prompt.take(60))
         if (!saveMessage(true, prompt)) return false
