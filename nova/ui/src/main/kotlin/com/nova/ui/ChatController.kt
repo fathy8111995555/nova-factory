@@ -3,6 +3,7 @@ package com.nova.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.nova.core.DiagLog
 import com.nova.core.NovaStatus
 import com.nova.core.VoiceEntry
 import com.nova.engine.GenerateRequest
@@ -66,12 +67,14 @@ class ChatController(
  val names = modelDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf", ignoreCase = true) }.orEmpty()
  val model = names.find { it.name == preferredModel } ?: names.minByOrNull { it.name }
  if (model == null) {
+ DiagLog.error("model", "no .gguf in the model folder")
  dispatch {
  isLoading = false
  if (!closed) status = NovaStatus.Standby("بحمّل الموديل", null)
  else closeEngineWhenIdle()
  }
  } else {
+ DiagLog.add("model", "loading ${model.name} (${model.length()} bytes)")
  dispatch { if (!closed) status = NovaStatus.Working("بحمّل الموديل", null) }
  finishLoad(model) {}
  }
@@ -128,9 +131,21 @@ class ChatController(
  is LoadResult.Loaded -> NovaStatus.Ready(file.name, LlamaCppEngine.ENGINE)
  is LoadResult.Failed -> loaded.toStatus()
  }
- if (modelReady) onLoaded(file.name)
+ if (modelReady) {
+ DiagLog.add("engine", "loaded ${file.name}")
+ onLoaded(file.name)
+ } else if (loaded is LoadResult.Failed) {
+ DiagLog.error("engine", "${loaded.code}: ${loaded.cause}")
  }
  }
+ }
+ }
+
+ /** The books answer first: a retrieval step feeds the prompt, and the model writes the reply. */
+ private var retriever: ((String) -> List<String>)? = null
+
+ fun useBooks(source: ((String) -> List<String>)?) {
+ retriever = source
  }
 
  fun ask(text: String): Boolean {
@@ -139,7 +154,22 @@ class ChatController(
  val context = messages.takeLast(4).joinToString("\n") {
  (if (it.fromUser) "المستخدم: " else "نوفا: ") + it.text.takeLast(125)
  }
- val input = if (context.isEmpty()) prompt else "$context\nالمستخدم: $prompt\nنوفا:"
+ val grounding = retriever?.invoke(prompt)?.filter { it.isNotBlank() }?.take(4)?.joinToString("\n---\n") { it.take(900) }
+ val input = buildString {
+ if (!grounding.isNullOrBlank()) {
+ append("مقاطع من الكتب اللي عندك. استخدمها لو ليها علاقة بالسؤال:\n")
+ append(grounding)
+ append("\n\n")
+ }
+ if (context.isNotEmpty()) {
+ append(context)
+ append("\n")
+ }
+ append("المستخدم: ")
+ append(prompt)
+ append("\nنوفا:")
+ }
+ DiagLog.add("ask", prompt.take(60))
  if (!saveMessage(true, prompt)) return false
  replyInProgress = ""
  status = NovaStatus.Working("نوفا بترد…", null)
@@ -167,6 +197,7 @@ class ChatController(
  if (event.text.isBlank()) {
  status = NovaStatus.Failed("empty_reply", "نوفا مرجّعتش رد. جرّب تاني.", System.currentTimeMillis())
  } else {
+ DiagLog.add("reply", "${event.text.trim().length} chars in ${event.ms} ms")
  if (saveMessage(false, event.text.trim())) {
  status = NovaStatus.Ready(modelName, LlamaCppEngine.ENGINE)
  } else {
@@ -177,6 +208,7 @@ class ChatController(
  }
  }
  is TokenEvent.Error -> {
+ DiagLog.error("reply", "${event.code}: ${event.cause}")
  replyInProgress = null
  status = NovaStatus.Failed(event.code, event.cause, System.currentTimeMillis())
  }
