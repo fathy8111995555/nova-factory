@@ -20,6 +20,9 @@ android {
         targetSdk = 35
         versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt() ?: 1104103128
         versionName = "2.0.0-stage0"
+        /* One ABI: his phone is arm64-v8a, and the voice engine ships four. The other three would
+           add about 45 MB of native libraries nobody runs. */
+        ndk { abiFilters += listOf("arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -67,10 +70,6 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
-
-    /* The voice engine: sherpa-onnx, Apache-2.0, fetched by CI into libs/ so no 56 MB binary lives
-       in this repository. The voice model is downloaded by the app on first use. */
-    implementation(fileTree("libs") { include("*.aar") })
 
     /* The emulator gate: the app has to open on a real Android runtime without crashing. */
     androidTestImplementation(libs.androidx.test.core)
