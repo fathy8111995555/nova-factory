@@ -354,13 +354,7 @@ class MainActivity : ComponentActivity() {
         return "$used / $total ميجا"
     }
 
-    private fun statusLine(status: NovaStatus): String = when (status) {
-        is NovaStatus.Ready -> "جاهز · ${status.model}"
-        is NovaStatus.Working -> status.step
-        is NovaStatus.Standby -> status.hint
-        is NovaStatus.Failed -> "فيه خطأ: ${status.cause}"
-        NovaStatus.Starting -> "بيبدأ"
-    }
+    private fun statusLine(status: NovaStatus): String = Diagnostic.line(status).text
 
     private fun showVoiceNotice() {
         val notice = runCatching {
