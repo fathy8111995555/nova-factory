@@ -142,30 +142,3 @@ jobs:
           path: nova/nova-app/build/outputs/apk/release/*.apk
           # A green build that produced no APK is a failure, not a warning.
           if-no-files-found: error
-
-  # One-shot: the launcher icon lives on main and the build injects it, so a fresh clone cannot
-  # build. This job commits it to the repo once, then it is deleted.
-  land-icon:
-    if: contains(github.event.head_commit.message, '[land-icon]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: compose
-
-      - name: Put the icon where the manifest expects it
-        run: |
-          set -euo pipefail
-          mkdir -p nova/nova-app/src/main/res/mipmap-xxxhdpi
-          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" \
-            -o nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          test -s nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          sha256sum nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          git config user.email "bot@nova"
-          git config user.name "nova bot"
-          git add nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          git commit -m "build: the launcher icon belongs in the repo, not only in CI"
-          git push
