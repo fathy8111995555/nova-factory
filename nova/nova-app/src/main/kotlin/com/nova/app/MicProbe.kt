@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.media.MediaRecorder
 import android.os.Build
+import android.util.Log
+import com.nova.ui.access.MicFailure
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -18,7 +20,7 @@ class MicProbe(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     @Suppress("DEPRECATION")
-    fun record(seconds: Int, done: (Int) -> Unit, failed: (String) -> Unit) {
+    fun record(seconds: Int, done: (Int) -> Unit, failed: (MicFailure) -> Unit) {
         worker.execute {
             val out = File(context.cacheDir, "nova-mic-probe.m4a")
             var recorder: MediaRecorder? = null
@@ -33,9 +35,11 @@ class MicProbe(private val context: Context) {
                 Thread.sleep(seconds * 1000L)
                 recorder.stop()
                 val size = out.length()
-                if (size <= 0L) failed("المايك سجّل ملف فاضي.") else done(seconds)
+                if (size <= 0L) failed(MicFailure.EMPTY) else done(seconds)
             } catch (t: Throwable) {
-                failed("التسجيل فشل: ${t.javaClass.simpleName}")
+                /* The class name belongs in the log, never on the page. */
+                Log.e(TAG, "mic probe failed", t)
+                failed(MicFailure.UNKNOWN)
             } finally {
                 runCatching { recorder?.release() }
                 runCatching { out.delete() }
@@ -45,5 +49,9 @@ class MicProbe(private val context: Context) {
 
     fun close() {
         worker.shutdown()
+    }
+
+    private companion object {
+        const val TAG = "NovaMic"
     }
 }
