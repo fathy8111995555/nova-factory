@@ -55,17 +55,19 @@ class ChatScreenTest {
         VoiceEntry("arz-female", "صوت نسائي", "arzcs_female", "voice.onnx", 27285164L, "0".repeat(64), "source")
     )
 
-    /** One picture, taken by the device's screencap, into the folder the workflow pulls. */
+    /** One picture, taken by the device screencap, into a folder the workflow pulls. */
     private fun capture(name: String) {
         compose.waitForIdle()
-        Thread.sleep(700)
-        val target = "/sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/$name.png"
-        val command = "screencap -p $target"
-        val descriptor = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)
-        descriptor.use { it.fileDescriptor.sync() }
-        val size = InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("stat -c %s $target").use { it.fileDescriptor.sync(); 0 }
-        check(size == 0) { "screencap did not run" }
+        Thread.sleep(900)
+        val target = "/sdcard/Download/$name.png"
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.executeShellCommand("screencap -p $target").use { pfd ->
+            java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
+        }
+        val listing = automation.executeShellCommand("ls -l $target").use { pfd ->
+            String(java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() })
+        }
+        check(!listing.contains("No such file")) { "screencap failed: $listing" }
     }
 
     private fun modelDir(): File {
