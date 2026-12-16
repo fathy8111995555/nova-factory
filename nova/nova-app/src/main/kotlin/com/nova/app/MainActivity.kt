@@ -9,11 +9,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nova.core.Diagnostic
 import com.nova.core.NovaStatus
+import com.nova.core.VoiceCatalog
+import com.nova.core.VoiceEntry
 import com.nova.ui.ChatController
 import com.nova.ui.StatusScreen
 import com.nova.ui.llamaEngine
@@ -48,6 +51,15 @@ class MainActivity : ComponentActivity() {
         controller = ChatController(llamaEngine())
         modelDir.mkdirs()
 
+        /* The voice list is data in the APK. A row that cannot be read is a line on the screen,
+           never a picker that quietly comes up empty. */
+        val voices: List<VoiceEntry> = try {
+            assets.open("voices.tsv").bufferedReader().use { VoiceCatalog.parse(it.readText()) }
+        } catch (t: Throwable) {
+            controller.voiceCatalogUnreadable(t.message ?: t.toString())
+            emptyList()
+        }
+
         setContent {
             /* The picker is the only way a model gets in, and the choice is remembered so it is
                made once. The copy is done by the controller, which turns every failure into a
@@ -64,14 +76,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            /* One direction only: the controller is the truth, the screen draws it, and the log
-               line is written from the same object the screen is drawing. */
+            /* The picker is the only way a model gets in, and the choice is remembered so it is
+               made once. The copy is done by the controller, which turns every failure into a
+               line the screen shows. */
+            val voice = remember { mutableStateOf(getSharedPreferences("nova", MODE_PRIVATE).getString("voice", null)) }
             LaunchedEffect(controller.status) { appState.set(controller.status) }
             StatusScreen(
                 status = controller.status,
                 answer = controller.answer,
                 onPickModel = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
-
+                voices = voices,
+                selectedVoice = voice.value,
+                onPickVoice = { picked ->
+                    voice.value = picked.id
+                    getSharedPreferences("nova", MODE_PRIVATE).edit().putString("voice", picked.id).apply()
+                    controller.chooseVoice(picked)
+                }
             )
             LaunchedEffect(Unit) { controller.start(modelDir) }
         }
