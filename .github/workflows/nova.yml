@@ -117,6 +117,10 @@ jobs:
           echo "APK=$APK"
           sha256sum "$APK"
           ls -l "$APK"
+          # A green build with no voice model inside is a failure, not a warning: the voice is the
+          # reason this build exists, and the model is 27 MB of it.
+          unzip -l "$APK" | grep -q "assets/tiny-voca-neural-egyptian-fp32.onnx"
+          unzip -l "$APK" | grep -q "assets/tiny-voca-symbols.tsv"
           {
             echo "### nova build"
             echo ""
