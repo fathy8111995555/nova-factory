@@ -36,7 +36,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nova.core.Diagnostic
@@ -46,6 +45,7 @@ import com.nova.ui.screens.NovaHeader
 import com.nova.ui.screens.NovaMark
 import com.nova.ui.screens.NovaPalette
 import com.nova.ui.screens.NovaTheme
+import com.nova.ui.screens.NovaStateCard
 
 @Composable
 fun StatusScreen(
@@ -80,21 +80,17 @@ fun StatusScreen(
     }
 
     NovaTheme {
-        Column(Modifier.fillMaxSize().background(NovaPalette.ink)) {
+        Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(NovaPalette.surfaceHi, NovaPalette.ink, NovaPalette.shade)))) {
             NovaHeader("محادثة", "نوفا", "اسأل بطريقتك.")
             if (messages.isEmpty() && !generating) {
                 Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                    Column(Modifier.fillMaxWidth().align(Alignment.Center).clip(RoundedCornerShape(22.dp))
-                        .background(Brush.verticalGradient(listOf(NovaPalette.surfaceHi, NovaPalette.ink)))
-                        .border(1.dp, NovaPalette.line, RoundedCornerShape(22.dp)).padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        NovaMark(Modifier.size(70.dp))
-                        Text(if (modelReady) "ابدأ الشات برسالة." else if (status is NovaStatus.Failed) "الموديل مش جاهز" else "بحمّل الموديل…",
-                            color = NovaPalette.text, fontSize = 18.sp, lineHeight = 25.sp,
-                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                        if (modelReady) Text("اسأل عن فكرة أو عن حاجة بتحاول تفهمها.", color = NovaPalette.dim,
-                            fontSize = 12.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
-                    }
+                    NovaStateCard(
+                        label = "محادثة نوفا",
+                        title = if (modelReady) "ابدأ الشات برسالة." else if (status is NovaStatus.Failed) "الموديل مش جاهز" else "بحمّل الموديل…",
+                        detail = if (modelReady) "اسأل عن فكرة أو عن حاجة بتحاول تفهمها." else null,
+                        modifier = Modifier.align(Alignment.Center), alert = status is NovaStatus.Failed,
+                        motion = !modelReady && status !is NovaStatus.Failed,
+                    )
                 }
             } else {
                 LazyColumn(Modifier.weight(1f).fillMaxWidth().testTag("chat_messages"), state = listState,
@@ -142,7 +138,8 @@ private fun MessageBubble(fromUser: Boolean, text: String, canHear: Boolean, wor
         else RoundedCornerShape(topStart = 17.dp, topEnd = 4.dp, bottomStart = 17.dp, bottomEnd = 17.dp)
     Column(Modifier.fillMaxWidth(), horizontalAlignment = if (fromUser) Alignment.Start else Alignment.End) {
         Column(Modifier.widthIn(max = 360.dp).fillMaxWidth(if (fromUser) .85f else .95f)
-            .clip(shape).background(if (fromUser) NovaPalette.goldWash else NovaPalette.surface)
+            .clip(shape).background(Brush.verticalGradient(if (fromUser)
+                listOf(NovaPalette.goldWash, NovaPalette.surfaceHi) else listOf(NovaPalette.surfaceHi, NovaPalette.surface)))
             .border(1.dp, NovaPalette.line, shape).padding(horizontal = 12.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
