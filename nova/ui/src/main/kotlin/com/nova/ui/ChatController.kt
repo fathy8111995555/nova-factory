@@ -31,6 +31,9 @@ class InMemoryChatStore : ChatStore {
         ChatMessage((rows.lastOrNull()?.id ?: 0L) + 1, fromUser, text).also { rows.add(it) }
 }
 
+/** Characters the model can take in one prompt at the engine's context size, with room to answer. */
+private const val PROMPT_BUDGET = 4_000
+
 class ChatController(
     private val engine: InferenceEngine,
     private val modelIo: (() -> Unit) -> Unit = { it() },
@@ -154,28 +157,41 @@ class ChatController(
         val context = messages.takeLast(4).joinToString("\n") {
             (if (it.fromUser) "المستخدم: " else "نوفا: ") + it.text.takeLast(125)
         }
-        val grounding = retriever?.invoke(prompt)?.filter { it.isNotBlank() }?.take(4)?.joinToString("\n---\n") { it.take(900) }
+        /* Two short passages, not four long ones. The context is 4096 tokens and the reply needs
+           room too: an oversized prompt does not degrade, it fails outright in the native layer. */
+        val grounding = retriever?.invoke(prompt)?.filter { it.isNotBlank() }?.take(2)?.joinToString("\n---\n") { it.take(600) }
         /* A plain first question stays exactly the question: the model gets no wrapper it did not
            need, and the tests that pin that wording stay honest. Grounding and history are added
            only when there is something to add. */
-        val input = if (grounding.isNullOrBlank() && context.isEmpty()) {
-            prompt
-        } else {
-            buildString {
-                if (!grounding.isNullOrBlank()) {
-                    append("مقاطع من الكتب اللي عندك. استخدمها لو ليها علاقة بالسؤال:\n")
-                    append(grounding)
-                    append("\n\n")
+        fun assemble(ground: String?, history: String): String =
+            if (ground.isNullOrBlank() && history.isEmpty()) {
+                prompt
+            } else {
+                buildString {
+                    if (!ground.isNullOrBlank()) {
+                        append("مقاطع من الكتب اللي عندك. استخدمها لو ليها علاقة بالسؤال:\n")
+                        append(ground)
+                        append("\n\n")
+                    }
+                    if (history.isNotEmpty()) {
+                        append(history)
+                        append("\n")
+                    }
+                    append("المستخدم: ")
+                    append(prompt)
+                    append("\nنوفا:")
                 }
-                if (context.isNotEmpty()) {
-                    append(context)
-                    append("\n")
-                }
-                append("المستخدم: ")
-                append(prompt)
-                append("\nنوفا:")
             }
+
+        /* Fit the window: the books give way first, then the history, then the question is trimmed.
+           A prompt over the context is not a slow answer, it is no answer at all. */
+        var input = assemble(grounding, context)
+        if (input.length > PROMPT_BUDGET) {
+            DiagLog.add("books", "grounding dropped to fit the context")
+            input = assemble(null, context)
         }
+        if (input.length > PROMPT_BUDGET) input = assemble(null, "")
+        if (input.length > PROMPT_BUDGET) input = prompt.take(PROMPT_BUDGET)
         DiagLog.add("ask", prompt.take(60))
         if (!saveMessage(true, prompt)) return false
         replyInProgress = ""
