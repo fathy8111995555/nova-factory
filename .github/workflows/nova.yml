@@ -55,6 +55,24 @@ jobs:
           test "$BYTES" -gt 300000000
           ls -l "$MODEL"
 
+      # The books are his own corpus, so they are not in this public repository. They sit on a draft
+      # release only the owner can read, and the build fetches them with the run's own token. The
+      # digest of the unpacked database is checked here, so a truncated fetch fails before signing.
+      - name: The books that ship in the app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="corpus-src") | .id' | head -1)
+          test -n "$id"
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[] | select(.name=="corpus.db.xz") | .id' | head -1)
+          test -n "$asset"
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > /tmp/corpus.db.xz
+          xz -d -c /tmp/corpus.db.xz > /tmp/corpus.db
+          echo "587079def325640b106e1c76b43e0bb2e0d82dce746a26292cf1040cefd4d3e9  /tmp/corpus.db" | sha256sum -c -
+          gzip -9 -c /tmp/corpus.db > nova/nova-app/src/main/assets/sufi_corpus.db.gz
+          ls -l nova/nova-app/src/main/assets/sufi_corpus.db.gz
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -137,7 +155,7 @@ jobs:
           # A green build with no voice model inside is a failure, not a warning: the voice is the
           # reason this build exists, and the model is 27 MB of it.
           unzip -Z1 "$APK" > apk-files.txt
-          for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/model.gguf assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
+          for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/model.gguf assets/sufi_corpus.db.gz assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
             grep -Fx "$entry" apk-files.txt
           done
           {
