@@ -2,8 +2,9 @@ name: nova-design-preview
 
 on:
   push:
-    branches: [compose]
+    branches: [compose, "nova/motion-review"]
     paths:
+      - .github/workflows/nova-design-preview.yml
       - nova/ui/src/main/kotlin/com/nova/ui/screens/Screens.kt
       - nova/ui/src/main/kotlin/com/nova/ui/screens/NovaShell.kt
       - nova/ui/src/main/kotlin/com/nova/ui/StatusScreen.kt
@@ -58,6 +59,9 @@ jobs:
 
           import androidx.activity.ComponentActivity
           import androidx.compose.runtime.Composable
+          import androidx.compose.runtime.mutableStateOf
+          import androidx.compose.ui.test.performClick
+          import androidx.compose.ui.test.performTextInput
           import androidx.compose.ui.test.junit4.createAndroidComposeRule
           import androidx.compose.ui.test.onNodeWithText
           import androidx.compose.ui.test.onRoot
@@ -69,6 +73,7 @@ jobs:
           import com.nova.core.VoiceEntry
           import com.nova.ui.ChatMessage
           import com.nova.ui.StatusScreen
+          import com.nova.ui.model.ModelDownloader
           import com.nova.ui.providers.ProviderMode
           import com.nova.ui.screens.*
           import java.io.File
@@ -90,7 +95,9 @@ jobs:
                   VoiceEntry("arz-female", "صوت نسائي", "arzcs_female", "voice.onnx", 0, "", "fixture"),
               )
               private fun render(destination: NovaDestination, content: @Composable () -> Unit) {
+                  compose.mainClock.autoAdvance = false
                   compose.setContent { NovaTheme { NovaShell(destination, {}) { content() } } }
+                  compose.mainClock.advanceTimeBy(420)
                   compose.waitForIdle()
               }
               private fun capture(name: String) {
@@ -102,6 +109,10 @@ jobs:
               @Test fun home() {
                   render(NovaDestination.HOME) { HomeScreen("جاهز · llama.cpp", "nova-model.gguf", "الموديل المحلي", facts, {}, {}, {}) }
                   capture("01-home-jvm")
+                  compose.mainClock.advanceTimeBy(740)
+                  capture("11-home-motion-jvm")
+                  compose.mainClock.advanceTimeBy(740)
+                  capture("12-home-motion-jvm")
               }
               @Test fun chat() {
                   render(NovaDestination.CHAT) {
@@ -119,6 +130,12 @@ jobs:
               @Test fun books() {
                   render(NovaDestination.BOOKS) { BooksScreen(facts, listOf("كتاب تجريبي", "مرجع للعرض"), { emptyList() }, {}) }
                   capture("03-books-jvm")
+                  compose.onNodeWithText("ابحث في الكتب").performTextInput("سؤال للمراجعة")
+                  compose.mainClock.advanceTimeBy(100)
+                  compose.onNodeWithText("ابحث").performClick()
+                  compose.mainClock.advanceTimeBy(110)
+                  compose.onNodeWithText("مفيش نتائج").assertExists()
+                  capture("08-books-empty-jvm")
               }
               private fun settings(mode: ProviderMode) = render(NovaDestination.SETTINGS) {
                   SettingsScreen(mode, {}, "", {}, {}, "gemini-2.0-flash", {},
@@ -128,6 +145,11 @@ jobs:
               @Test fun settingsLocal() {
                   settings(ProviderMode.LOCAL)
                   capture("04-settings-local-jvm")
+                  compose.mainClock.advanceTimeBy(740)
+                  capture("13-settings-motion-jvm")
+                  compose.mainClock.advanceTimeBy(740)
+                  capture("14-settings-motion-jvm")
+                  compose.mainClock.autoAdvance = true
                   compose.onNodeWithText("تراخيص الصوت").performScrollTo()
                   capture("05-settings-voice-books-jvm")
               }
@@ -135,6 +157,35 @@ jobs:
                   settings(ProviderMode.ONLINE)
                   compose.onNodeWithText("مفتاح API").assertExists()
                   capture("06-settings-gemini-jvm")
+              }
+              @Test fun offline() {
+                  compose.setContent { NovaTheme { ModelInstallScreen(0, 100, ModelDownloader.OFFLINE, {}) } }
+                  compose.onNodeWithText("مفيش إنترنت").assertExists()
+                  capture("09-offline-jvm")
+              }
+              @Test fun installing() {
+                  compose.mainClock.autoAdvance = false
+                  compose.setContent { NovaTheme { ModelInstallScreen(235L * 1024 * 1024, 468L * 1024 * 1024, null, {}) } }
+                  compose.mainClock.advanceTimeBy(420)
+                  capture("10-loading-jvm")
+              }
+              @Test fun transition() {
+                  val screen = mutableStateOf(NovaDestination.HOME)
+                  compose.mainClock.autoAdvance = false
+                  compose.setContent {
+                      NovaTheme {
+                          NovaShell(screen.value, { screen.value = it }) {
+                              if (it == NovaDestination.HOME) HomeScreen("جاهز", "nova-model.gguf", "محلي", facts, {}, {}, {})
+                              else BooksScreen(facts, listOf("كتاب تجريبي"), { emptyList() }, {})
+                          }
+                      }
+                  }
+                  compose.mainClock.advanceTimeBy(440)
+                  compose.runOnIdle { screen.value = NovaDestination.BOOKS }
+                  compose.mainClock.advanceTimeBy(65)
+                  capture("15-transition-enter-jvm")
+                  compose.mainClock.advanceTimeBy(395)
+                  capture("16-transition-settled-jvm")
               }
               @Test fun diagnostics() {
                   render(NovaDestination.DIAG) {
@@ -154,12 +205,15 @@ jobs:
           set -euo pipefail
           DIR=nova/nova-app/build/outputs/nova-design
           python3 - "$DIR" <<'PY'
-          import pathlib, sys
+          import hashlib, pathlib, sys
           p = sorted(pathlib.Path(sys.argv[1]).glob('*.png'))
-          assert len(p) == 7, p
+          assert len(p) == 16, p
           assert all(f.read_bytes().startswith(bytes.fromhex('89504e470d0a1a0a')) for f in p), p
+          for prefixes in [ ("01-", "11-", "12-"), ("04-", "13-", "14-"), ("15-", "16-") ]:
+              hashes = {hashlib.sha256(next(f for f in p if f.name.startswith(prefix)).read_bytes()).hexdigest() for prefix in prefixes}
+              assert len(hashes) == len(prefixes), ("motion frames must differ", prefixes)
           print(*(f.name for f in p), sep='\n')
           PY
           TAG="jvm-shots-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" "$DIR"/*.png --target "$GITHUB_SHA" --draft --title "$TAG" --notes "Compose previews rendered on JVM using Robolectric and Roborazzi, with scripted sample content. Not device screenshots. Git commit $GITHUB_SHA. No APK."
-          printf 'Seven JVM previews, no device claim, APK, or Actions artifact; draft %s.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Sixteen JVM frames including timed motion states, no device claim, APK, or Actions artifact; draft %s.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
