@@ -30,7 +30,8 @@ import com.nova.ui.screens.NovaDestination
 import com.nova.ui.screens.NovaShell
 import com.nova.ui.screens.NovaTheme
 import com.nova.ui.screens.SettingsScreen
-import java.io.FileInputStream
+import android.graphics.Bitmap
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -54,10 +55,16 @@ class ChatScreenTest {
         }
         compose.waitForIdle()
         Thread.sleep(550)
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        val target = "/sdcard/Download/design-$name.png"
-        automation.executeShellCommand("screencap -p $target && test -s $target && echo captured").use { pfd ->
-            check(FileInputStream(pfd.fileDescriptor).use { it.bufferedReader().readText() }.contains("captured"))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val parent = requireNotNull(instrumentation.targetContext.getExternalFilesDir(null))
+        val dir = File(parent, "shots").apply { mkdirs() }
+        val target = File(dir, "design-$name.png")
+        val bitmap = requireNotNull(instrumentation.uiAutomation.takeScreenshot()) { "Android returned no screenshot for $name" }
+        try {
+            target.outputStream().use { out -> check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)) }
+            check(target.length() > 0L) { "No screenshot bytes for $name" }
+        } finally {
+            bitmap.recycle()
         }
     }
 
