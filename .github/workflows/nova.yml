@@ -1,5 +1,7 @@
 name: nova-build
 
+# One build for the whole delivery: the model, the books, the screens and the settings.
+
 on:
   push:
     branches: ["compose"]
