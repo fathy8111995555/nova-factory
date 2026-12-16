@@ -11,10 +11,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Real inference on the emulator, from the model the app actually ships.
+ * Real inference on the emulator, from the pinned model the app downloads.
  *
  * The workflow builds the native library for x86_64 and puts the same .gguf the release carries
- * into the APK's assets. This test copies it the way first launch does, loads it through the
+ * in a shell staging directory. This test copies it into private storage and loads it with the
  * shipped engine - no scripted replies, no injected answers - asks one question and waits for the
  * model's own words. If this passes, a screenshot of an answer is evidence.
  */
@@ -27,12 +27,6 @@ class RealInferenceTest {
             InstrumentationRegistry.getInstrumentation().uiAutomation
                 .executeShellCommand("echo \"$clean\" >> /sdcard/Download/nova-inference.txt")
                 .use { pfd -> FileInputStream(pfd.fileDescriptor).use { it.readBytes() } }
-        }
-    }
-
-    private fun shell(command: String) {
-        InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command).use { pfd ->
-            FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
         }
     }
 
@@ -65,19 +59,20 @@ class RealInferenceTest {
             note("bundled model already present bytes=" + bundled.length())
         }
 
-        /* Fallback for a build without the asset: the workflow leaves a copy in Downloads. */
-        if (!bundled.isFile || bundled.length() < 1_000_000L) {
-            val pkg = context.packageName
-            shell("mkdir -p /sdcard/Android/data/$pkg/files")
-            shell("cp /sdcard/Download/model.gguf /sdcard/Android/data/$pkg/files/model.gguf")
-            val external = File(context.getExternalFilesDir(null), "model.gguf")
-            note("external model bytes=" + (if (external.isFile) external.length() else -1))
-            if (external.isFile && external.length() > 1_000_000L) external.copyTo(bundled, overwrite = true)
+        /* The CI host stages the pinned public model in the shell-owned staging directory.
+           Stream it through the instrumentation shell descriptor; do not depend on scoped storage. */
+        if (bundled.length() != com.nova.ui.model.ModelDownloader.BYTES) {
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            automation.executeShellCommand("cat /data/local/tmp/nova-model.gguf").use { pfd ->
+                FileInputStream(pfd.fileDescriptor).use { input ->
+                    bundled.outputStream().use { out -> input.copyTo(out, 64 * 1024) }
+                }
+            }
         }
 
         assertTrue(
-            "no model on the device: the APK must carry assets/model.gguf",
-            bundled.isFile && bundled.length() > 1_000_000L,
+            "expected the pinned model after CI staging; actual bytes=${bundled.length()}",
+            bundled.isFile && bundled.length() == com.nova.ui.model.ModelDownloader.BYTES,
         )
         note("model ready bytes=" + bundled.length())
 
