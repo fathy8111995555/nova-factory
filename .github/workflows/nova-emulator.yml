@@ -86,10 +86,13 @@ jobs:
             STATUS=$?
             mkdir -p shots
             adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/. shots/ 2>/dev/null || true
+            adb shell ls -l /sdcard/Download > downloads.txt 2>&1 || true
+            adb pull /sdcard/Download/. shots/ 2>/dev/null || true
             adb shell am start -n com.builder.htmlapp.nova2/com.nova.app.MainActivity || true
             sleep 8
             adb shell screencap -p /sdcard/nova-launch.png && adb pull /sdcard/nova-launch.png shots/nova-launch.png || true
             ls -l shots
+            { echo "### what was pulled"; cat downloads.txt 2>/dev/null || true; ls -l shots; } >> "$GITHUB_STEP_SUMMARY"
             exit $STATUS
 
       - name: Keep the screenshots
