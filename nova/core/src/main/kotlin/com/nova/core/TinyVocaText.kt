@@ -12,15 +12,25 @@ data class Tokenized(val ids: IntArray, val stress: IntArray) {
     val size: Int get() = ids.size
 }
 
+/**
+ * The table as it is read: the id of every symbol, and which of them are vowels.
+ *
+ * The vowel set is not a detail. The model takes stress as a parallel feature that rides on the next
+ * *vowel*, so a stress mark standing before a consonant belongs to the vowel that follows it. Without
+ * this, كَلْب would come out with the stress on the k and sound wrong in a way no error would show.
+ */
+data class SymbolTable(val ids: Map<String, Int>, val vowels: Set<String>)
+
 object TinyVocaText {
 
     const val COLUMNS = 3
     const val SPACE = "<sp>"
     const val PAD = "<pad>"
 
-    /** symbol -> id, in file order. Throws on a duplicate symbol or a row that is not three cells. */
-    fun parseTable(text: String): Map<String, Int> {
+    /** Reads the table. Throws on a duplicate symbol or a row that is not three cells. */
+    fun parseTable(text: String): SymbolTable {
         val out = LinkedHashMap<String, Int>()
+        val vowels = LinkedHashSet<String>()
         text.split("\n").forEachIndexed { index, raw ->
             val line = raw.trim()
             if (line.isEmpty() || line.startsWith("#")) return@forEachIndexed
@@ -29,9 +39,10 @@ object TinyVocaText {
             if (cells.size != COLUMNS) throw IllegalArgumentException("$at: لازم $COLUMNS أعمدة، لقيت ${cells.size}")
             val id = cells[0].toIntOrNull() ?: throw IllegalArgumentException("$at: المعرّف مش رقم")
             if (out.put(cells[1], id) != null) throw IllegalArgumentException("$at: الرمز ${cells[1]} مكرر")
+            if (cells[2] == "vowel") vowels.add(cells[1])
         }
         if (out.isEmpty()) throw IllegalArgumentException("جدول الرموز فاضي")
-        return out
+        return SymbolTable(out, vowels)
     }
 
     /**
@@ -39,9 +50,9 @@ object TinyVocaText {
      * ˈ and ˌ ride on the next token as the parallel stress feature, and the longest symbol that
      * matches wins so aː, tʃ and eɪ stay single tokens.
      */
-    fun tokenize(phonemes: String, table: Map<String, Int>): Tokenized {
-        val space = table[SPACE] ?: throw IllegalArgumentException("الجدول مفيهوش $SPACE")
-        val multi = table.keys
+    fun tokenize(phonemes: String, table: SymbolTable): Tokenized {
+        val space = table.ids[SPACE] ?: throw IllegalArgumentException("الجدول مفيهوش $SPACE")
+        val multi = table.ids.keys
             .filter { it.length > 1 && !it.startsWith("<") }
             .sortedByDescending { it.length }
         val ids = ArrayList<Int>()
@@ -71,10 +82,14 @@ object TinyVocaText {
                     }
                 }
                 if (token == null) token = ch.toString()
-                val id = table[token] ?: throw IllegalArgumentException("الرمز $token مش في الجدول")
+                val id = table.ids[token] ?: throw IllegalArgumentException("الرمز $token مش في الجدول")
                 ids.add(id)
-                stress.add(pending)
-                pending = 0
+                if (token in table.vowels) {
+                    stress.add(pending)
+                    pending = 0
+                } else {
+                    stress.add(0)
+                }
                 i += token.length
             }
         }
@@ -83,10 +98,10 @@ object TinyVocaText {
     }
 
     /** The ids of a whole utterance: <bos>, the words, <eos>. */
-    fun sentence(phonemes: String, table: Map<String, Int>): Tokenized {
+    fun sentence(phonemes: String, table: SymbolTable): Tokenized {
         val body = tokenize(phonemes, table)
-        val bos = table["<bos>"] ?: throw IllegalArgumentException("الجدول مفيهوش <bos>")
-        val eos = table["<eos>"] ?: throw IllegalArgumentException("الجدول مفيهوش <eos>")
+        val bos = table.ids["<bos>"] ?: throw IllegalArgumentException("الجدول مفيهوش <bos>")
+        val eos = table.ids["<eos>"] ?: throw IllegalArgumentException("الجدول مفيهوش <eos>")
         val ids = IntArray(body.size + 2)
         val stress = IntArray(body.size + 2)
         ids[0] = bos
