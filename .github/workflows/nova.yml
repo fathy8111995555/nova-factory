@@ -16,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -152,3 +152,18 @@ jobs:
           path: nova/nova-app/build/outputs/apk/release/*.apk
           # A green build that produced no APK is a failure, not a warning.
           if-no-files-found: error
+
+      # A draft release is unpublished: only the owner can see it or download its asset.
+      - name: Attach the APK to a draft release
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=$(find nova/nova-app/build/outputs/apk/release -name '*.apk' | head -1)
+          SIZE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          printf 'version: 2.1.0\nfile: %s\nsize: %s\nsha256: %s\nlicences: see the notices inside the APK\n' "$(basename "$APK")" "$SIZE" "$SHA" > notes.txt
+          gh release create "$TAG" "$APK" --draft --title "$TAG" --notes-file notes.txt
+          echo "draft $TAG created" >> "$GITHUB_STEP_SUMMARY"
