@@ -130,36 +130,3 @@ jobs:
           path: nova/nova-app/build/outputs/apk/release/*.apk
           # A green build that produced no APK is a failure, not a warning.
           if-no-files-found: error
-
-  # One-shot: publish the signed APK from run #119 as a public release, then this job is removed.
-  publish-stage1:
-    if: contains(github.event.head_commit.message, '[publish-stage1]')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-      actions: read
-    steps:
-      - name: Fetch the APK this release is about
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh run download 49701250169 -R "$GITHUB_REPOSITORY" -n nova-apk -D out
-          APK=$(find out -name '*.apk' | head -1)
-          test -n "$APK"
-          echo "APK=$APK"
-          ACTUAL=$(sha256sum "$APK" | cut -d' ' -f1)
-          echo "sha256=$ACTUAL"
-          test "$ACTUAL" = "8ad9e48c7bfc7321eca296e3d7dd75cc5b863c70673bad83613963ca7fb62f0d"
-          cp "$APK" nova-stage1.apk
-
-      - name: Publish
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          gh release create stage1 nova-stage1.apk#nova-stage1.apk \
-            --title "Nova stage 1" \
-            --notes "Signed APK, applicationId com.builder.htmlapp.nova2, sha256 8ad9e48c7bfc7321eca296e3d7dd75cc5b863c70673bad83613963ca7fb62f0d. Install, open, tap the model button, pick a .gguf from Downloads." \
-            || gh release upload stage1 nova-stage1.apk#nova-stage1.apk --clobber
