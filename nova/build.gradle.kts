@@ -17,15 +17,6 @@ val moduleFiles = providers.provider {
         .toList()
 }
 
-fun parseModuleFile(f: File): Map<String, String> = f.readLines()
-    .map { it.trim() }
-    .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("[") }
-    .mapNotNull { line ->
-        val parts = line.split("=", limit = 2)
-        if (parts.size != 2) null else parts[0].trim() to parts[1].trim().trim('"')
-    }
-    .toMap()
-
 /* The module.toml files are the input of the index. Declaring them is what keeps the drift gate
    alive: an output with no declared inputs has a constant cache key, so a cached INDEX.md could be
    restored from the build cache and the diff check would pass with nothing regenerated. */
@@ -37,6 +28,7 @@ val moduleTomls = fileTree(projectDir) {
 tasks.register("index") {
     val mods = moduleFiles
     val out = layout.projectDirectory.file("INDEX.md")
+    val root = rootDirFile
     inputs.files(moduleTomls)
     outputs.file(out)
     doLast {
@@ -48,8 +40,15 @@ tasks.register("index") {
         sb.appendLine("| الجزء | مكانه | بيملك إيه | مين مسؤوله | سطحه العام | حالته |")
         sb.appendLine("|---|---|---|---|---|---|")
         for (f in mods.get()) {
-            val m = parseModuleFile(f)
-            val dir = f.parentFile.relativeTo(rootDirFile).path
+            val m = f.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("[") }
+                .mapNotNull { line ->
+                    val parts = line.split("=", limit = 2)
+                    if (parts.size != 2) null else parts[0].trim() to parts[1].trim().trim('"')
+                }
+                .toMap()
+            val dir = f.parentFile.relativeTo(root).path
             sb.appendLine("| ${m["name"] ?: dir} | `${dir}/` | ${m["owns"] ?: "?"} | ${m["owner"] ?: "?"} | ${m["surface"] ?: "?"} | ${m["status"] ?: "?"} |")
         }
         sb.appendLine()
@@ -67,20 +66,20 @@ val allowedEdges = mapOf(
     ":core" to emptySet<String>()
 )
 
-val moduleDirs: Map<String, File> = subprojects.associate { it.path to it.projectDir }
-
 tasks.register("checkDeps") {
+    val projectDirs: Map<String, File> = subprojects.associate { it.path to it.projectDir }
+    val root = rootDirFile
+    val edges = allowedEdges
     doLast {
         var bad = 0
-        val projectDirs = moduleDirs
-        val tomlDirs = rootDirFile.walkTopDown()
+        val tomlDirs = root.walkTopDown()
             .filter { it.isFile && it.name == "module.toml" && !it.path.contains("/build/") && !it.path.contains("/.git/") }
             .map { it.parentFile.absolutePath }
             .toSet()
 
         for ((mod, dir) in projectDirs) {
             if (dir.absolutePath !in tomlDirs) continue
-            val allowed = allowedEdges[mod]
+            val allowed = edges[mod]
             if (allowed == null) {
                 println("UNDECLARED MODULE: $mod has a module.toml but no allowed-edges entry in checkDeps")
                 bad++
@@ -109,15 +108,16 @@ tasks.register("checkDeps") {
 
 /* A failure may only live inside NovaStatus. Any error-shaped field elsewhere fails the build. */
 tasks.register("checkNoErrorFields") {
+    val root = rootDirFile
     doLast {
         val pattern = Regex("""\b(var|val)\s+(lastError|errorMessage|lastErr|err|errorText)\b""")
         var hits = 0
-        rootDirFile.walkTopDown()
+        root.walkTopDown()
             .filter { it.isFile && it.extension == "kt" && !it.path.contains("/build/") && it.name != "Status.kt" }
             .forEach { f ->
                 f.readLines().forEachIndexed { i, line ->
                     if (pattern.containsMatchIn(line) && !line.trim().startsWith("//")) {
-                        println("ERROR FIELD OUTSIDE Status.kt: ${f.relativeTo(rootDirFile)}:${i + 1}: ${line.trim()}")
+                        println("ERROR FIELD OUTSIDE Status.kt: ${f.relativeTo(root)}:${i + 1}: ${line.trim()}")
                         hits++
                     }
                 }
@@ -130,20 +130,19 @@ tasks.register("checkNoErrorFields") {
 /* The live work list: generated from plan/plan.tsv, and honest by rule. */
 val planFile = layout.projectDirectory.file("plan/plan.tsv")
 
-fun planRows(): List<List<String>> = planFile.asFile.readLines()
-    .map { it.trim() }
-    .filter { it.isNotEmpty() && !it.startsWith("#") }
-    .map { it.split("\t").map { c -> c.trim() } }
-
 val allowedStates = setOf("لم يبدأ", "شغال", "خلص", "متعطل", "مستني فا")
 
 tasks.register("plan") {
     val src = planFile
+    val srcFile = planFile.asFile
     val out = layout.projectDirectory.file("PLAN.md")
     inputs.file(src)
     outputs.file(out)
     doLast {
-        val rows = planRows()
+        val rows = srcFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .map { it.split("\t").map { c -> c.trim() } }
         val sb = StringBuilder()
         sb.appendLine("# NOVA — قايمة الشغل")
         sb.appendLine()
@@ -169,16 +168,21 @@ tasks.register("plan") {
 }
 
 tasks.register("checkPlan") {
+    val srcFile = planFile.asFile
+    val states = allowedStates
     dependsOn("plan")
     inputs.file(planFile)
     doLast {
-        val rows = planRows()
+        val rows = srcFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .map { it.split("\t").map { c -> c.trim() } }
         var bad = 0
         rows.forEachIndexed { i, r ->
             if (r.size != 4) { println("PLAN ROW ${i + 1}: needs 4 columns, has ${r.size}"); bad++; return@forEachIndexed }
             val state = r[1]
             val proof = r[3]
-            if (state !in allowedStates) { println("PLAN ROW ${i + 1}: unknown state '$state'"); bad++ }
+            if (state !in states) { println("PLAN ROW ${i + 1}: unknown state '$state'"); bad++ }
             if (state == "خلص" && !proof.startsWith("جهازه:")) {
                 println("PLAN ROW ${i + 1}: marked done without proof on his device — proof must start with جهازه:")
                 bad++
@@ -192,10 +196,14 @@ tasks.register("checkPlan") {
 
 /* The batch rule: a stage cannot be declared done as a batch with fewer than ten proven changes. */
 tasks.register("checkBatch") {
+    val srcFile = planFile.asFile
     dependsOn("plan")
     inputs.file(planFile)
     doLast {
-        val rows = planRows()
+        val rows = srcFile.readLines()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("#") }
+            .map { it.split("\t").map { c -> c.trim() } }
         var bad = 0
         rows.groupBy { it[0] }.forEach { (stage, items) ->
             val done = items.count { it[1] == "خلص" }
