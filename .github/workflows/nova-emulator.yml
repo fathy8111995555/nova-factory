@@ -65,6 +65,24 @@ jobs:
           curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" -o nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           test -s nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
 
+      # The emulator is x86_64 and the shipped library is arm64 only, so a real model could never
+      # load there. This builds the same engine for x86_64 and puts a small model on the device,
+      # so an answer in a screenshot comes from a model and not from a script.
+      - name: Build the native engine for x86_64
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash scripts/build-llama-android.sh
+          ls -l app/src/main/jniLibs/x86_64/libnova_llama.so
+
+      - name: A small model for real inference
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/model.gguf "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          test -s /tmp/model.gguf
+          ls -l /tmp/model.gguf
+          echo "model sha256: $(sha256sum /tmp/model.gguf | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -82,6 +100,7 @@ jobs:
           disable-animations: true
           script: |
             set +e
+            adb push /tmp/model.gguf /sdcard/Download/model.gguf || true
             gradle -p nova :app:connectedDebugAndroidTest
             STATUS=$?
             mkdir -p shots
