@@ -1,5 +1,6 @@
 package com.nova.app
 
+import android.app.AlertDialog
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -13,14 +14,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
 import com.nova.core.Diagnostic
 import com.nova.core.NovaStatus
 import com.nova.core.VoiceCatalog
 import com.nova.core.VoiceEntry
 import com.nova.ui.ChatController
 import com.nova.ui.StatusScreen
+import com.nova.ui.TinyVocaVoice
+import com.nova.ui.VoiceResult
 import com.nova.ui.llamaEngine
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * The one place the app's state lives. The screen renders it and keeps no copy.
@@ -39,16 +44,21 @@ class AppState {
 class MainActivity : ComponentActivity() {
 
     private val appState = AppState()
+    private val modelWorker = Executors.newSingleThreadExecutor()
     private lateinit var controller: ChatController
     private val modelDir: File by lazy { File(filesDir, "models") }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        /* No voice is wired yet: the voice set is not settled, and shipping a voice we have no right
-           to distribute is not an option. The contract and the gate are in place, so the day the set
-           is decided it arrives as configuration rather than a rewrite. */
-        controller = ChatController(llamaEngine())
+        val chatStore = AndroidChatStore(this)
+        controller = ChatController(
+            llamaEngine(),
+            modelIo = { job -> modelWorker.execute(job) },
+            dispatch = { job -> runOnUiThread(job) },
+            store = chatStore,
+            afterClose = { chatStore.close(); modelWorker.shutdown() }
+        )
         modelDir.mkdirs()
 
         /* The voice list is data in the APK. A row that cannot be read is a line on the screen,
@@ -56,10 +66,11 @@ class MainActivity : ComponentActivity() {
         val voices: List<VoiceEntry> = try {
             assets.open("voices.tsv").bufferedReader().use { VoiceCatalog.parse(it.readText()) }
         } catch (t: Throwable) {
-            controller.voiceCatalogUnreadable(t.message ?: t.toString())
+            controller.voiceCatalogUnreadable("مش قادر أقرا ملف الأصوات جوّه التطبيق.")
             emptyList()
         }
 
+        val phonemizer = ArzProcessPhonemizer(this)
         setContent {
             /* The picker is the only way a model gets in, and the choice is remembered so it is
                made once. The copy is done by the controller, which turns every failure into a
@@ -67,34 +78,71 @@ class MainActivity : ComponentActivity() {
             val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                 if (uri != null) {
                     val name = displayName(uri)
-                    controller.importModel(modelDir, name) {
-                        contentResolver.openInputStream(uri)
-                    }
-                    if (controller.status is NovaStatus.Ready || controller.status is NovaStatus.Working) {
-                        getSharedPreferences("nova", MODE_PRIVATE).edit().putString("model", name).apply()
+                    controller.importModel(modelDir, name, open = { contentResolver.openInputStream(uri) }) { loaded ->
+                        getSharedPreferences("nova", MODE_PRIVATE).edit().putString("model", loaded).apply()
                     }
                 }
             }
 
-            /* The picker is the only way a model gets in, and the choice is remembered so it is
-               made once. The copy is done by the controller, which turns every failure into a
-               line the screen shows. */
-            val voice = remember { mutableStateOf(getSharedPreferences("nova", MODE_PRIVATE).getString("voice", null)) }
+            val prefs = remember { getSharedPreferences("nova", MODE_PRIVATE) }
+            val voice = remember { mutableStateOf(voices.find { it.id == prefs.getString("voice", null) } ?: voices.firstOrNull()) }
+            var voiceBusy by remember { mutableStateOf(false) }
             LaunchedEffect(controller.status) { appState.set(controller.status) }
             StatusScreen(
                 status = controller.status,
-                answer = controller.answer,
+                logo = painterResource(R.mipmap.ic_launcher),
+                modelName = controller.modelName,
+                messages = controller.messages,
+                replyInProgress = controller.replyInProgress,
+                modelReady = controller.modelReady,
+                isLoading = controller.isLoading,
+                onSend = controller::ask,
                 onPickModel = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
                 voices = voices,
-                selectedVoice = voice.value,
+                onVoiceNotice = { showVoiceNotice() },
+                selectedVoice = voice.value?.id,
+                voiceBusy = voiceBusy,
                 onPickVoice = { picked ->
-                    voice.value = picked.id
-                    getSharedPreferences("nova", MODE_PRIVATE).edit().putString("voice", picked.id).apply()
-                    controller.chooseVoice(picked)
+                    voice.value = picked
+                    prefs.edit().putString("voice", picked.id).apply()
+                },
+                onHear = play@{ text ->
+                    val picked = voice.value ?: return@play
+                    if (voiceBusy) return@play
+                    val speaker = when (picked.speaker) { "arzcs_male" -> 0; "arzcs_female" -> 1; else -> null }
+                    if (speaker == null) {
+                        controller.voiceFinished(picked, VoiceResult.Failed("voice_config", "الصوت المختار مش معروف للموديل."))
+                        return@play
+                    }
+                    val engine = TinyVocaVoice(assets, picked, phonemizer, speaker)
+                    voiceBusy = true
+                    controller.showWorking("بيشغّل الرد · ${picked.label}")
+                    engine.speak(text) { result ->
+                        engine.release()
+                        runOnUiThread {
+                            if (!isDestroyed) {
+                                voiceBusy = false
+                                controller.voiceFinished(picked, result)
+                            }
+                        }
+                    }
                 }
             )
-            LaunchedEffect(Unit) { controller.start(modelDir) }
+            LaunchedEffect(Unit) { controller.start(modelDir, prefs.getString("model", null)) }
         }
+    }
+
+    override fun onDestroy() {
+        if (::controller.isInitialized) controller.close()
+        super.onDestroy()
+    }
+
+    private fun showVoiceNotice() {
+        val notice = runCatching {
+            assets.open("licenses/VOICE-NOTICE.txt").bufferedReader().use { it.readText() }
+        }.getOrElse { "ملف تراخيص الصوت مش مقروء." }
+        AlertDialog.Builder(this).setTitle("تراخيص الصوت").setMessage(notice)
+            .setPositiveButton("قفل", null).show()
     }
 
     /** The name the picker reports, which is what the file is called in Downloads. */
