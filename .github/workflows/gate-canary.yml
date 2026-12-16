@@ -1,0 +1,73 @@
+name: gate-canary
+
+# Proves the gates still bite. A gate that has been switched off in configuration reports nothing,
+# so something outside the gates has to try them on purpose. If a gate accepts a known violation,
+# this workflow fails and the gate is dead.
+on:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+          export PATH="$SDKMAN:$PATH"
+          # `yes` is killed by SIGPIPE when sdkmanager exits; with pipefail that is exit 141.
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0"
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.3"
+          cache-read-only: true
+
+      - name: checkNoErrorFields must reject a known violation
+        run: |
+          set -euo pipefail
+          mkdir -p nova/core/src/main/kotlin
+          printf 'package com.nova.core\n\nval errorMessage: String? = null\n' > nova/core/src/main/kotlin/Canary.kt
+          if gradle -p nova checkNoErrorFields; then
+            echo "::error::checkNoErrorFields accepted a known violation - the gate is dead"
+            exit 1
+          fi
+
+      - name: checkDeps must reject a forbidden edge
+        run: |
+          set -euo pipefail
+          cp nova/nova-app/build.gradle.kts /tmp/app.bak
+          printf '\ndependencies { implementation(project(":engine")) }\n' >> nova/nova-app/build.gradle.kts
+          if gradle -p nova checkDeps; then
+            echo "::error::checkDeps accepted :app -> :engine - the gate is dead"
+            exit 1
+          fi
+          cp /tmp/app.bak nova/nova-app/build.gradle.kts
+
+      - name: no workflow step may fail silently, and no workflow may disable the daemon
+        run: |
+          set -euo pipefail
+          # Scoped to the nova workflows on purpose: the older factory workflows in this repo still
+          # pass --no-daemon, and a repo-wide grep would fail on them forever.
+          if grep -rn "continue-on-error: true" .github/workflows/nova.yml .github/workflows/gate-canary.yml; then
+            echo "::error::a workflow step is allowed to fail silently"
+            exit 1
+          fi
+          if grep -rn -- "--no-daemon" .github/workflows/nova.yml .github/workflows/gate-canary.yml; then
+            echo "::error::a workflow still disables the Gradle daemon"
+            exit 1
+          fi
