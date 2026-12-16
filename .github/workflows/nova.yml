@@ -153,6 +153,26 @@ jobs:
           for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/sufi_corpus.db assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
             grep -Fx "$entry" apk-files.txt
           done
+          # Verify the database that actually shipped, not the source attachment or UI fixture.
+          # The check exports only counts and a digest, never a title or a passage.
+          unzip -p "$APK" assets/sufi_corpus.db > /tmp/nova-packaged-corpus.db
+          echo "587079def325640b106e1c76b43e0bb2e0d82dce746a26292cf1040cefd4d3e9  /tmp/nova-packaged-corpus.db" | sha256sum -c -
+          python3 - "$APK" <<'PY' | tee /tmp/nova-corpus-summary.txt
+          import sqlite3, sys, zipfile
+          with sqlite3.connect("file:/tmp/nova-packaged-corpus.db?mode=ro", uri=True) as db:
+              books = db.execute("SELECT count(*) FROM books").fetchone()[0]
+              passages = db.execute("SELECT count(*) FROM passages").fetchone()[0]
+              assert books == 19 and passages > 0, (books, passages)
+              fixtures = ("كتاب تجريبي", "مرجع للعرض")
+              assert db.execute("SELECT count(*) FROM books WHERE trim(title) IN (?, ?)", fixtures).fetchone()[0] == 0
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              for entry in apk.namelist():
+                  if entry.startswith("classes") and entry.endswith(".dex"):
+                      code = apk.read(entry)
+                      assert all(title.encode("utf-8") not in code for title in fixtures), (entry, "preview fixture shipped")
+          print(f"Packaged SQLite corpus: {books} books, {passages} passages; no preview fixture titles in corpus or app code.")
+          PY
+          rm /tmp/nova-packaged-corpus.db
           {
             echo "### nova build"
             echo ""
@@ -161,7 +181,7 @@ jobs:
             echo "- sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
             echo "- commit: $GITHUB_SHA"
             echo '```text'
-            cat /tmp/nova-apk-package.txt /tmp/nova-apk-signing.txt
+            cat /tmp/nova-apk-package.txt /tmp/nova-apk-signing.txt /tmp/nova-corpus-summary.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
