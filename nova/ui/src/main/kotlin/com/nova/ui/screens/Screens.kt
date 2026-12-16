@@ -1,5 +1,6 @@
 package com.nova.ui.screens
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,9 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,6 +58,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nova.core.CorpusFacts
@@ -114,7 +119,7 @@ fun HomeScreen(headline: String, modelLine: String, providerLine: String, facts:
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
             NovaMark(Modifier.size(87.dp))
             Text("نوفا", color = NovaPalette.text, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
-            Text("مساحتك للسؤال والمعرفة", color = NovaPalette.gold, fontSize = 14.sp)
+            Text("مساعدك للسؤال والمعرفة", color = NovaPalette.gold, fontSize = 14.sp)
             Text(headline, color = NovaPalette.dim, fontSize = 12.sp, textAlign = TextAlign.Center)
             Button(onClick = onChat, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("ابدأ الشات", fontWeight = FontWeight.Bold) }
         }
@@ -139,7 +144,14 @@ private fun ActionTile(title: String, hint: String, onClick: () -> Unit) {
             Text(title, color = NovaPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             if (hint.isNotBlank()) Text(hint, color = NovaPalette.dim, fontSize = 12.sp, lineHeight = 18.sp)
         }
-        Text("‹", color = NovaPalette.gold, fontSize = 23.sp)
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Canvas(Modifier.size(13.dp)) {
+            val tip = size.width * (if (rtl) .27f else .73f)
+            val tail = size.width * (if (rtl) .73f else .27f)
+            val mid = Offset(tip, size.height * .5f)
+            drawLine(NovaPalette.gold, Offset(tail, size.height * .16f), mid, 1.5.dp.toPx(), StrokeCap.Round)
+            drawLine(NovaPalette.gold, mid, Offset(tail, size.height * .84f), 1.5.dp.toPx(), StrokeCap.Round)
+        }
     }
 }
 
@@ -204,7 +216,7 @@ fun SettingsScreen(
 ) {
     val online = mode == ProviderMode.ONLINE
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("nova_settings_scroll")) {
-        NovaHeader("تخصيص نوفا", "الإعدادات", "اختار نوفا بترد إزاي، وبأنهي صوت.")
+        NovaHeader("تخصيص نوفا", "الإعدادات", "اختار نوفا بترد إزاي، وبأي صوت.")
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
             Section("٠١", "المزوّد", "اختار مكان تشغيل الرد.") {
                 Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -250,7 +262,7 @@ fun SettingsScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text("الإجابة من الكتب", color = NovaPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text("نوفا بتدور في المكتبة قبل ما ترد.", color = NovaPalette.dim, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text("نوفا بتدوّر في المكتبة قبل ما ترد.", color = NovaPalette.dim, fontSize = 12.sp, lineHeight = 17.sp)
                         if (facts.books > 0) Text(corpusLine(facts), color = NovaPalette.gold, fontSize = 12.sp)
                     }
                     Switch(checked = booksOn, onCheckedChange = onBooksOn,
@@ -325,7 +337,7 @@ fun DiagnosticsScreen(model: String, engine: String, provider: String, ram: Stri
     }
 }
 
-private fun corpusLine(facts: CorpusFacts) = "${facts.books} كتاب · ${facts.passages} مقطع"
+private fun corpusLine(facts: CorpusFacts) = "الكتب: ${facts.books} · المقاطع: ${facts.passages}"
 
 @Composable
 private fun FactRow(key: String, value: String) {
