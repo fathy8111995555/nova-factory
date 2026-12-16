@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 class LlamaCppEngine(
     private val loadLibrary: () -> Unit,
-    private val nCtx: Int = 2048,
+    private val nCtx: Int = 4096,
     private val threads: Int = 4
 ) : InferenceEngine {
 
@@ -47,6 +47,19 @@ class LlamaCppEngine(
 
     override fun generate(request: GenerateRequest, onEvent: (TokenEvent) -> Unit): Generation {
         val cancelled = AtomicBoolean(false)
+        /* The native layer answers a prompt that does not fit with a null array, which reaches the
+           screen as "returned null" and tells nobody anything. Refuse here, in words. */
+        if (request.prompt.length > MAX_PROMPT_CHARS) {
+            onEvent(
+                TokenEvent.Error(
+                    "prompt_too_long",
+                    "السؤال مع المقاطع أطول من سعة الموديل. قلّل السؤال أو اقفل «الإجابة من الكتب».",
+                ),
+            )
+            return object : Generation {
+                override fun cancel() = Unit
+            }
+        }
         val h = synchronized(lock) { handle }
         if (h == 0L) {
             onEvent(TokenEvent.Error(code = "not_loaded", cause = libraryError ?: "call load() before generate()"))
@@ -102,5 +115,7 @@ class LlamaCppEngine(
 
     companion object {
         const val ENGINE = "llama.cpp"
+        /** Conservative for a 4096-token context with room to answer: Arabic runs ~2 chars a token. */
+        private const val MAX_PROMPT_CHARS = 6_000
     }
 }
