@@ -4,6 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.nova.core.NovaStatus
+import com.nova.core.VoiceCatalog
+import com.nova.core.VoiceEntry
 import com.nova.engine.GenerateRequest
 import com.nova.engine.InferenceEngine
 import com.nova.engine.LlamaCppEngine
@@ -101,6 +103,23 @@ class ChatController(
      * Returns false when there is nothing to say or no voice is installed, and the state says which
      * - the screen never gets a button that does nothing quietly.
      */
+    /**
+     * Records the voice he picked. It is a visible choice with a visible answer: the line names the
+     * voice and its size, and says plainly that the front end is not in yet, instead of pretending
+     * to speak.
+     */
+    fun chooseVoice(entry: VoiceEntry) {
+        status = NovaStatus.Standby(
+            what = "الصوت المختار: ${entry.label} · ${VoiceCatalog.sizeLabel(entry.bytes)}",
+            why = "الموديل جوّه التطبيق، والفرونت إند المصري هو اللي ناقص"
+        )
+    }
+
+    /** The voice file could not be read. One line, and the reason, instead of an empty picker. */
+    fun voiceCatalogUnreadable(why: String) {
+        status = NovaStatus.Standby(what = "قايمة الأصوات مش مقروءة", why = why)
+    }
+
     /** Lets the voice report what it is doing without owning the state itself. */
     fun showWorking(step: String, progress: Int?) {
         if (status is NovaStatus.Failed) return
