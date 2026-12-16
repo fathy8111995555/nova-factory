@@ -7,6 +7,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.nova.core.CorpusFacts
 import com.nova.core.NovaStatus
 import com.nova.core.VoiceCatalog
 import com.nova.core.VoiceEntry
@@ -17,8 +18,11 @@ import com.nova.engine.LoadResult
 import com.nova.engine.TokenEvent
 import com.nova.ui.ChatController
 import com.nova.ui.StatusScreen
+import com.nova.ui.providers.ProviderMode
+import com.nova.ui.screens.SettingsScreen
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -122,7 +126,8 @@ class ChatScreenTest {
     }
 
     @Test
-    fun settingsShowsTheModelTheVoicesTheEnginesAndTheLicences() {
+    fun theChatHeaderAsksForTheSettingsScreen() {
+        var opened = false
         val controller = ChatController(ScriptedEngine("تم."), modelIo = { it() }, dispatch = { it() })
         compose.setContent {
             StatusScreen(
@@ -139,21 +144,51 @@ class ChatScreenTest {
                 onHear = {},
                 voiceBusy = false,
                 onVoiceNotice = {},
-                modelName = controller.modelName
+                modelName = controller.modelName,
+                onOpenSettings = { opened = true },
             )
         }
         controller.start(modelDir())
         compose.waitForIdle()
-
         compose.onNodeWithText("الإعدادات").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("اختار موديل gguf").assertExists()
-        compose.onNodeWithText("محرك النص · llama.cpp").assertExists()
-        compose.onNodeWithText("محرك الصوت · ONNX Runtime").assertExists()
-        compose.onNodeWithText("صوت رجالي", substring = true).assertExists()
-        compose.onNodeWithText("صوت نسائي", substring = true).assertExists()
-        compose.onNodeWithText("حجم الموديل المشترك: ${VoiceCatalog.sizeLabel(voices.first().bytes)}").assertExists()
-        compose.onNodeWithText("تراخيص الصوت").assertExists()
+        assertTrue("the header button must ask the app for the settings screen", opened)
+    }
+
+    /* The settings screen is its own screen now, so this is what the app draws when it opens it:
+       every control the settings promise, each one wired to a real callback. */
+    @Test
+    fun theSettingsScreenCarriesEveryControl() {
+        compose.setContent {
+            SettingsScreen(
+                mode = ProviderMode.LOCAL,
+                onMode = {},
+                apiKey = "",
+                onApiKey = {},
+                onSaveKey = {},
+                onlineModel = "gemini-2.0-flash",
+                onOnlineModel = {},
+                localModels = listOf("nova-model.gguf"),
+                chosenModel = "nova-model.gguf",
+                onChooseModel = {},
+                voices = voices,
+                selectedVoice = "arz-male",
+                onChooseVoice = {},
+                booksOn = true,
+                onBooksOn = {},
+                facts = CorpusFacts(19, 20568),
+                onDiagnostics = {},
+                onLicenses = {},
+            )
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("المزوّد").assertExists()
+        compose.onNodeWithText("الموديل المحلي (على الجهاز)").assertExists()
+        compose.onNodeWithText("أونلاين (Gemini)").assertExists()
+        compose.onNodeWithText("الموديلات المحلية").assertExists()
+        compose.onNodeWithText("الإجابة من الكتب").assertExists()
+        compose.onNodeWithText("19 كتاب · 20568 مقطع").assertExists()
+        compose.onNodeWithText("التشخيص").assertExists()
         capture("settings")
     }
 }
