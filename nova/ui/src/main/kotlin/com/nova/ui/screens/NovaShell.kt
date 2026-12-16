@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -108,7 +110,9 @@ fun NovaShell(
 
 @Composable
 private fun NovaBottomBar(current: NovaDestination, onPick: (NovaDestination) -> Unit) {
-    Column(Modifier.fillMaxWidth().background(NovaPalette.surface)) {
+    /* The bar is the only way between screens: it must stay above the system navigation and above
+       an open keyboard, not slide under either of them. */
+    Column(Modifier.fillMaxWidth().background(NovaPalette.surface).navigationBarsPadding().imePadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(NovaPalette.line))
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp),
