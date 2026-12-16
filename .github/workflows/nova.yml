@@ -28,20 +28,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The voice engine ships as an AAR on the sherpa-onnx releases, not on Maven. Fetched here so
-      # the binary never lives in this repository; the URL is pinned to a tag, and the AAR is
-      # Apache-2.0. The voice model itself is downloaded by the app on first use.
-      - name: Voice engine
+      # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
+      # no network at all. Its digest is checked here, so a changed or truncated download fails the
+      # build instead of shipping a voice that cannot speak.
+      - name: Voice model
         run: |
           set -euo pipefail
-          mkdir -p nova/nova-app/libs nova/nova-app/src/main/assets
-          curl -fsSL "https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.12.40/sherpa-onnx-1.12.40.aar" \
-            -o nova/nova-app/libs/sherpa-onnx.aar
-          test -s nova/nova-app/libs/sherpa-onnx.aar
-          # The phoneme data the Arabic front end reads. It already lives in this repository; the
-          # app gets its own copy at build time so the two cannot drift.
-          cp app/src/main/assets/nabra-esp.zip nova/nova-app/src/main/assets/nabra-esp.zip
-          test -s nova/nova-app/src/main/assets/nabra-esp.zip
+          mkdir -p nova/nova-app/src/main/assets
+          ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/main/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+          test -s "$ASSET"
+          echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
+          ls -l "$ASSET"
 
       - uses: actions/setup-java@v5
         with:
