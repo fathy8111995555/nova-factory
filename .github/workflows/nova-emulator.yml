@@ -86,6 +86,7 @@ jobs:
             STATUS=$?
             mkdir -p shots
             adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/. shots/ 2>/dev/null || true
+            for f in chat settings; do adb pull /sdcard/Download/$f.png shots/$f.png 2>/dev/null || true; done
             adb shell am start -n com.builder.htmlapp.nova2/com.nova.app.MainActivity || true
             sleep 8
             adb shell screencap -p /sdcard/nova-launch.png && adb pull /sdcard/nova-launch.png shots/nova-launch.png || true
