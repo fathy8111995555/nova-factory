@@ -40,6 +40,11 @@ android {
         compose = true
     }
 
+    lint {
+        // One pass over the app and the libraries it depends on.
+        checkDependencies = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
