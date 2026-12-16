@@ -24,6 +24,8 @@ dependencies {
     implementation(libs.compose.material3)
     api(project(":core"))
     /* The UI holds the conversation state, so it is the only module that can see both the engine
-       and the status type. checkDeps allows :ui -> :engine. */
-    implementation(project(":engine"))
+       and the status type. checkDeps allows :ui -> :engine. api, not implementation: ChatController
+       takes an InferenceEngine, so the type is part of this module's public surface and the app has
+       to be able to see it. */
+    api(project(":engine"))
 }
