@@ -28,12 +28,14 @@ import com.nova.ui.TinyVocaVoice
 import com.nova.ui.VoiceResult
 import com.nova.ui.books.CorpusStore
 import com.nova.ui.llamaEngine
+import com.nova.ui.model.ModelDownloader
 import com.nova.ui.providers.GeminiEngine
 import com.nova.ui.providers.ProviderMode
 import com.nova.ui.providers.RouterEngine
 import com.nova.ui.screens.BooksScreen
 import com.nova.ui.screens.DiagnosticsScreen
 import com.nova.ui.screens.HomeScreen
+import com.nova.ui.screens.ModelInstallScreen
 import com.nova.ui.screens.NovaDestination
 import com.nova.ui.screens.NovaShell
 import com.nova.ui.screens.NovaTheme
@@ -44,7 +46,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
-private const val BUNDLED_MIN_BYTES = 1_000_000L
+/** What the install screen draws while the model arrives. */
+data class InstallState(val done: Long, val total: Long, val error: String?)
 
 /** The one place the app's state lives. The screen renders it and keeps no copy. */
 class AppState {
@@ -66,7 +69,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var corpus: CorpusStore
     private lateinit var phonemizer: ArzProcessPhonemizer
     private val modelDir: File by lazy { File(filesDir, "models") }
-    private val bundledModel: File by lazy { File(modelDir, "nova-model.gguf") }
+    private val downloader by lazy { ModelDownloader(modelDir) }
     private val prefs by lazy { getSharedPreferences("nova", MODE_PRIVATE) }
 
     private val voices: List<VoiceEntry> by lazy {
@@ -127,11 +130,33 @@ class MainActivity : ComponentActivity() {
                 var voiceBusy by remember { mutableStateOf(false) }
                 var tick by remember { mutableStateOf(0) }
                 var localModels by remember { mutableStateOf(listOf<String>()) }
+                var attempt by remember { mutableStateOf(0) }
+                var install by remember { mutableStateOf<InstallState?>(null) }
 
-                LaunchedEffect(Unit) {
-                    val model = withContext(Dispatchers.IO) { chooseModel(prefs.getString("model", null)) }
-                    if (model != null) prefs.edit().putString("model", model).apply()
-                    controller.start(modelDir, model)
+                LaunchedEffect(attempt) {
+                    val ready = withContext(Dispatchers.IO) { chooseModel(prefs.getString("model", null)) }
+                    if (ready != null) {
+                        prefs.edit().putString("model", ready).apply()
+                        install = null
+                        controller.start(modelDir, ready)
+                    } else {
+                        /* No model on the phone: fetch it once, from the publisher, and keep it.
+                           The screen shows the bytes as they land, so nothing is silent. */
+                        install = InstallState(0, ModelDownloader.BYTES, null)
+                        val failure = withContext(Dispatchers.IO) {
+                            downloader.download { done, total ->
+                                runOnUiThread { install = InstallState(done, total, null) }
+                            }
+                        }
+                        if (failure == null) {
+                            install = null
+                            prefs.edit().putString("model", ModelDownloader.NAME).apply()
+                            controller.start(modelDir, ModelDownloader.NAME)
+                        } else {
+                            install = install?.copy(error = failure)
+                            DiagLog.error("model", "download failed: $failure")
+                        }
+                    }
                 }
                 LaunchedEffect(Unit) {
                     withContext(Dispatchers.IO) { corpus.installIfNeeded() }
@@ -153,6 +178,18 @@ class MainActivity : ComponentActivity() {
                 }
                 LaunchedEffect(controller.status) { appState.set(controller.status) }
 
+                val waiting = install
+                if (waiting != null) {
+                    ModelInstallScreen(
+                        done = waiting.done,
+                        total = waiting.total,
+                        error = waiting.error,
+                        onRetry = {
+                            install = null
+                            attempt++
+                        },
+                    )
+                } else {
                 NovaShell(current = destination, onPick = { destination = it }) { screen ->
                     when (screen) {
                         NovaDestination.HOME -> HomeScreen(
@@ -285,6 +322,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -316,33 +354,7 @@ class MainActivity : ComponentActivity() {
     private fun chooseModel(saved: String?): String? {
         val files = modelDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf", true) }.orEmpty()
         files.find { it.name == saved }?.let { return it.name }
-        files.maxByOrNull { it.length() }?.let { return it.name }
-        return installBundledModel()
-    }
-
-    /**
-     * Puts the model that ships in the APK into the app's own storage, once.
-     *
-     * The name is fixed, so a second launch finds it and skips the copy. A half-written file
-     * never becomes the target: it lands as .part and is renamed only after its size checks out.
-     */
-    private fun installBundledModel(): String? {
-        val target = bundledModel
-        if (target.isFile && target.length() > BUNDLED_MIN_BYTES) return target.name
-        val temp = File(modelDir, "nova-model.part")
-        runCatching {
-            modelDir.mkdirs()
-            assets.open("model.gguf").use { input -> temp.outputStream().use { input.copyTo(it, 1 shl 16) } }
-            check(temp.length() > BUNDLED_MIN_BYTES) { "the bundled model is missing or truncated" }
-            if (target.exists() && !target.delete()) error("cannot replace the old model")
-            check(temp.renameTo(target)) { "cannot move the model into place" }
-            DiagLog.add("model", "installed bundled model ${target.length()} bytes")
-        }.onFailure {
-            Log.e("NOVA", "bundled_model_failed", it)
-            DiagLog.error("model", "bundled install failed: $it")
-        }
-        temp.delete()
-        return if (target.isFile && target.length() > BUNDLED_MIN_BYTES) target.name else null
+        return files.maxByOrNull { it.length() }?.name
     }
 
     private fun ramLine(): String {
