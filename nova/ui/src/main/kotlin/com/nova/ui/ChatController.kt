@@ -11,6 +11,7 @@ import com.nova.engine.LoadResult
 import com.nova.engine.TokenEvent
 import com.nova.engine.toStatus
 import java.io.File
+import java.io.InputStream
 
 /**
  * The one holder of the conversation state. The screen renders what this says and keeps nothing.
@@ -50,6 +51,45 @@ class ChatController(private val engine: InferenceEngine) {
                 ask("السلام عليكم. عرّفني بنفسك في سطرين.")
             }
         }
+    }
+
+    /**
+     * Copies a model the user picked into the app's own storage and loads it.
+     *
+     * Every way this can fail is a state the screen can show. Nothing here fails silently: a wrong
+     * file type, a copy that runs out of space, and a copy that fails to read are three different
+     * lines, because a silent failure in this path looks exactly like the app being broken.
+     */
+    fun importModel(modelDir: File, displayName: String?, open: () -> InputStream?): Boolean {
+        if (displayName == null || !displayName.endsWith(".gguf", ignoreCase = true)) {
+            status = NovaStatus.Standby(
+                what = "الملف اللي اخترته مش موديل",
+                why = "لازم ملف بينتهي بـ.gguf"
+            )
+            return false
+        }
+        val target = File(modelDir, displayName)
+        status = NovaStatus.Working("بننسخ الموديل", null)
+        try {
+            modelDir.mkdirs()
+            val input = open() ?: run {
+                status = NovaStatus.Failed("model_open", "مش قادر أقرا الملف اللي اخترته", System.currentTimeMillis())
+                return false
+            }
+            input.use { from ->
+                target.outputStream().use { to -> from.copyTo(to, bufferSize = 1 shl 16) }
+            }
+        } catch (t: Throwable) {
+            /* Most often no space left. The message is the system's own words, not a guess. */
+            status = NovaStatus.Failed("model_copy", t.toString(), System.currentTimeMillis())
+            return false
+        }
+        if (!target.isFile || target.length() == 0L) {
+            status = NovaStatus.Failed("model_copy", "النسخة طلعت فاضية: ${target.absolutePath}", System.currentTimeMillis())
+            return false
+        }
+        start(modelDir)
+        return status is NovaStatus.Ready || status is NovaStatus.Working
     }
 
     fun ask(prompt: String) {
