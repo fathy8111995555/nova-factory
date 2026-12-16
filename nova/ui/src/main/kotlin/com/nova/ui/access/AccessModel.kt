@@ -10,11 +10,21 @@ enum class ShizukuState { CHECKING, MISSING, STOPPED, NEEDS_GRANT, GRANTED, DENI
 /** The microphone has its own permission and its own timing: it is asked for when it is used. */
 enum class MicState { NOT_ASKED, GRANTED, DENIED, BLOCKED }
 
+/**
+ * Why a recording did not happen, in the app's own words. The class name of whatever the phone
+ * threw stays in the log; the page shows one short Arabic line and nothing technical.
+ */
+enum class MicFailure(val text: String) {
+    START("التسجيل ما بدأش. جرّب تاني."),
+    EMPTY("المايك سجّل ملف فاضي. جرّب تاني."),
+    UNKNOWN("التسجيل وقف قبل ما يخلص. جرّب تاني."),
+}
+
 data class AccessSnapshot(
     val shizuku: ShizukuState = ShizukuState.CHECKING,
     val mic: MicState = MicState.NOT_ASKED,
     val micSeconds: Int? = null,
-    val micIssue: String? = null,
+    val micFailure: MicFailure? = null,
     /** True once the person moved past the page. Neither permission is required to use the app. */
     val entered: Boolean = false,
 )
@@ -41,7 +51,7 @@ sealed interface AccessEvent {
     data object Skip : AccessEvent
     data class MicLanded(val granted: Boolean, val permanent: Boolean) : AccessEvent
     data class MicRecorded(val seconds: Int) : AccessEvent
-    data class MicStopped(val reason: String) : AccessEvent
+    data class MicStopped(val failure: MicFailure) : AccessEvent
 }
 
 fun AccessSnapshot.next(event: AccessEvent): AccessSnapshot = when (event) {
@@ -70,7 +80,7 @@ fun AccessSnapshot.next(event: AccessEvent): AccessSnapshot = when (event) {
     AccessEvent.Skip -> copy(entered = true)
 
     is AccessEvent.MicLanded -> when {
-        event.granted -> copy(mic = MicState.GRANTED, micIssue = null)
+        event.granted -> copy(mic = MicState.GRANTED, micFailure = null)
         event.permanent -> copy(mic = MicState.BLOCKED)
         else -> copy(mic = MicState.DENIED)
     }
@@ -78,8 +88,8 @@ fun AccessSnapshot.next(event: AccessEvent): AccessSnapshot = when (event) {
     is AccessEvent.MicRecorded -> copy(
         mic = MicState.GRANTED,
         micSeconds = event.seconds,
-        micIssue = null,
+        micFailure = null,
     )
 
-    is AccessEvent.MicStopped -> copy(micSeconds = null, micIssue = event.reason)
+    is AccessEvent.MicStopped -> copy(micSeconds = null, micFailure = event.failure)
 }
