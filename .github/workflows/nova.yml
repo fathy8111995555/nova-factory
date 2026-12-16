@@ -44,20 +44,6 @@ jobs:
           echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
           ls -l "$ASSET"
 
-      # The model ships inside the APK, so the first launch is a chat and not a setup screen.
-      # The size floor catches a truncated or error-page download here, not on his phone.
-      - name: The model that ships in the app
-        run: |
-          set -euo pipefail
-          mkdir -p nova/nova-app/src/main/assets
-          MODEL=nova/nova-app/src/main/assets/model.gguf
-          curl -fsSL -o "$MODEL" "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
-          BYTES=$(stat -c '%s' "$MODEL")
-          echo "model bytes: $BYTES"
-          echo "model sha256: $(sha256sum "$MODEL" | cut -d' ' -f1)"
-          test "$BYTES" -gt 300000000
-          ls -l "$MODEL"
-
       # The books are his own corpus, so they are not in this public repository. They sit on a draft
       # release only the owner can read, and the build fetches them with the run's own token. The
       # digest of the unpacked database is checked here, so a truncated fetch fails before signing.
@@ -161,7 +147,7 @@ jobs:
           echo "----- assets in the APK -----"
           grep '^assets/' apk-files.txt || true
           echo "----- end assets -----"
-          for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/model.gguf assets/sufi_corpus.db assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
+          for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/sufi_corpus.db assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
             grep -Fx "$entry" apk-files.txt
           done
           {
@@ -171,7 +157,6 @@ jobs:
             echo "- size: $(stat -c%s "$APK") bytes"
             echo "- sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
             echo "- commit: $GITHUB_SHA"
-          echo "- model inside the APK: $(unzip -l "$APK" | grep -F 'assets/model.gguf' | awk '{print $1}') bytes"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the evidence when a gate fails
