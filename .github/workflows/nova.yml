@@ -59,6 +59,11 @@ jobs:
           gradle -p nova index plan checkPlan checkBatch \
             :core:test :engine:test :ui:testDebugUnitTest checkDeps checkNoErrorFields \
             :ui:lintRelease :app:lintRelease
+          # A unit-test task with no sources still reports success, which is a dead gate. Prove the
+          # class ran, ran four tests, and none of them failed.
+          test -f nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
+          grep -q 'tests="4"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
+          grep -q 'failures="0"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
           echo "----- generated files -----"
           git --no-pager diff --stat -- nova/INDEX.md nova/PLAN.md || true
           git diff --exit-code -- nova/INDEX.md || { echo "::error::nova/INDEX.md drifted from module.toml files"; exit 1; }
