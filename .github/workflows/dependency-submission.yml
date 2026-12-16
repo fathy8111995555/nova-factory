@@ -2,9 +2,11 @@ name: dependency-submission
 
 # Publishes the resolved dependency graph so GitHub can raise vulnerability alerts for this repo.
 # Separate from the build: it cannot fail a build, and it needs no secret.
+# Weekly, not per push: the dependency graph is for vulnerability alerts, and a per-push run would
+# cost a second Android SDK setup on every commit.
 on:
-  push:
-    branches: ["compose"]
+  schedule:
+    - cron: "0 5 * * 1"
   workflow_dispatch:
 
 permissions:
@@ -30,6 +32,11 @@ jobs:
           export PATH="$SDKMAN:$PATH"
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0"
+
+      # The action runs Gradle itself; this project has no wrapper, so the version has to be installed.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.3"
 
       - uses: gradle/actions/dependency-submission@v6
         with:
