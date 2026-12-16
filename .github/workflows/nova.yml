@@ -57,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           gradle -p nova index plan checkPlan checkBatch \
-            :core:test :engine:test checkDeps checkNoErrorFields \
+            :core:test :engine:test :ui:testReleaseUnitTest checkDeps checkNoErrorFields \
             :ui:lintRelease :app:lintRelease
           echo "----- generated files -----"
           git --no-pager diff --stat -- nova/INDEX.md nova/PLAN.md || true
