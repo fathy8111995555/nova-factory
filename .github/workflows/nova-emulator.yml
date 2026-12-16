@@ -100,9 +100,11 @@ jobs:
           disable-animations: true
           script: |
             set +e
+            STATUS=0
             adb push /tmp/model.gguf /sdcard/Download/model.gguf || true
-            gradle -p nova :app:connectedDebugAndroidTest > /tmp/test.log 2>&1
-            STATUS=$?
+            # A failing test must not abort this script: the summary below is the only place the
+            # runner's log is readable afterwards, so the run always reaches it.
+            gradle -p nova :app:connectedDebugAndroidTest > /tmp/test.log 2>&1 || STATUS=$?
             mkdir -p shots
             adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/. shots/ 2>/dev/null || true
             adb shell ls -l /sdcard/Download > downloads.txt 2>&1 || true
