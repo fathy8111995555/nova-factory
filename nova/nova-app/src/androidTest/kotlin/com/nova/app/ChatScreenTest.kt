@@ -147,7 +147,7 @@ class ChatScreenTest {
 
         compose.onNodeWithText("الإعدادات").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("اختار موديل .gguf").assertExists()
+        compose.onNodeWithText("اختار موديل gguf").assertExists()
         compose.onNodeWithText("محرك النص · llama.cpp").assertExists()
         compose.onNodeWithText("محرك الصوت · ONNX Runtime").assertExists()
         compose.onNodeWithText("صوت رجالي", substring = true).assertExists()
