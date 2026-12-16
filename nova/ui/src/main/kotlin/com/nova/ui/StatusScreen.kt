@@ -71,8 +71,6 @@ fun StatusScreen(
     val sendEnabled = modelReady && !isLoading && !generating && draft.isNotBlank() && draft.length <= textLimit
     val line = Diagnostic.line(status)
     val listState = rememberLazyListState()
-    val count = messages.size + if (generating) 1 else 0
-    LaunchedEffect(count) { if (count > 0) listState.scrollToItem(count - 1) }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFE7C878))) {
@@ -140,38 +138,56 @@ fun StatusScreen(
                 }
             }
             if (settingsOpen) {
-                AlertDialog(
-                    onDismissRequest = { settingsOpen = false },
-                    title = { Text("الإعدادات") },
-                    text = {
-                        Column(Modifier.verticalScroll(rememberScrollState())) {
-                            Button(enabled = !isLoading && !generating, onClick = { settingsOpen = false; onPickModel() }) {
-                                Text("اختار موديل .gguf")
-                            }
-                            Text(
-                                modelName?.let { "الموديل الشغال: $it" } ?: "مفيش موديل مختار",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFB9C0CC)
-                            )
-                            Text("المحركات", modifier = Modifier.padding(top = 16.dp))
-                            EngineRow("محرك النص", "llama.cpp", "المحرك الوحيد المتاح للنص")
-                            EngineRow("محرك الصوت", "ONNX Runtime", "محرك واحد للصوتين")
-                            Text("الصوت", modifier = Modifier.padding(top = 12.dp))
-                            voices.firstOrNull()?.let { Text("حجم الموديل المشترك: ${VoiceCatalog.sizeLabel(it.bytes)}", style = MaterialTheme.typography.bodySmall) }
-                            voices.forEach { voice ->
-                                val checked = voice.id == selectedVoice
-                                TextButton(enabled = !voiceBusy, onClick = { onPickVoice(voice) }) {
-                                    Text(
-                                        if (checked) "✓ ${voice.label}" else voice.label,
-                                        color = if (checked) Color(0xFFF4DEA2) else Color(0xFFF1F3F7)
-                                    )
-                                }
-                            }
-                            TextButton(onClick = onVoiceNotice) { Text("تراخيص الصوت") }
+                Surface(color = Color(0xFF101216), modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        Modifier.fillMaxSize().safeDrawingPadding()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 20.dp, vertical = 16.dp)
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("الإعدادات", style = MaterialTheme.typography.titleLarge, color = Color(0xFFF4DEA2))
+                            TextButton(onClick = { settingsOpen = false }) { Text("رجوع للشات") }
                         }
-                    },
-                    confirmButton = { TextButton(onClick = { settingsOpen = false }) { Text("رجوع للشات") } }
-                )
+                        Button(
+                            enabled = !isLoading && !generating,
+                            onClick = { settingsOpen = false; onPickModel() },
+                            modifier = Modifier.padding(top = 20.dp)
+                        ) { Text("اختار موديل gguf") }
+                        Text(
+                            modelName?.let { "الموديل الشغال: $it" } ?: "مفيش موديل مختار",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFFB9C0CC),
+                            modifier = Modifier.padding(top = 8.dp)
+                        )
+                        Text("المحركات", style = MaterialTheme.typography.titleSmall, color = Color(0xFFF4DEA2), modifier = Modifier.padding(top = 28.dp))
+                        EngineRow("محرك النص", "llama.cpp", "المحرك الوحيد المتاح للنص")
+                        EngineRow("محرك الصوت", "ONNX Runtime", "محرك واحد بيشغّل الصوتين")
+                        Text("الصوت", style = MaterialTheme.typography.titleSmall, color = Color(0xFFF4DEA2), modifier = Modifier.padding(top = 28.dp))
+                        voices.firstOrNull()?.let {
+                            Text(
+                                "حجم الموديل المشترك: ${VoiceCatalog.sizeLabel(it.bytes)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFB9C0CC),
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                        }
+                        voices.forEach { voice ->
+                            val checked = voice.id == selectedVoice
+                            TextButton(enabled = !voiceBusy, onClick = { onPickVoice(voice) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(
+                                    if (checked) "✓ ${voice.label}" else voice.label,
+                                    color = if (checked) Color(0xFFF4DEA2) else Color(0xFFF1F3F7),
+                                    style = MaterialTheme.typography.bodyLarge
+                                )
+                            }
+                        }
+                        TextButton(onClick = onVoiceNotice, modifier = Modifier.padding(top = 20.dp)) { Text("تراخيص الصوت") }
+                    }
+                }
             }
         }
     }
