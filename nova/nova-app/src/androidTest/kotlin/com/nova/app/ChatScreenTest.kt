@@ -34,6 +34,7 @@ import org.junit.runner.RunWith
  * The engine here is scripted. The packaged library is arm64-v8a only and this runner is x86_64, so
  * a real model cannot load here; what is proven is the app's own path, not the model's answers.
  */
+// Screens re-taken after the settings and inset fixes.
 @RunWith(AndroidJUnit4::class)
 class ChatScreenTest {
 
