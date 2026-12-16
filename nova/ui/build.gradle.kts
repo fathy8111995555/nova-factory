@@ -28,6 +28,9 @@ dependencies {
        takes an InferenceEngine, so the type is part of this module's public surface and the app has
        to be able to see it. */
     api(project(":engine"))
+    /* The voice lives here: :ui is the only module that can see both the status type and the engine
+       side, and the model runs in this process. */
+    implementation(libs.onnxruntime.android)
     testImplementation(libs.junit)
 }
 
