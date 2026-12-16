@@ -76,6 +76,7 @@ jobs:
           import com.nova.ui.ChatMessage
           import com.nova.ui.StatusScreen
           import com.nova.ui.access.AccessSnapshot
+          import com.nova.ui.access.MicFailure
           import com.nova.ui.access.MicState
           import com.nova.ui.access.ShizukuState
           import com.nova.ui.model.ModelDownloader
@@ -226,7 +227,7 @@ jobs:
               }
               @Test fun accessDenied() {
                   access(
-                      AccessSnapshot(shizuku = ShizukuState.DENIED, mic = MicState.BLOCKED, micIssue = "التسجيل فشل: IllegalStateException"),
+                      AccessSnapshot(shizuku = ShizukuState.DENIED, mic = MicState.BLOCKED, micFailure = MicFailure.UNKNOWN),
                       true, "22-access-denied-jvm",
                   )
               }
