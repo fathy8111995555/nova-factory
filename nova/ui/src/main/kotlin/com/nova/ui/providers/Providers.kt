@@ -5,6 +5,7 @@ import com.nova.engine.GenerateRequest
 import com.nova.engine.Generation
 import com.nova.engine.InferenceEngine
 import com.nova.engine.LoadResult
+import com.nova.engine.PromptBudget
 import com.nova.engine.TokenEvent
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -50,6 +51,23 @@ class RouterEngine(
         }
     }
 
+    /**
+     * The token budget has to travel through the router.
+     *
+     * The controller is handed this object, not the engine inside it, so without these two the
+     * interface defaults (no tokenizer, a 4096 window) would apply and every prompt would be measured
+     * in bytes - the same class of mistake the budget exists to remove, one layer up.
+     */
+    override fun countTokens(text: String): Int? = when (mode) {
+        ProviderMode.LOCAL -> local.countTokens(text)
+        ProviderMode.ONLINE -> online?.countTokens(text)
+    }
+
+    override fun contextSize(): Int = when (mode) {
+        ProviderMode.LOCAL -> local.contextSize()
+        ProviderMode.ONLINE -> online?.contextSize() ?: PromptBudget.DEFAULT_CONTEXT
+    }
+
     override fun unload() {
         local.unload()
         online?.unload()
@@ -73,6 +91,13 @@ class GeminiEngine(
         if (key.isEmpty()) return LoadResult.Failed("online_key", "مفيش مفتاح API محفوظ.")
         return LoadResult.Loaded(modelProvider(), "gemini")
     }
+
+    /**
+     * A network provider has no tokenizer here and no 4096-token window: trimming its prompt to the
+     * phone engine's budget would cut a question for no reason. The floor is deliberately far below
+     * the provider's real window, and the reply room stays the same.
+     */
+    override fun contextSize(): Int = 32_000
 
     override fun generate(request: GenerateRequest, onEvent: (TokenEvent) -> Unit): Generation {
         val cancelled = AtomicBoolean(false)

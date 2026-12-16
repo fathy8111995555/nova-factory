@@ -129,6 +129,26 @@ class ChatControllerTest {
         assertTrue(sent.length <= 260)
     }
 
+    /**
+     * The measurement has to survive the object the app actually holds. MainActivity gives the
+     * controller a RouterEngine, not the local engine, so a router that forgets to forward the token
+     * count would quietly put every prompt back on the byte ceiling - the same bug, one layer up.
+     * Here the question fits in tokens but not in bytes: it must be sent whole.
+     */
+    @Test
+    fun theRouterCarriesTheTokenCountSoArabicIsNotMeasuredInBytes() {
+        val local = TightEngine(context = 900)   // room = 260 tokens, one token per character
+        val router = com.nova.ui.providers.RouterEngine(local = local, online = null)
+        val chat = ChatController(router)
+        chat.start(directory("test.gguf"))
+        val question = "س".repeat(100)           // 100 tokens, but 200 UTF-8 bytes
+        assertTrue(chat.ask(question))
+        val sent = local.prompts.single()
+        assertTrue("the question was cut even though it fits in tokens: $sent", sent.contains(question))
+        assertTrue("the prompt was not over the room in bytes, so this proves nothing", sent.toByteArray(Charsets.UTF_8).size > 260)
+        assertTrue("measured ${chat.lastPromptTokens} tokens, room is 260", chat.lastPromptTokens <= 260)
+    }
+
     /** The model is asked the way it was trained: one ChatML turn, ending at the assistant marker. */
     @Test fun theQuestionIsSentAsOneChatTurn() {
         val engine = Engine(); val chat = ChatController(engine)

@@ -52,12 +52,37 @@ object Diagnostic {
             )
 
         is NovaStatus.Failed ->
-            StatusLine(StatusLine.Level.ERROR, "مش شغال: ${status.code}", status.cause)
+            /* The screen speaks to a person: an Arabic sentence, never a code and never a raw
+               exception. The code and the machine's own words go to the log below. */
+            StatusLine(StatusLine.Level.ERROR, arabicFor(status.code), status.cause.takeIf { it.hasArabic() })
     }
+
+    /**
+     * What a failure says on the screen, in the app's own language. An unknown code is still a
+     * sentence, not the code: the person reading it gets the same line for anything unforeseen, and
+     * the diagnostics screen has the code.
+     */
+    private fun arabicFor(code: String): String = when (code) {
+        "empty_reply" -> "نوفا مرجّعتش رد. جرّب تاني."
+        "prompt_too_long" -> "السؤال أطول من سعة الموديل. قصّره شوية."
+        "native_generate", "native_init", "native_load", "not_loaded", "model_load" ->
+            "المحرك المحلي مش شغال دلوقتي."
+        "model_copy" -> "الملف ما اتنسخش. اتأكد من المساحة وحاول تاني."
+        "chat_read" -> "مش قادر أقرا الشات المحفوظ."
+        "chat_write" -> "الرسالة ما اتحفظتش. اتأكد إن فيه مساحة."
+        "online_key" -> "مفتاح المزوّد مش متظبط."
+        "online_missing" -> "مفيش مزوّد أونلاين متظبط."
+        "voice_config" -> "الصوت المختار مش معروف للموديل."
+        else -> "حصلت مشكلة. جرّب تاني."
+    }
+
+    /** A user-facing sentence, as opposed to the engine's own words. */
+    private fun String.hasArabic(): Boolean = any { it in '\u0600'..'\u06FF' }
 
     /** The one line that goes to logcat, produced from the same object at the same moment. */
     fun log(status: NovaStatus): String {
         val l = line(status)
-        return "NOVA|STATE|${l.level}|${l.text}|cause=${l.cause ?: "-"}"
+        val code = (status as? NovaStatus.Failed)?.code ?: "-"
+        return "NOVA|STATE|${l.level}|${l.text}|code=$code|cause=${l.cause ?: "-"}"
     }
 }

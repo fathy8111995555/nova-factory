@@ -94,11 +94,12 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
 
     fun cancel() = post(AccessEvent.AskCancelled)
 
-    /** Setting up again forgets the decision this app kept, then reads the phone again. */
-    fun reset() {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(DECISION).apply()
-        probe()
-    }
+    /**
+     * Setting up again means one thing this app can actually do: forget the refusal it is showing and
+     * read the phone again. The grant lives in Shizuku's own app, so the reading decides the state -
+     * there is no local decision here to clear.
+     */
+    fun reset() = probe()
 
     private fun managerInstalled(): Boolean = runCatching {
         context.packageManager.getPackageInfo(MANAGER, 0)
@@ -109,21 +110,23 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
     private fun landed() {
         post(AccessEvent.GrantLanded)
         if (announced) return
-        announced = true
-        announce()
+        /* Only a notification that actually reached the phone counts as announced. Marking it before
+           the permission check is how one refused notification permission lost the notice for good:
+           the grant came back later, and the app had already decided it had told him. */
+        if (announce()) announced = true
     }
 
-    /** The notification Fa asked for: it appears when Android actually grants the permission. */
+    /** The notification Fa asked for. Returns whether it was actually posted. */
     @SuppressLint("MissingPermission")
-    private fun announce() {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+    private fun announce(): Boolean {
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return false
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL, "صلاحيات نوفا", NotificationManager.IMPORTANCE_DEFAULT),
         )
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
-            return
+            return false
         }
         val open = PendingIntent.getActivity(
             context, 0, Intent(context, MainActivity::class.java),
@@ -136,7 +139,7 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
-        runCatching { manager.notify(NOTICE_ID, note) }
+        return runCatching { manager.notify(NOTICE_ID, note) }.isSuccess
     }
 
     companion object {
@@ -144,7 +147,5 @@ class ShizukuAccess(private val context: Context, private val post: (AccessEvent
         private const val GRANT_CODE = 4213
         private const val CHANNEL = "nova_access"
         private const val NOTICE_ID = 4213
-        private const val PREFS = "nova"
-        private const val DECISION = "shizuku_decision"
     }
 }

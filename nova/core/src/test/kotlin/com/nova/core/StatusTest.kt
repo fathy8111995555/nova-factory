@@ -43,6 +43,29 @@ class StatusTest {
         }
     }
 
+    /**
+     * The screen is read by a person: no code, no exception text, no numbers. The same failure still
+     * carries its code and its machine words into the log, which is where they are useful.
+     */
+    @Test
+    fun aFailureNeverShowsACodeOrAMachineMessageToThePerson() {
+        val failures = listOf(
+            NovaStatus.Failed("empty_reply", "nativeGenerate returned null (prompt_tokens=4200, max_tokens=512, ctx=4096)", 1L),
+            NovaStatus.Failed("native_generate", "java.lang.IllegalStateException: boom", 2L),
+            NovaStatus.Failed("SOMETHING_NEW", "Trace: at foo(Bar.kt:1)", 3L),
+        )
+        failures.forEach { state ->
+            val line = Diagnostic.line(state)
+            assertTrue(
+                "the screen line carries latin letters or digits: ${line.text}",
+                line.text.none { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' },
+            )
+            assertTrue("the screen line is empty", line.text.isNotBlank())
+            assertNull("a machine cause reached the screen: ${line.cause}", line.cause)
+            assertTrue("the code must still reach the log", Diagnostic.log(state).contains(state.code))
+        }
+    }
+
     @Test
     fun noCauseOutlivesItsState() {
         val sequence = listOf<NovaStatus>(
