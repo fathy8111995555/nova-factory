@@ -10,6 +10,9 @@ on:
     paths:
       - "nova/nova-app/src/androidTest/**"
       - ".github/workflows/nova-emulator.yml"
+      # The engine itself: a changed shim is exactly what this gate has to exercise.
+      - "app/src/main/cpp-llama/**"
+      - "scripts/build-llama-android.sh"
 
 permissions:
   contents: write
@@ -175,7 +178,8 @@ jobs:
               tail -80 /tmp/test.log 2>/dev/null || true
               echo '```'
             } > /tmp/nova-emu-evidence.txt 2>&1 || true
-            exit $(cat /tmp/test.status 2>/dev/null || echo 0)
+            # A missing status file is a gate that could not run: that is a failure, not a pass.
+            exit $(cat /tmp/test.status 2>/dev/null || echo 1)
 
       - name: Keep the screenshots
         if: always()
