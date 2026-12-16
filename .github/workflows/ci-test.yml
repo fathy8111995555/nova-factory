@@ -1,7 +1,11 @@
 name: CI unit tests
 
-# Free check for pull requests (public repo). It runs the JUnit tests only.
-# No push trigger, no signing secrets, no artifacts. Builds stay manual (docs/SHIPPING.md).
+# The free check: no signing secrets, no artifacts, no emulator.
+#
+# The node step used to name ten ai-agent/*.test.mjs files that do not exist in this tree, so it
+# failed before any later step could run: the workflow had been red since those files went away, and
+# the checks behind it never ran at all. The files that do exist are named here, and the unit tests
+# that run are the ones of the app that ships (nova), on the same compile target as the build.
 on:
   pull_request:
   push:
@@ -20,74 +24,37 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Web logic and privacy tests
-        run: node --test ai-agent/nova-core.test.mjs ai-agent/persona.test.mjs ai-agent/privacy-location.test.mjs ai-agent/memory-consent.test.mjs ai-agent/grounding-engine.test.mjs ai-agent/nova-lifecycle.test.mjs ai-agent/speech-stream.test.mjs ai-agent/skill-consent.test.mjs ai-agent/cloud-send-gate.test.mjs ai-agent/prayer-location.test.mjs
-      - uses: actions/setup-java@v4
+      - name: Web page syntax and the code guardian's own tests
+        run: |
+          set -euo pipefail
+          for f in ai-agent/*.js; do node --check "$f"; done
+          node --test tools/code-guardian/guardian.test.mjs
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
-      - name: Ensure Android SDK packages
+      - name: Android SDK
         run: |
+          set -euo pipefail
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+          export PATH="$SDKMAN:$PATH"
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
-      - name: Prepare placeholders (same as the build workflows)
-        run: |
-          set -e
-          mkdir -p app/src/main/assets/www
-          cp -r ai-agent/. app/src/main/assets/www/
-          sed -i "s/__APP_NAME__/Nova/" app/src/main/AndroidManifest.xml
-          sed -i "s/__PACKAGE_NAME__/com.fathyoman.aiagent/" app/build.gradle
-          mkdir -p app/src/main/res/drawable
-          if [ -f app-content/icon.png ]; then cp app-content/icon.png app/src/main/res/drawable/app_icon.png; fi
-      - name: Unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
-      - name: Compile optional Arabic offline voice wiring
-        run: |
-          set -e
-          mkdir -p app/src/main/java/com/builder/htmlapp app/src/main/java/com/k2fsa/sherpa/onnx
-          git clone --depth 1 --branch v1.12.14 https://github.com/k2-fsa/sherpa-onnx /tmp/sherpa-src
-          cp /tmp/sherpa-src/sherpa-onnx/java-api/src/main/java/com/k2fsa/sherpa/onnx/*.java app/src/main/java/com/k2fsa/sherpa/onnx/
-          cp native-tts/NativeTts.java app/src/main/java/com/builder/htmlapp/NativeTts.java
-          cp native-tts/MicQuiet.java app/src/main/java/com/builder/htmlapp/MicQuiet.java
-          python3 - <<'PY'
-          p = "app/src/main/java/com/builder/htmlapp/MainActivity.java"
-          s = open(p, encoding="utf-8").read()
-          key = "        w.addJavascriptInterface(new Object() {"
-          assert s.count(key) == 1, s.count(key)
-          s = s.replace(key, '        w.addJavascriptInterface(new NativeTts(MainActivity.this, w), "NativeTts");\n' + key, 1)
-          open(p, "w", encoding="utf-8").write(s)
-          PY
-          gradle :app:compileDebugJavaWithJavac --no-daemon --stacktrace
-      - name: Verify APK packages the wireless-pairing native library
-        run: |
-          set -e
-          gradle :app:assembleDebug --no-daemon --stacktrace
-          python3 - <<'PY'
-          import zipfile
-          apk = "app/build/outputs/apk/debug/app-debug.apk"
-          required = [
-              "lib/arm64-v8a/libspake2.so",
-              "lib/x86_64/libspake2.so",
-          ]
-          with zipfile.ZipFile(apk) as z:
-              names = set(z.namelist())
-          missing = [name for name in required if name not in names]
-          if missing:
-              raise SystemExit("APK is missing required pairing libraries: " + ", ".join(missing))
-          print("APK includes libspake2.so for arm64-v8a and x86_64")
-          PY
+          sdkmanager --install "platforms;android-37.2" "build-tools;37.0.0"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.3'
+          cache-read-only: true
+      - name: Unit tests of the app that ships
+        run: gradle -p nova :core:test :engine:test :ui:testDebugUnitTest
       - name: Test summary
         if: always()
         run: |
           python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
           import glob, xml.etree.ElementTree as ET
           t = f = e = s = 0
-          for p in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+          for p in glob.glob('nova/**/build/test-results/**/*.xml', recursive=True):
               r = ET.parse(p).getroot()
               t += int(r.get('tests', 0)); f += int(r.get('failures', 0)); e += int(r.get('errors', 0)); s += int(r.get('skipped', 0))
           print(f"unit tests: {t} run, {f} failed, {e} errors, {s} skipped")
           PY
-
