@@ -139,13 +139,42 @@ jobs:
             find nova -path "*androidTest-results*" -name "*.xml" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             echo "### testcase and failure lines" >> "$GITHUB_STEP_SUMMARY"
             grep -rh -A 5 -E "<failure([ >])" nova/nova-app/build/outputs/androidTest-results >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            # The notes now live in the app's own external directory and in logcat. The old path was
+            # written through a shell command and came back empty on the failing run.
+            adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/notes/. shots/notes/ 2>/dev/null || true
             echo "### the test's own notes" >> "$GITHUB_STEP_SUMMARY"
-            adb shell cat /sdcard/Download/nova-inference.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            cat shots/notes/nova-inference.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            adb logcat -d -s NovaInference:I NOVA_LLAMA:I '*:S' > /tmp/nova-inference.log 2>&1 || true
+            echo "### logcat: the engine and the test" >> "$GITHUB_STEP_SUMMARY"
+            tail -120 /tmp/nova-inference.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             echo "### device storage" >> "$GITHUB_STEP_SUMMARY"
             adb shell df -h /data >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             ls -l shots >> "$GITHUB_STEP_SUMMARY"
             # The runner runs this script one line at a time, so STATUS from a previous line is
             # gone here. Read the file back, or a failed test still exits 0 and the gate lies.
+            {
+              echo "### nova-emulator run $GITHUB_RUN_NUMBER"
+              echo ""
+              echo "- gradle exit: $(cat /tmp/test.status 2>/dev/null || echo unknown)"
+              echo "- commit: $GITHUB_SHA"
+              echo ""
+              echo "#### the test's own notes"
+              echo '```text'
+              cat shots/notes/nova-inference.txt 2>/dev/null || echo "no notes file"
+              echo '```'
+              echo "#### logcat: the engine and the test"
+              echo '```text'
+              tail -120 /tmp/nova-inference.log 2>/dev/null || true
+              echo '```'
+              echo "#### failing tests"
+              echo '```text'
+              grep -E "FAILED$|FAILED \\(|AssertionError|expected:|the model must" /tmp/test.log 2>/dev/null | head -40 || true
+              echo '```'
+              echo "#### the device test log, last 80 lines"
+              echo '```text'
+              tail -80 /tmp/test.log 2>/dev/null || true
+              echo '```'
+            } > /tmp/nova-emu-evidence.txt 2>&1 || true
             exit $(cat /tmp/test.status 2>/dev/null || echo 0)
 
       - name: Keep the screenshots
@@ -177,6 +206,21 @@ jobs:
               grep -E "testcase|failure|error" "$f" | head -80 || true
             done
           } >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Keep the evidence on the evidence branch
+        if: always()
+        run: |
+          set -euo pipefail
+          test -f /tmp/nova-emu-evidence.txt || echo "nova-emulator $GITHUB_RUN_NUMBER produced no report" > /tmp/nova-emu-evidence.txt
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git checkout -q -B evidence
+          mkdir -p evidence
+          cp /tmp/nova-emu-evidence.txt "evidence/nova-emulator-$GITHUB_RUN_NUMBER.txt"
+          cp /tmp/nova-emu-evidence.txt evidence/latest-nova-emulator.txt
+          git add evidence
+          git commit -q -m "evidence: nova-emulator $GITHUB_RUN_NUMBER" || exit 0
+          git push -f -q origin evidence
 
       - name: Keep the evidence when it fails
         if: failure()
