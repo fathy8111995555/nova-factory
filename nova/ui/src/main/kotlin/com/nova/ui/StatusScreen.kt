@@ -1,103 +1,200 @@
 package com.nova.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.nova.core.Diagnostic
 import com.nova.core.NovaStatus
-import com.nova.core.StatusLine
 import com.nova.core.VoiceCatalog
 import com.nova.core.VoiceEntry
 
-/**
- * Renders the state it is given and keeps nothing of its own. There is no local copy that could
- * disagree with the holder, which is the point of the whole layout.
- */
 @Composable
 fun StatusScreen(
     status: NovaStatus,
-    answer: String? = null,
-    onPickModel: (() -> Unit)? = null,
-    onSpeak: (() -> Unit)? = null,
-    voices: List<VoiceEntry> = emptyList(),
-    selectedVoice: String? = null,
-    onPickVoice: ((VoiceEntry) -> Unit)? = null
+    messages: List<ChatMessage>,
+    replyInProgress: String?,
+    modelReady: Boolean,
+    isLoading: Boolean,
+    onSend: (String) -> Boolean,
+    onPickModel: () -> Unit,
+    voices: List<VoiceEntry>,
+    selectedVoice: String?,
+    onPickVoice: (VoiceEntry) -> Unit,
+    onHear: (String) -> Unit,
+    voiceBusy: Boolean,
+    onVoiceNotice: () -> Unit,
+    logo: Painter? = null,
+    modelName: String? = null
 ) {
+    var draft by rememberSaveable { mutableStateOf("") }
+    var settingsOpen by rememberSaveable { mutableStateOf(false) }
+    val textLimit = 1200
+    val generating = replyInProgress != null
+    val sendEnabled = modelReady && !isLoading && !generating && draft.isNotBlank() && draft.length <= textLimit
     val line = Diagnostic.line(status)
-    MaterialTheme(colorScheme = darkColorScheme()) {
-        Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF07080B)) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(28.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text("نوفا", color = Color(0xFFEDEFF5), fontSize = 30.sp)
-                Spacer(Modifier.height(14.dp))
-                Text(
-                    line.text,
-                    color = colorFor(line),
-                    fontSize = 16.sp,
-                    textAlign = TextAlign.Center
-                )
-                line.cause?.let {
-                    Spacer(Modifier.height(10.dp))
-                    Text(it, color = Color(0xFF9AA3B2), fontSize = 13.sp, textAlign = TextAlign.Center)
-                }
-                /* The reply is the answer itself, not a status: it goes under the line, in the
-                   reading colour, and it is the only thing on this screen that came from the model. */
-                /* The picker is a visible choice, never hidden behaviour: he decides which model
-                   the app uses, and the app says what it did with it. */
-                onPickModel?.let {
-                    Spacer(Modifier.height(26.dp))
-                    Button(onClick = it) { Text("اختار موديل .gguf") }
-                }
-                /* Every voice in the file is offered, with the name and the size that row carries.
-                   The one he is on stays visible and disabled, so the screen says what is chosen
-                   instead of leaving him to guess. */
-                if (onPickVoice != null && voices.isNotEmpty()) {
-                    Spacer(Modifier.height(24.dp))
-                    Text("الصوت", color = Color(0xFF9AA3B2), fontSize = 13.sp)
-                    voices.forEach { v ->
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = { onPickVoice(v) }, enabled = v.id != selectedVoice) {
-                            Text("${v.label} · ${VoiceCatalog.sizeLabel(v.bytes)}")
+    val listState = rememberLazyListState()
+    val count = messages.size + if (generating) 1 else 0
+    LaunchedEffect(count) { if (count > 0) listState.scrollToItem(count - 1) }
+
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        MaterialTheme(colorScheme = darkColorScheme(primary = Color(0xFFE7C878))) {
+            Surface(color = Color(0xFF101216), modifier = Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            logo?.let { Image(it, contentDescription = null, modifier = Modifier.size(34.dp)) }
+                            Text("نوفا", color = Color(0xFFF4DEA2), style = MaterialTheme.typography.titleLarge)
+                        }
+                        TextButton(onClick = { settingsOpen = true }) { Text("الإعدادات") }
+                    }
+                    if (messages.isEmpty() && !generating) {
+                        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
+                            Text(if (modelReady) "ابدأ الشات برسالة." else "عشان تبدأ الشات، اختار موديل من الإعدادات.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).testTag("chat_messages"),
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(messages, key = { it.id }) { message ->
+                                MessageBubble(message.fromUser, message.text, canHear = !message.fromUser && !voiceBusy) {
+                                    if (selectedVoice == null) settingsOpen = true else onHear(message.text)
+                                }
+                            }
+                            if (generating) item(key = "reply-in-progress") {
+                                MessageBubble(false, replyInProgress.orEmpty().ifBlank { "بتكتب…" }, canHear = false) {}
+                            }
                         }
                     }
+                    Text(
+                        line.text,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("chat_status"),
+                        color = if (status is NovaStatus.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2
+                    )
+                    line.cause?.let {
+                        Text(it, modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextField(
+                            value = draft,
+                            onValueChange = { draft = it },
+                            modifier = Modifier.weight(1f).testTag("chat_input"),
+                            placeholder = { Text("اكتب رسالتك") },
+                            maxLines = 4,
+                            isError = draft.length > textLimit
+                        )
+                        Button(enabled = sendEnabled, onClick = { if (onSend(draft)) draft = "" }) { Text("إرسال") }
+                    }
+                    if (draft.length > textLimit) {
+                        Text("الرسالة طويلة. الحد $textLimit حرف.", modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error)
+                    }
                 }
-                /* Offered only when there is an answer and a voice. */
-                if (onSpeak != null && !answer.isNullOrBlank()) {
-                    Spacer(Modifier.height(14.dp))
-                    Button(onClick = onSpeak) { Text(VOICE_LABEL) }
-                }
-                answer?.takeIf { it.isNotBlank() }?.let {
-                    Spacer(Modifier.height(22.dp))
-                    Text(it, color = Color(0xFFEDEFF5), fontSize = 15.sp, textAlign = TextAlign.Center)
-                }
+            }
+            if (settingsOpen) {
+                AlertDialog(
+                    onDismissRequest = { settingsOpen = false },
+                    title = { Text("الإعدادات") },
+                    text = {
+                        Column(Modifier.fillMaxHeight(0.66f).verticalScroll(rememberScrollState())) {
+                            Button(enabled = !isLoading && !generating, onClick = { settingsOpen = false; onPickModel() }) {
+                                Text("اختار موديل .gguf")
+                            }
+                            Text(
+                                modelName?.let { "الموديل الشغال: $it" } ?: "مفيش موديل مختار",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text("المحركات", modifier = Modifier.padding(top = 16.dp))
+                            EngineRow("محرك النص", "llama.cpp", "المحرك الوحيد المتاح للنص")
+                            EngineRow("محرك الصوت", "ONNX Runtime", "محرك واحد للصوتين")
+                            Text("الصوت", modifier = Modifier.padding(top = 12.dp))
+                            voices.firstOrNull()?.let { Text("حجم الموديل المشترك: ${VoiceCatalog.sizeLabel(it.bytes)}", style = MaterialTheme.typography.bodySmall) }
+                            voices.forEach { voice ->
+                                val checked = voice.id == selectedVoice
+                                TextButton(enabled = !voiceBusy && !checked, onClick = { onPickVoice(voice) }) {
+                                    Text(voice.label)
+                                }
+                            }
+                            TextButton(onClick = onVoiceNotice) { Text("تراخيص الصوت") }
+                        }
+                    },
+                    confirmButton = { TextButton(onClick = { settingsOpen = false }) { Text("رجوع للشات") } }
+                )
             }
         }
     }
 }
 
-private fun colorFor(line: StatusLine): Color = when (line.level) {
-    StatusLine.Level.OK -> Color(0xFF7CE0A1)
-    StatusLine.Level.ERROR -> Color(0xFFFF8A8A)
-    StatusLine.Level.WORK -> Color(0xFFD9C27A)
-    StatusLine.Level.INFO -> Color(0xFFEDEFF5)
+@Composable
+private fun EngineRow(role: String, name: String, note: String) {
+    Column(Modifier.padding(vertical = 4.dp)) {
+        Text("$role · $name", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFF4DEA2))
+        Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun MessageBubble(fromUser: Boolean, text: String, canHear: Boolean, hear: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (fromUser) Alignment.Start else Alignment.End) {
+        Surface(
+            Modifier.widthIn(max = 360.dp).fillMaxWidth(0.92f),
+            shape = MaterialTheme.shapes.large,
+            color = if (fromUser) Color(0xFF39301D) else Color(0xFF20242C)
+        ) {
+            Column(Modifier.padding(horizontal = 13.dp, vertical = 9.dp)) {
+                Text(if (fromUser) "أنت" else "نوفا", style = MaterialTheme.typography.labelMedium, color = Color(0xFFE7C878))
+                Text(text, style = MaterialTheme.typography.bodyLarge, color = Color(0xFFF4F1EB))
+                if (canHear) TextButton(onClick = hear) { Text("اسمع") }
+            }
+        }
+    }
 }

@@ -46,33 +46,38 @@ class TinyVocaVoice(
             }
             val e = OrtEnvironment.getEnvironment()
             env = e
-            session = e.createSession(bytes, OrtSession.SessionOptions())
+            session = OrtSession.SessionOptions().use { e.createSession(bytes, it) }
             VoiceResult.Spoken
         } catch (t: Throwable) {
-            VoiceResult.Failed("voice_load", t.message ?: t.toString())
+            VoiceResult.Failed("voice_load", "مش قادر أفتح موديل الصوت.")
         }
     }
 
     override fun speak(text: String, onDone: (VoiceResult) -> Unit) {
-        val ready = prepare()
-        if (ready is VoiceResult.Failed) {
-            onDone(ready)
-            return
-        }
-        val s = session
-        val e = env
-        if (s == null || e == null) {
-            onDone(VoiceResult.Failed("voice_load", "الموديل مش محمّل"))
-            return
-        }
         Thread {
+            val ready = prepare()
+            if (ready is VoiceResult.Failed) {
+                onDone(ready)
+                return@Thread
+            }
+            val s = session
+            val e = env
+            if (s == null || e == null) {
+                onDone(VoiceResult.Failed("voice_load", "الموديل مش محمّل"))
+                return@Thread
+            }
             val result = try {
                 val ipa = phonemizer.phonemes(text)
                 if (ipa.isBlank()) {
-                    VoiceResult.Failed("voice_phonemes", "الفرونت إند رجّع فاضي لـ: $text")
+                    VoiceResult.Failed("voice_phonemes", "أداة النطق مرجّعتش أي أصوات.")
                 } else {
                     val table = TinyVocaText.parseTable(assets.open(SYMBOLS).use { it.reader().readText() })
-                    val tokens = TinyVocaText.sentence(ipa, table)
+                    val tokens = try {
+                        TinyVocaText.sentence(ipa, table)
+                    } catch (bad: IllegalArgumentException) {
+                        throw PhonemizeFailed(bad.message ?: "رمز نطق مش مدعوم.", bad)
+                    }
+                    if (tokens.size > 512) throw PhonemizeFailed("الكلام طويل. جرّب جزء أقصر.")
                     val audio = run(e, s, tokens.ids, tokens.stress)
                     play(audio)
                     VoiceResult.Spoken
@@ -80,7 +85,7 @@ class TinyVocaVoice(
             } catch (p: PhonemizeFailed) {
                 VoiceResult.Failed("voice_phonemes", p.why)
             } catch (t: Throwable) {
-                VoiceResult.Failed("voice_run", t.message ?: t.toString())
+                VoiceResult.Failed("voice_run", "مش قادر أطلع الصوت أو أشغّله.")
             }
             onDone(result)
         }.start()
@@ -94,19 +99,24 @@ class TinyVocaVoice(
         val voice = longArrayOf(speaker.toLong())
         val speed = floatArrayOf(1.0f)
         val inputs = HashMap<String, OnnxTensor>()
-        inputs["tokens"] = OnnxTensor.createTensor(e, LongBuffer.wrap(longIds), longArrayOf(1, n))
-        inputs["stress"] = OnnxTensor.createTensor(e, LongBuffer.wrap(longStress), longArrayOf(1, n))
-        inputs["voice"] = OnnxTensor.createTensor(e, LongBuffer.wrap(voice), longArrayOf(1))
-        inputs["speed"] = OnnxTensor.createTensor(e, FloatBuffer.wrap(speed), longArrayOf(1))
-        s.run(inputs).use { out ->
-            @Suppress("UNCHECKED_CAST")
-            val batch = out.get(0).value as Array<FloatArray>
-            return batch[0]
+        try {
+            inputs["tokens"] = OnnxTensor.createTensor(e, LongBuffer.wrap(longIds), longArrayOf(1, n))
+            inputs["stress"] = OnnxTensor.createTensor(e, LongBuffer.wrap(longStress), longArrayOf(1, n))
+            inputs["voice"] = OnnxTensor.createTensor(e, LongBuffer.wrap(voice), longArrayOf(1))
+            inputs["speed"] = OnnxTensor.createTensor(e, FloatBuffer.wrap(speed), longArrayOf(1))
+            s.run(inputs).use { out ->
+                @Suppress("UNCHECKED_CAST")
+                val batch = out.get(0).value as Array<FloatArray>
+                return batch[0]
+            }
+        } finally {
+            inputs.values.forEach { it.close() }
         }
     }
 
     /** 24 kHz mono, the rate the model was trained at. A short buffer would clip the sentence. */
     private fun play(audio: FloatArray) {
+        check(audio.isNotEmpty() && audio.all { it.isFinite() } && audio.any { kotlin.math.abs(it) > 0.0001f })
         val pcm = ShortArray(audio.size) { i ->
             val v = (audio[i] * 32767f).toInt()
             v.coerceIn(-32768, 32767).toShort()
@@ -129,7 +139,7 @@ class TinyVocaVoice(
             .setTransferMode(AudioTrack.MODE_STATIC)
             .build()
         try {
-            track.write(pcm, 0, pcm.size)
+            check(track.write(pcm, 0, pcm.size) == pcm.size)
             track.play()
             Thread.sleep((pcm.size * 1000L / SAMPLE_RATE) + 250)
         } finally {

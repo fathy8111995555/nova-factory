@@ -22,11 +22,3 @@ sealed interface VoiceResult {
     data object Spoken : VoiceResult
     data class Failed(val code: String, val cause: String) : VoiceResult
 }
-
-/**
- * The voice the app offers, in the words it offers it in.
- *
- * It is فصحى and not مصري, and the label says so. Claiming otherwise would be the same lie as a
- * screen that says جاهز over a dead engine.
- */
-const val VOICE_LABEL = "اسمع بصوت فصحى"
