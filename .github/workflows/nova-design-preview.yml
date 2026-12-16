@@ -3,7 +3,10 @@ name: nova-design-preview
 on:
   push:
     branches: [compose]
-    paths: [".github/workflows/nova-design-preview.yml"]
+    paths:
+      - nova/ui/src/main/kotlin/com/nova/ui/screens/Screens.kt
+      - nova/ui/src/main/kotlin/com/nova/ui/screens/NovaShell.kt
+      - nova/ui/src/main/kotlin/com/nova/ui/StatusScreen.kt
   workflow_dispatch:
 
 permissions:
