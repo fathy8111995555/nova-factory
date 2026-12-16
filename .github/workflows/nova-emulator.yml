@@ -101,6 +101,8 @@ jobs:
           script: |
             set +e
             STATUS=0
+            adb shell wm size 720x1600
+            adb shell wm density 280
             adb push /tmp/model.gguf /sdcard/Download/model.gguf || true
             # A failing test must not abort this script: the summary below is the only place the
             # runner's log is readable afterwards, so the run always reaches it.
@@ -159,7 +161,7 @@ jobs:
         run: |
           set -euo pipefail
           ls -l shots/*.png
-          gh release create "shots-${GITHUB_RUN_NUMBER}" shots/*.png --draft --title "shots-${GITHUB_RUN_NUMBER}" --notes "screenshots from run ${GITHUB_RUN_NUMBER}"
+          gh release create "shots-${GITHUB_RUN_NUMBER}" shots/*.png --target "$GITHUB_SHA" --draft --title "shots-${GITHUB_RUN_NUMBER}" --notes "Emulator debug APK (x86_64), commit $GITHUB_SHA, run ${GITHUB_RUN_NUMBER}; design-*.png use scripted UI states, not real inference. 720x1600 at 280 dpi."
 
       - name: Show the test results
         if: failure()
