@@ -104,15 +104,33 @@ class AccessModelTest {
     fun aFinishedRecordingIsTheMicrophoneWorking() {
         val s = AccessSnapshot(mic = MicState.GRANTED).next(AccessEvent.MicRecorded(2))
         assertEquals(2, s.micSeconds ?: -1)
-        assertNull(s.micIssue)
+        assertNull(s.micFailure)
     }
 
     @Test
     fun aFailedRecordingClearsTheClaimAndKeepsTheReason() {
         val s = AccessSnapshot(mic = MicState.GRANTED, micSeconds = 2)
-            .next(AccessEvent.MicStopped("التسجيل فشل: IllegalStateException"))
+            .next(AccessEvent.MicStopped(MicFailure.UNKNOWN))
         assertNull(s.micSeconds)
-        assertEquals("التسجيل فشل: IllegalStateException", s.micIssue)
+        assertEquals(MicFailure.UNKNOWN, s.micFailure)
+    }
+
+    /** The page talks to a person: no class name, no English machine words, just what happened. */
+    @Test
+    fun aRecordingFailureNeverShowsTheMachineNameToThePerson() {
+        val s = AccessSnapshot(mic = MicState.GRANTED, micSeconds = 2)
+            .next(AccessEvent.MicStopped(MicFailure.UNKNOWN))
+        val shown = s.micFailure?.text ?: ""
+        assertTrue("مفيش رسالة", shown.isNotBlank())
+        assertTrue("الرسالة فيها حروف لاتينية: $shown", shown.none { it in 'A'..'Z' || it in 'a'..'z' })
+        assertTrue("الرسالة مش عربية: $shown", shown.any { it in '\u0600'..'\u06FF' })
+        assertTrue("الرسالة مش بتقول إيه اللي حصل: $shown", shown.contains("التسجيل"))
+        MicFailure.values().forEach { failure ->
+            assertTrue(
+                "الرسالة فيها حروف لاتينية: ${failure.text}",
+                failure.text.none { it in 'A'..'Z' || it in 'a'..'z' },
+            )
+        }
     }
 
     /**
@@ -125,7 +143,6 @@ class AccessModelTest {
         val refused = AccessSnapshot(
             shizuku = ShizukuState.MISSING,
             mic = MicState.BLOCKED,
-            micIssue = "المايك مرفوض نهائيًا",
         ).next(AccessEvent.Skip)
 
         assertTrue(refused.entered)
