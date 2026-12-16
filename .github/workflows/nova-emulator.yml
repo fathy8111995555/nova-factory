@@ -131,7 +131,9 @@ jobs:
             echo "### device storage" >> "$GITHUB_STEP_SUMMARY"
             adb shell df -h /data >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             ls -l shots >> "$GITHUB_STEP_SUMMARY"
-            exit $STATUS
+            # The runner runs this script one line at a time, so STATUS from a previous line is
+            # gone here. Read the file back, or a failed test still exits 0 and the gate lies.
+            exit $(cat /tmp/test.status 2>/dev/null || echo 0)
 
       - name: Keep the screenshots
         if: always()
