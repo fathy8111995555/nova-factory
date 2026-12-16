@@ -68,6 +68,10 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
 
+    /* The voice engine: sherpa-onnx, Apache-2.0, fetched by CI into libs/ so no 56 MB binary lives
+       in this repository. The voice model is downloaded by the app on first use. */
+    implementation(fileTree("libs") { include("*.aar") })
+
     /* The emulator gate: the app has to open on a real Android runtime without crashing. */
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.junit)
