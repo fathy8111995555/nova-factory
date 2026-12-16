@@ -1,6 +1,6 @@
 package com.nova.app
 
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
 class ChatScreenTest {
 
     @get:Rule
-    val compose = createComposeRule()
+    val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
     private class ScriptedEngine(private val reply: String) : InferenceEngine {
         override fun load(modelPath: String) = LoadResult.Loaded(File(modelPath).name, "scripted")
@@ -57,11 +57,12 @@ class ChatScreenTest {
 
     /** One picture, taken by the device screencap, into a folder the workflow pulls. */
     private fun capture(name: String) {
-        // The keyboard covers the conversation: close it so the picture shows the chat itself.
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("input keyevent 4").use { pfd ->
-                java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
-            }
+        // The keyboard covers the conversation: hide it so the picture shows the chat itself.
+        val activity = compose.activity
+        activity.runOnUiThread {
+            val imm = activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+            imm?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        }
         compose.waitForIdle()
         Thread.sleep(1200)
         val target = "/sdcard/Download/$name.png"
