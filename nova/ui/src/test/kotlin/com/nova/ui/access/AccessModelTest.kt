@@ -1,7 +1,10 @@
 package com.nova.ui.access
 
+import com.nova.ui.screens.NovaDestination
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -18,7 +21,6 @@ class AccessModelTest {
     fun aPhoneWithoutShizukuSaysSo() {
         val s = AccessSnapshot().next(AccessEvent.Probed(installed = false, running = false, granted = false))
         assertEquals(ShizukuState.MISSING, state(s))
-        assertEquals("شيزوكو مش متسطّب على الجهاز.", s.notice)
     }
 
     @Test
@@ -43,61 +45,50 @@ class AccessModelTest {
     fun askingWaitsAndTheGrantLands() {
         val asking = AccessSnapshot().next(AccessEvent.Probed(true, true, false)).next(AccessEvent.AskGrant)
         assertEquals(ShizukuState.ASKING, state(asking))
-        val landed = asking.next(AccessEvent.GrantLanded)
-        assertEquals(ShizukuState.GRANTED, state(landed))
-        assertEquals("تم. نوفا متوصلة بشيزوكو.", landed.notice)
+        assertEquals(ShizukuState.GRANTED, state(asking.next(AccessEvent.GrantLanded)))
     }
 
     @Test
-    fun askingOnAGrantedServiceDoesNotOpenADialog() {
+    fun askingOnAGrantedServiceChangesNothing() {
         val s = AccessSnapshot(shizuku = ShizukuState.GRANTED)
             .next(AccessEvent.Probed(true, true, true))
             .next(AccessEvent.AskGrant)
         assertEquals(ShizukuState.GRANTED, state(s))
-        assertEquals("الصلاحية موجودة أصلًا.", s.notice)
     }
 
     @Test
     fun askingWithoutShizukuDoesNotPretendToAsk() {
         val s = AccessSnapshot(shizuku = ShizukuState.MISSING).next(AccessEvent.AskGrant)
         assertEquals(ShizukuState.MISSING, state(s))
-        assertEquals("سطّب شيزوكو الأول، وبعدها ارجع هنا.", s.notice)
     }
 
     @Test
-    fun rejectingStopsTheQuestion() {
+    fun refusingTheAndroidDialogIsRecorded() {
         val s = AccessSnapshot().next(AccessEvent.Probed(true, true, false)).next(AccessEvent.GrantRefused)
         assertEquals(ShizukuState.DENIED, state(s))
-        assertEquals("رفضت الصلاحية. تقدر ترجعها من «إعادة إعداد».", s.notice)
     }
 
     @Test
     fun cancellingGoesBackToWaitingForTheGrant() {
         val asking = AccessSnapshot().next(AccessEvent.Probed(true, true, false)).next(AccessEvent.AskGrant)
-        val cancelled = asking.next(AccessEvent.AskCancelled)
-        assertEquals(ShizukuState.NEEDS_GRANT, state(cancelled))
-        assertEquals("اتلغى الطلب، ومن غير ما نسأل تاني لحد ما تقول.", cancelled.notice)
+        assertEquals(ShizukuState.NEEDS_GRANT, state(asking.next(AccessEvent.AskCancelled)))
     }
 
     @Test
     fun settingUpAgainStartsFromTheBeginning() {
-        val s = AccessSnapshot(shizuku = ShizukuState.DENIED).next(AccessEvent.Reset)
-        assertEquals(ShizukuState.CHECKING, state(s))
-        assertEquals("بنبدأ من الأول.", s.notice)
+        assertEquals(ShizukuState.CHECKING, state(AccessSnapshot(shizuku = ShizukuState.DENIED).next(AccessEvent.Reset)))
     }
 
     @Test
     fun reconnectingChecksTheServiceAgain() {
-        val s = AccessSnapshot(shizuku = ShizukuState.GRANTED).next(AccessEvent.Reconnect)
-        assertEquals(ShizukuState.CHECKING, state(s))
-        assertEquals("بنحاول نتصل تاني.", s.notice)
+        assertEquals(ShizukuState.CHECKING, state(AccessSnapshot(shizuku = ShizukuState.GRANTED).next(AccessEvent.Reconnect)))
     }
 
     @Test
-    fun pairingHandsOverToShizukuAndSaysSo() {
+    fun pairingHandsOverToShizukuWithoutClaimingSuccess() {
         val s = AccessSnapshot().next(AccessEvent.Probed(true, false, false)).next(AccessEvent.PairingOpened)
         assertEquals(ShizukuState.STOPPED, state(s))
-        assertEquals("افتح شيزوكو، اقترن من «التصحيح اللاسلكي»، وبعدها ارجع هنا.", s.notice)
+        assertFalse(s.entered)
     }
 
     @Test
@@ -113,13 +104,47 @@ class AccessModelTest {
     fun aFinishedRecordingIsTheMicrophoneWorking() {
         val s = AccessSnapshot(mic = MicState.GRANTED).next(AccessEvent.MicRecorded(2))
         assertEquals(2, s.micSeconds ?: -1)
-        assertEquals("المايك سجّل 2 ثانية.", s.notice)
+        assertNull(s.micIssue)
     }
 
     @Test
     fun aFailedRecordingClearsTheClaimAndKeepsTheReason() {
-        val s = AccessSnapshot(mic = MicState.GRANTED, micSeconds = 2).next(AccessEvent.MicStopped("التسجيل فشل: IllegalStateException"))
+        val s = AccessSnapshot(mic = MicState.GRANTED, micSeconds = 2)
+            .next(AccessEvent.MicStopped("التسجيل فشل: IllegalStateException"))
         assertNull(s.micSeconds)
-        assertEquals("التسجيل فشل: IllegalStateException", s.notice)
+        assertEquals("التسجيل فشل: IllegalStateException", s.micIssue)
+    }
+
+    /**
+     * Fa's proof, in code: saying "مش عايز" opens the app with no Shizuku and no microphone, and
+     * the shell it opens still has the chat and the settings. Nothing about either permission can
+     * keep the app shut.
+     */
+    @Test
+    fun sayingNoEntersTheAppWithoutShizukuAndWithoutTheMicrophone() {
+        val refused = AccessSnapshot(
+            shizuku = ShizukuState.MISSING,
+            mic = MicState.BLOCKED,
+            micIssue = "المايك مرفوض نهائيًا",
+        ).next(AccessEvent.Skip)
+
+        assertTrue(refused.entered)
+        assertFalse(refused.showsPermissions(decided = false))
+        assertEquals(ShizukuState.MISSING, state(refused))
+        assertEquals(MicState.BLOCKED, mic(refused))
+
+        val destinations = NovaDestination.entries.map { it.label }
+        assertTrue("الشات", "الشات" in destinations)
+        assertTrue("الإعدادات", "الإعدادات" in destinations)
+    }
+
+    @Test
+    fun aRefusedMicrophoneNeverClosesTheApp() {
+        val afterMic = AccessSnapshot(shizuku = ShizukuState.GRANTED, entered = true)
+            .next(AccessEvent.MicLanded(granted = false, permanent = true))
+        assertTrue(afterMic.entered)
+        assertFalse(afterMic.showsPermissions(decided = true))
+        assertEquals(MicState.BLOCKED, mic(afterMic))
+        assertEquals(ShizukuState.GRANTED, state(afterMic))
     }
 }
