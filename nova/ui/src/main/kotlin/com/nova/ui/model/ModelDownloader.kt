@@ -30,9 +30,11 @@ class ModelDownloader(private val dir: File) {
         if (target.isFile && target.length() == BYTES && digestOf(target) == SHA256) return null
         if (target.isFile && target.length() == BYTES) target.delete()
 
+        DiagLog.add("model", "download start, ${part.length()} of $BYTES bytes already on disk")
         var attempt = 0
         while (attempt < MAX_ATTEMPTS) {
             attempt++
+            DiagLog.add("model", "attempt $attempt of $MAX_ATTEMPTS")
             val outcome = transfer(part, onProgress)
             if (outcome != null) {
                 DiagLog.error("model", "download attempt $attempt: $outcome")
@@ -85,6 +87,7 @@ class ModelDownloader(private val dir: File) {
             if (!append && have > 0) part.delete()
             val start = if (append) have else 0L
             var done = start
+            var lastLogged = start
             onProgress(done, BYTES)
             connection.inputStream.use { input ->
                 java.io.FileOutputStream(part, append).use { out ->
@@ -98,6 +101,10 @@ class ModelDownloader(private val dir: File) {
                         if (done - lastReport >= 1 shl 20) {
                             lastReport = done
                             onProgress(done, BYTES)
+                            if (done / (16L * 1024 * 1024) > lastLogged / (16L * 1024 * 1024)) {
+                                lastLogged = done
+                                DiagLog.add("model", "downloaded $done of $BYTES")
+                            }
                         }
                     }
                 }
@@ -105,7 +112,7 @@ class ModelDownloader(private val dir: File) {
             onProgress(done, BYTES)
             null
         } catch (t: Throwable) {
-            DiagLog.error("model", "transfer: $t")
+            DiagLog.error("model", "transfer failed: " + (t.message ?: t.toString()))
             OFFLINE
         } finally {
             connection?.disconnect()
