@@ -412,3 +412,61 @@ private fun FactRow(key: String, value: String) {
         Text(value, color = NovaPalette.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
     }
 }
+
+/** The one screen that stands between a fresh install and a working chat. */
+@Composable
+fun ModelInstallScreen(done: Long, total: Long, error: String?, onRetry: () -> Unit) {
+    val percent = if (total > 0) ((done * 100) / total).toInt().coerceIn(0, 100) else 0
+    Column(
+        Modifier.fillMaxSize().background(NovaPalette.ink).padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.size(64.dp).clip(CircleShape).background(NovaPalette.surfaceHi),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("ن", color = NovaPalette.gold, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        }
+        Spacer(Modifier.height(18.dp))
+        if (error == null) {
+            Text("بنزّل الموديل مرة واحدة", color = NovaPalette.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "${done / (1024 * 1024)} من ${total / (1024 * 1024)} ميجا · $percent%",
+                color = NovaPalette.dim,
+                fontSize = 13.sp,
+            )
+            Spacer(Modifier.height(14.dp))
+            Box(
+                Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(NovaPalette.surfaceHi),
+            ) {
+                Box(
+                    Modifier.fillMaxWidth(percent / 100f).height(6.dp)
+                        .clip(RoundedCornerShape(3.dp)).background(NovaPalette.gold),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "التنزيل بيكمّل من حيث وقف لو التطبيق اتقفل. مش هيتطلب منك حاجة بعد كده.",
+                color = NovaPalette.dim,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
+        } else {
+            Text(error, color = NovaPalette.danger, fontSize = 16.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (done > 0) "اتنزّل ${done / (1024 * 1024)} ميجا لحد دلوقتي، وهيكمّل من هنا." else "الموديل بيتنزّل مرة واحدة بس.",
+                color = NovaPalette.dim,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(14.dp))
+            Button(
+                onClick = onRetry,
+                colors = ButtonDefaults.buttonColors(containerColor = NovaPalette.gold, contentColor = NovaPalette.ink),
+            ) { Text("جرّب تاني") }
+        }
+    }
+}
