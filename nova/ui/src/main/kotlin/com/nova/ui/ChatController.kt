@@ -101,6 +101,12 @@ class ChatController(
      * Returns false when there is nothing to say or no voice is installed, and the state says which
      * - the screen never gets a button that does nothing quietly.
      */
+    /** Lets the voice report what it is doing without owning the state itself. */
+    fun showWorking(step: String, progress: Int?) {
+        if (status is NovaStatus.Failed) return
+        status = NovaStatus.Working(step, progress)
+    }
+
     fun speak(): Boolean {
         val v = voice ?: run {
             status = NovaStatus.Standby(
