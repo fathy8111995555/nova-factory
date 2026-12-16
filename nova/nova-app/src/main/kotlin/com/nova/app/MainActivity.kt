@@ -136,10 +136,22 @@ class MainActivity : ComponentActivity() {
  LaunchedEffect(Unit) {
  /* The model ships inside the APK, so the first launch is a chat and not a setup screen.
  The copy happens off the main thread, and the controller only starts on a whole file. */
- val model = withContext(Dispatchers.IO) { installBundledModel() }
- controller.start(modelDir, model ?: prefs.getString("model", null))
+ val model = withContext(Dispatchers.IO) { chooseModel(prefs.getString("model", null)) }
+ controller.start(modelDir, model)
  }
  }
+ }
+
+ /**
+ * Which model to load. The one that ships in the APK is a floor, not a ceiling: a model dropped
+ * into the app's own storage is picked instead, largest first, so swapping in a bigger model needs
+ * no rebuild and no screen. A remembered choice wins over both.
+ */
+ private fun chooseModel(saved: String?): String? {
+ val files = modelDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf", true) }.orEmpty()
+ files.find { it.name == saved }?.let { return it.name }
+ files.maxByOrNull { it.length() }?.let { return it.name }
+ return installBundledModel()
  }
 
  /**
