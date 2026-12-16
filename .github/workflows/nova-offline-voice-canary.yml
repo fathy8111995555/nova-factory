@@ -7,7 +7,7 @@ on:
     branches: ["compose"]
     paths:
       - ".github/workflows/nova-offline-voice-canary.yml"
-      - "nova/offline-voice-canary.patch"
+      - "nova/offline-voice-shrunk.patch"
 
 permissions:
   contents: read
@@ -21,11 +21,14 @@ jobs:
 
       - name: Apply the staged voice source to this checkout only
         run: |
-          printf '%s  %s\n' 1c2cbc6c22e682ca74abdb40dbeb0af25a6ba2109a42587e0801077dc34f3285 nova/offline-voice-canary.patch | sha256sum -c -
-          git apply --exclude='.github/workflows/*' nova/offline-voice-canary.patch
-          # The test manifest names AndroidJUnitRunner, but neither core nor ext:junit packages it.
-          sed -i '/androidTestImplementation(libs.androidx.test.junit)/a\    androidTestImplementation("androidx.test:runner:1.7.0")' nova/nova-app/build.gradle.kts
-          grep -F 'androidTestImplementation("androidx.test:runner:1.7.0")' nova/nova-app/build.gradle.kts
+          printf '%s  %s\n' 921c193e5d3925890df7c868755b80685736b69c369e1c03e6ceb3af276546b7 nova/offline-voice-shrunk.patch | sha256sum -c -
+          git apply --exclude='.github/workflows/*' nova/offline-voice-shrunk.patch
+          # Test the shrunk release variant with the disposable debug signing key. No APK is uploaded.
+          sed -i '/^android {/a\    testBuildType = "release"' nova/nova-app/build.gradle.kts
+          sed -i 's/signingConfig = signingConfigs.findByName("release")/signingConfig = signingConfigs.getByName("debug")/' nova/nova-app/build.gradle.kts
+          grep -F 'testBuildType = "release"' nova/nova-app/build.gradle.kts
+          grep -F 'signingConfig = signingConfigs.getByName("debug")' nova/nova-app/build.gradle.kts
+          grep -F 'isShrinkResources = true' nova/nova-app/build.gradle.kts
 
       # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
       # no network at all. Its digest is checked here, so a changed or truncated download fails the
@@ -81,9 +84,9 @@ jobs:
         run: |
           cat > nova/run-offline-voice-test.sh <<'SCRIPT'
           set -euo pipefail
-          gradle -p nova :app:assembleDebug :app:assembleDebugAndroidTest --max-workers=2
-          adb install -r nova/nova-app/build/outputs/apk/debug/app-debug.apk
-          adb install -r nova/nova-app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          gradle -p nova :app:assembleRelease :app:assembleReleaseAndroidTest --max-workers=2
+          adb install -r nova/nova-app/build/outputs/apk/release/app-release.apk
+          adb install -r nova/nova-app/build/outputs/apk/androidTest/release/app-release-androidTest.apk
           adb logcat -c
           adb shell pm list instrumentation
           set +e
