@@ -53,3 +53,4 @@
 12	شغال	تصميم وهوية وتنقّل	NovaShell: خمس شاشات، هوية غامقة بذهبي، حركة عند التبديل
 12	شغال	إعدادات كاملة وكل عنصر فيها بيشتغل	المزوّد، المفتاح، الموديل المحلي، الصوت، الإجابة من الكتب، التشخيص، التراخيص
 # build trigger: the delivery build after the no-error-fields fix
+# build trigger: the delivery build with the shell file in place
