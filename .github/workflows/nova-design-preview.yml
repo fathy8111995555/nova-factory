@@ -6,8 +6,10 @@ on:
     paths:
       - .github/workflows/nova-design-preview.yml
       - nova/ui/src/main/kotlin/com/nova/ui/screens/Screens.kt
+      - nova/ui/src/main/kotlin/com/nova/ui/screens/AccessScreen.kt
       - nova/ui/src/main/kotlin/com/nova/ui/screens/NovaShell.kt
       - nova/ui/src/main/kotlin/com/nova/ui/StatusScreen.kt
+      - nova/ui/src/main/kotlin/com/nova/ui/access/AccessModel.kt
   workflow_dispatch:
 
 permissions:
@@ -73,6 +75,9 @@ jobs:
           import com.nova.core.VoiceEntry
           import com.nova.ui.ChatMessage
           import com.nova.ui.StatusScreen
+          import com.nova.ui.access.AccessSnapshot
+          import com.nova.ui.access.MicState
+          import com.nova.ui.access.ShizukuState
           import com.nova.ui.model.ModelDownloader
           import com.nova.ui.providers.ProviderMode
           import com.nova.ui.screens.*
@@ -194,6 +199,37 @@ jobs:
                   }
                   capture("07-diagnostics-jvm")
               }
+              private fun access(snapshot: AccessSnapshot, firstRun: Boolean, name: String) {
+                  compose.mainClock.autoAdvance = false
+                  compose.setContent { NovaTheme { AccessScreen(snapshot, firstRun, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}) } }
+                  compose.mainClock.advanceTimeBy(420)
+                  compose.waitForIdle()
+                  capture(name)
+              }
+              @Test fun accessNeedsGrant() {
+                  access(
+                      AccessSnapshot(ShizukuState.NEEDS_GRANT, MicState.NOT_ASKED, "خدمة شيزوكو شغالة، وناقص موافقتك."),
+                      true, "17-access-needs-grant-jvm",
+                  )
+              }
+              @Test fun accessGranted() {
+                  access(
+                      AccessSnapshot(ShizukuState.GRANTED, MicState.GRANTED, "المايك سجّل 2 ثانية.", 2),
+                      false, "18-access-granted-jvm",
+                  )
+              }
+              @Test fun accessMissing() {
+                  access(
+                      AccessSnapshot(ShizukuState.MISSING, MicState.BLOCKED, "شيزوكو مش متسطّب على الجهاز."),
+                      true, "19-access-missing-jvm",
+                  )
+              }
+              @Test fun accessAsking() {
+                  access(
+                      AccessSnapshot(ShizukuState.ASKING, MicState.DENIED, "بنستنى موافقتك في نافذة أندرويد."),
+                      false, "20-access-asking-jvm",
+                  )
+              }
           }
           KOTLIN
       - name: Render the Nova composables in a JVM
@@ -207,7 +243,7 @@ jobs:
           python3 - "$DIR" <<'PY'
           import hashlib, pathlib, sys
           p = sorted(pathlib.Path(sys.argv[1]).glob('*.png'))
-          assert len(p) == 16, p
+          assert len(p) == 20, p
           assert all(f.read_bytes().startswith(bytes.fromhex('89504e470d0a1a0a')) for f in p), p
           for prefixes in [ ("01-", "11-", "12-"), ("04-", "13-", "14-"), ("15-", "16-") ]:
               hashes = {hashlib.sha256(next(f for f in p if f.name.startswith(prefix)).read_bytes()).hexdigest() for prefix in prefixes}
@@ -216,4 +252,4 @@ jobs:
           PY
           TAG="jvm-shots-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" "$DIR"/*.png --target "$GITHUB_SHA" --draft --title "$TAG" --notes "Compose previews rendered on JVM using Robolectric and Roborazzi, with scripted sample content. Not device screenshots. Git commit $GITHUB_SHA. No APK."
-          printf 'Sixteen JVM frames including timed motion states, no device claim, APK, or Actions artifact; draft %s.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Twenty JVM frames including timed motion states and the four permissions states, no device claim, APK, or Actions artifact; draft %s.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
