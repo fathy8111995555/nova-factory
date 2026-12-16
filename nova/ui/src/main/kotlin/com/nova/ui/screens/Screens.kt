@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -66,6 +67,7 @@ import com.nova.core.DiagEvent
 import com.nova.core.Passage
 import com.nova.core.VoiceEntry
 import com.nova.ui.providers.ProviderMode
+import com.nova.ui.model.ModelDownloader
 
 private val cardShape = RoundedCornerShape(21.dp)
 private val optionShape = RoundedCornerShape(13.dp)
@@ -75,9 +77,9 @@ internal fun NovaHeader(kicker: String, title: String, hint: String, trailing: @
     Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(kicker, color = NovaPalette.gold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-            Text(title, color = NovaPalette.text, fontSize = 29.sp, lineHeight = 36.sp, fontWeight = FontWeight.Bold)
-            Text(hint, color = NovaPalette.dim, fontSize = 13.sp, lineHeight = 19.sp)
+            Text(kicker, color = NovaPalette.gold, style = NovaType.overline)
+            Text(title, color = NovaPalette.text, style = NovaType.heading)
+            Text(hint, color = NovaPalette.dim, style = NovaType.body)
         }
         if (trailing == null) NovaMark(Modifier.size(41.dp)) else trailing()
     }
@@ -85,8 +87,10 @@ internal fun NovaHeader(kicker: String, title: String, hint: String, trailing: @
 
 @Composable
 private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(cardShape).background(NovaPalette.surface)
-        .border(1.dp, NovaPalette.line, cardShape).padding(14.dp), content = content)
+    Column(modifier.fillMaxWidth().shadow(5.dp, cardShape, ambientColor = NovaPalette.shade, spotColor = NovaPalette.shade)
+        .clip(cardShape).background(Brush.verticalGradient(listOf(NovaPalette.surfaceHi, NovaPalette.surface)))
+        .border(1.dp, Brush.verticalGradient(listOf(NovaPalette.edge, NovaPalette.line)), cardShape)
+        .padding(14.dp), content = content)
 }
 
 @Composable
@@ -100,7 +104,7 @@ private fun Section(number: String, title: String, detail: String? = null, conte
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(number, color = NovaPalette.gold, fontSize = 11.sp,
                 modifier = Modifier.clip(optionShape).background(NovaPalette.goldWash).padding(horizontal = 8.dp, vertical = 4.dp))
-            Text(title, color = NovaPalette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = NovaPalette.text, style = NovaType.section)
         }
         if (detail != null) Text(detail, color = NovaPalette.dim, fontSize = 12.sp, lineHeight = 18.sp)
         Panel(content = content)
@@ -113,12 +117,12 @@ fun HomeScreen(headline: String, modelLine: String, providerLine: String, facts:
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Spacer(Modifier.height(2.dp))
-        Column(Modifier.fillMaxWidth().clip(cardShape)
-            .background(Brush.verticalGradient(listOf(NovaPalette.goldWash, NovaPalette.surface, NovaPalette.ink)))
-            .border(1.dp, NovaPalette.line, cardShape).padding(16.dp),
+        Column(Modifier.fillMaxWidth().shadow(12.dp, cardShape, ambientColor = NovaPalette.shade, spotColor = NovaPalette.shade)
+            .clip(cardShape).background(Brush.radialGradient(listOf(NovaPalette.goldWash, NovaPalette.surface, NovaPalette.ink)))
+            .border(1.dp, Brush.verticalGradient(listOf(NovaPalette.goldDim, NovaPalette.line)), cardShape).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            NovaMark(Modifier.size(87.dp))
-            Text("نوفا", color = NovaPalette.text, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.Bold)
+            NovaOrbit(Modifier.size(118.dp))
+            Text("نوفا", color = NovaPalette.text, style = NovaType.display)
             Text("مساعدك للسؤال والمعرفة", color = NovaPalette.gold, fontSize = 14.sp)
             Text(headline, color = NovaPalette.dim, fontSize = 12.sp, textAlign = TextAlign.Center)
             Button(onClick = onChat, modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("ابدأ الشات", fontWeight = FontWeight.Bold) }
@@ -136,7 +140,8 @@ fun HomeScreen(headline: String, modelLine: String, providerLine: String, facts:
 
 @Composable
 private fun ActionTile(title: String, hint: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(optionShape).background(NovaPalette.surface)
+    Row(Modifier.fillMaxWidth().shadow(3.dp, optionShape).clip(optionShape)
+        .background(Brush.horizontalGradient(listOf(NovaPalette.surface, NovaPalette.surfaceHi)))
         .border(1.dp, NovaPalette.line, optionShape).clickable(role = Role.Button, onClick = onClick)
         .heightIn(min = 60.dp).padding(horizontal = 13.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -179,9 +184,14 @@ fun BooksScreen(facts: CorpusFacts, titles: List<String>, onSearch: (String) -> 
             }
         }
         if (searched) {
-            item {
-                Text(if (results.isEmpty()) "مفيش نتائج للبحث ده. جرّب كلمة تانية." else "نتائج البحث · ${results.size}",
-                    color = NovaPalette.gold, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp))
+            if (results.isEmpty()) {
+                item {
+                    NovaStateCard("البحث في المكتبة", "مفيش نتائج", "جرّب كلمة أقصر أو اسم كتاب.",
+                        modifier = Modifier.padding(horizontal = 16.dp))
+                }
+            } else item {
+                Text("نتائج البحث · ${results.size}", color = NovaPalette.gold, style = NovaType.overline,
+                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp))
             }
             items(results) { p ->
                 Panel(Modifier.padding(horizontal = 16.dp)) {
@@ -191,6 +201,11 @@ fun BooksScreen(facts: CorpusFacts, titles: List<String>, onSearch: (String) -> 
                     Text(p.text.take(320), color = NovaPalette.text, fontSize = 14.sp, lineHeight = 23.sp)
                     TextButton(onClick = { onAsk(p) }) { Text("اسأل نوفا عن المقطع") }
                 }
+            }
+        } else if (titles.isEmpty()) {
+            item {
+                NovaStateCard("مكتبة نوفا", "المكتبة بتتجهّز", "العناوين هتظهر هنا لما الكتب تبقى جاهزة.",
+                    modifier = Modifier.padding(horizontal = 16.dp))
             }
         } else {
             item {
@@ -216,7 +231,7 @@ fun SettingsScreen(
 ) {
     val online = mode == ProviderMode.ONLINE
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("nova_settings_scroll")) {
-        NovaHeader("تخصيص نوفا", "الإعدادات", "اختار نوفا بترد إزاي، وبأي صوت.")
+        NovaHeader("تخصيص نوفا", "الإعدادات", "اختار نوفا بترد إزاي، وبأي صوت.") { NovaOrbit(Modifier.size(72.dp)) }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
             Section("٠١", "المزوّد", "اختار مكان تشغيل الرد.") {
                 Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -348,27 +363,45 @@ private fun FactRow(key: String, value: String) {
 }
 
 @Composable
+internal fun NovaStateCard(
+    label: String, title: String, detail: String?, modifier: Modifier = Modifier,
+    alert: Boolean = false, motion: Boolean = false, footer: (@Composable ColumnScope.() -> Unit)? = null,
+) {
+    Panel(modifier) {
+        Column(Modifier.fillMaxWidth().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (motion) NovaOrbit(Modifier.size(91.dp)) else NovaMark(Modifier.size(57.dp))
+            val accent = if (alert) NovaPalette.danger else NovaPalette.gold
+            Text(label, color = accent, style = NovaType.overline, textAlign = TextAlign.Center)
+            Text(title, color = NovaPalette.text, style = NovaType.section, textAlign = TextAlign.Center)
+            if (detail != null) Text(detail, color = NovaPalette.dim, style = NovaType.body, textAlign = TextAlign.Center)
+            if (footer != null) footer()
+        }
+    }
+}
+
+@Composable
 fun ModelInstallScreen(done: Long, total: Long, error: String?, onRetry: () -> Unit) {
     val percent = if (total > 0) ((done * 100) / total).toInt().coerceIn(0, 100) else 0
-    Column(Modifier.fillMaxSize().background(NovaPalette.ink).padding(24.dp),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        NovaMark(Modifier.size(93.dp))
-        Spacer(Modifier.height(14.dp))
-        Text(if (error == null) "بنزّل الموديل مرة واحدة" else "التنزيل وقف", color = NovaPalette.text,
-            fontSize = 21.sp, fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(9.dp))
-        if (error == null) {
-            Text("${done / (1024 * 1024)} من ${total / (1024 * 1024)} ميجا · $percent%", color = NovaPalette.dim, fontSize = 13.sp)
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth().height(5.dp).clip(CircleShape).background(NovaPalette.surfaceHi)) {
-                Box(Modifier.fillMaxWidth(percent / 100f).height(5.dp).background(NovaPalette.gold))
+    val offline = error == ModelDownloader.OFFLINE
+    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(NovaPalette.goldWash, NovaPalette.ink)))
+        .padding(22.dp), contentAlignment = Alignment.Center) {
+        NovaStateCard("الموديل المحلي", if (error == null) "بنزّل الموديل مرة واحدة"
+            else if (offline) "مفيش إنترنت" else "التنزيل وقف",
+            if (error == null) "التنزيل بيكمّل من مكانه لو قفلت التطبيق."
+            else if (offline) "اتصل بالإنترنت وجرّب تاني. التنزيل بيكمّل من مكانه." else error,
+            alert = error != null, motion = error == null) {
+            if (error == null) {
+                Spacer(Modifier.height(5.dp))
+                Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(NovaPalette.ink)) {
+                    Box(Modifier.fillMaxWidth(percent / 100f).height(7.dp).background(
+                        Brush.horizontalGradient(listOf(NovaPalette.bronze, NovaPalette.gold))))
+                }
+                Text("${done / (1024 * 1024)} من ${total / (1024 * 1024)} ميجا · $percent%",
+                    color = NovaPalette.gold, style = NovaType.overline, textAlign = TextAlign.Center)
+            } else {
+                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("جرّب تاني") }
             }
-            Spacer(Modifier.height(12.dp))
-            Text("التنزيل بيكمّل من مكانه لو قفلت التطبيق.", color = NovaPalette.dim, fontSize = 13.sp, textAlign = TextAlign.Center)
-        } else {
-            Text(error, color = NovaPalette.danger, fontSize = 14.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(12.dp))
-            Button(onClick = onRetry) { Text("جرّب تاني") }
         }
     }
 }
