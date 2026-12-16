@@ -86,7 +86,7 @@ internal fun NovaHeader(kicker: String, title: String, hint: String, trailing: @
 }
 
 @Composable
-private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().shadow(5.dp, cardShape, ambientColor = NovaPalette.shade, spotColor = NovaPalette.shade)
         .clip(cardShape).background(Brush.verticalGradient(listOf(NovaPalette.surfaceHi, NovaPalette.surface)))
         .border(1.dp, Brush.verticalGradient(listOf(NovaPalette.edge, NovaPalette.line)), cardShape)
@@ -94,12 +94,12 @@ private fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScop
 }
 
 @Composable
-private fun Hairline() {
+internal fun Hairline() {
     Box(Modifier.fillMaxWidth().height(1.dp).background(NovaPalette.line))
 }
 
 @Composable
-private fun Section(number: String, title: String, detail: String? = null, content: @Composable ColumnScope.() -> Unit) {
+internal fun Section(number: String, title: String, detail: String? = null, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(number, color = NovaPalette.gold, fontSize = 11.sp,
@@ -228,6 +228,7 @@ fun SettingsScreen(
     voices: List<VoiceEntry>, selectedVoice: String?, onChooseVoice: (String) -> Unit,
     booksOn: Boolean, onBooksOn: (Boolean) -> Unit, facts: CorpusFacts,
     onDiagnostics: () -> Unit, onLicenses: () -> Unit,
+    onAccess: () -> Unit = {},
 ) {
     val online = mode == ProviderMode.ONLINE
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("nova_settings_scroll")) {
@@ -284,7 +285,10 @@ fun SettingsScreen(
                         modifier = Modifier.semantics { contentDescription = "الإجابة من الكتب" })
                 }
             }
-            Section("٠٥", "عن نوفا") {
+            Section("٠٥", "الصلاحيات", "شيزوكو والمايك، وكل خيار فيهم بيشتغل.") {
+                ActionTile("الصلاحيات", "شيزوكو · الاقتران اللاسلكي · المايك", onAccess)
+            }
+            Section("٠٦", "عن نوفا") {
                 ActionTile("التشخيص", "حالة التشغيل وسجل الأحداث", onDiagnostics)
                 Spacer(Modifier.height(6.dp))
                 ActionTile("تراخيص الصوت", "", onLicenses)

@@ -7,6 +7,7 @@ junit = "4.13.2"
 androidxTestCore = "1.7.0"
 androidxTestJunit = "1.3.0"
 onnxruntime = "1.32.0"
+shizuku = "13.1.5"
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
@@ -25,3 +26,7 @@ androidx-test-junit = { group = "androidx.test.ext", name = "junit", version.ref
 # VITS and not Piper. onnxruntime is the runtime the model was exported for, and it is a fraction of
 # the AAR it replaces.
 onnxruntime-android = { group = "com.microsoft.onnxruntime", name = "onnxruntime-android", version.ref = "onnxruntime" }
+# Shizuku: the API the app calls, and the provider that carries the binder back to it. The manager
+# app itself is installed by the person, never bundled.
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }

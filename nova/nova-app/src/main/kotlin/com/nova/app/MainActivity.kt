@@ -1,10 +1,15 @@
 package com.nova.app
 
+import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,6 +28,9 @@ import com.nova.core.NovaStatus
 import com.nova.core.VoiceCatalog
 import com.nova.core.VoiceEntry
 import com.nova.ui.ChatController
+import com.nova.ui.access.AccessEvent
+import com.nova.ui.access.AccessSnapshot
+import com.nova.ui.access.next
 import com.nova.ui.StatusScreen
 import com.nova.ui.TinyVocaVoice
 import com.nova.ui.VoiceResult
@@ -32,6 +40,7 @@ import com.nova.ui.model.ModelDownloader
 import com.nova.ui.providers.GeminiEngine
 import com.nova.ui.providers.ProviderMode
 import com.nova.ui.providers.RouterEngine
+import com.nova.ui.screens.AccessScreen
 import com.nova.ui.screens.BooksScreen
 import com.nova.ui.screens.DiagnosticsScreen
 import com.nova.ui.screens.HomeScreen
@@ -60,9 +69,25 @@ class AppState {
     }
 }
 
+/**
+ * The permissions page's state. Written from the UI thread, read by the same screen, and never
+ * copied into a second place that could disagree with it.
+ */
+class AccessState {
+    var snapshot: AccessSnapshot by mutableStateOf(AccessSnapshot())
+        private set
+
+    fun send(event: AccessEvent) {
+        snapshot = snapshot.next(event)
+    }
+}
+
 class MainActivity : ComponentActivity() {
 
     private val appState = AppState()
+    private val accessState = AccessState()
+    private lateinit var shizuku: ShizukuAccess
+    private lateinit var micProbe: MicProbe
     private val modelWorker = Executors.newSingleThreadExecutor()
     private lateinit var controller: ChatController
     private lateinit var router: RouterEngine
@@ -84,6 +109,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         modelDir.mkdirs()
+
+        /* Shizuku is asked, never assumed: the object reports only what the phone answers. */
+        shizuku = ShizukuAccess(this) { event -> runOnUiThread { accessState.send(event) } }
+        micProbe = MicProbe(this)
+        shizuku.start()
 
         corpus = CorpusStore(this)
         phonemizer = ArzProcessPhonemizer(this)
@@ -107,6 +137,26 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             NovaTheme {
+                /* Both permissions are asked for when they are used, never at first open. */
+                val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+                    accessState.send(
+                        AccessEvent.MicLanded(
+                            granted = granted,
+                            permanent = !granted && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO),
+                        ),
+                    )
+                }
+                val noticePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                val askNotifications: () -> Unit = {
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        noticePermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+                var showAccess by remember { mutableStateOf(!prefs.getBoolean("access_done", false)) }
+                val access = accessState.snapshot
+
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                     if (uri != null) {
                         val name = displayName(uri)
@@ -181,7 +231,44 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(controller.status) { appState.set(controller.status) }
 
                 val waiting = install
-                if (waiting != null) {
+                if (showAccess) {
+                    AccessScreen(
+                        snapshot = access,
+                        firstRun = !prefs.getBoolean("access_done", false),
+                        onPair = {
+                            askNotifications()
+                            shizuku.openPairing()
+                        },
+                        onAsk = {
+                            askNotifications()
+                            shizuku.askGrant()
+                        },
+                        onReject = { shizuku.reject() },
+                        onCancel = { shizuku.cancel() },
+                        onReset = { shizuku.reset() },
+                        onReconnect = { shizuku.probe() },
+                        onMicAsk = { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
+                        onMicTest = {
+                            micProbe.record(
+                                2,
+                                { seconds -> runOnUiThread { accessState.send(AccessEvent.MicRecorded(seconds)) } },
+                                { reason -> runOnUiThread { accessState.send(AccessEvent.MicStopped(reason)) } },
+                            )
+                        },
+                        onAppSettings = {
+                            startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", packageName, null),
+                                ),
+                            )
+                        },
+                        onDone = {
+                            prefs.edit().putBoolean("access_done", true).apply()
+                            showAccess = false
+                        },
+                    )
+                } else if (waiting != null) {
                     ModelInstallScreen(
                         done = waiting.done,
                         total = waiting.total,
@@ -308,6 +395,7 @@ class MainActivity : ComponentActivity() {
                             facts = facts,
                             onDiagnostics = { destination = NovaDestination.DIAG },
                             onLicenses = { showVoiceNotice() },
+                            onAccess = { showAccess = true },
                         )
 
                         NovaDestination.DIAG -> DiagnosticsScreen(
@@ -330,8 +418,16 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        /* Coming back from Shizuku's own pairing screen: read the phone again, do not guess. */
+        if (::shizuku.isInitialized) shizuku.probe()
+    }
+
     override fun onDestroy() {
         if (::controller.isInitialized) controller.close()
+        if (::shizuku.isInitialized) shizuku.close()
+        if (::micProbe.isInitialized) micProbe.close()
         super.onDestroy()
     }
 

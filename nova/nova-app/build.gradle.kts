@@ -21,7 +21,7 @@ android {
         applicationId = "com.builder.htmlapp.nova2"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt() ?: 1104103130
+        versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt() ?: 1104103131
         versionName = "2.1.0"
         /* One ABI: his phone is arm64-v8a, and the voice engine ships four. The other three would
            add about 45 MB of native libraries nobody runs. */
@@ -76,6 +76,11 @@ dependencies {
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
+
+    /* Shizuku: the permission page asks the manager app for the binder, and the provider carries
+       the answer back. The manager itself is the person's own install, not shipped here. */
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
 
     /* The emulator gate: the app has to open on a real Android runtime without crashing. */
     androidTestImplementation(libs.androidx.test.core)
