@@ -1,0 +1,162 @@
+name: nova-design-preview
+
+on:
+  push:
+    branches: [compose]
+    paths: [".github/workflows/nova-design-preview.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.9.3'
+          cache-read-only: true
+      - name: Android compile SDK, no emulator
+        run: |
+          set -euo pipefail
+          SDKMAN=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort | tail -1)
+          test -x "$SDKMAN"
+          "$SDKMAN" --install 'platforms;android-37.2' 'build-tools;37.0.0'
+      - name: Set up a test-only copy of the Compose project
+        working-directory: nova
+        run: |
+          set -euo pipefail
+          mkdir -p nova-app/src/test/kotlin/com/nova/app nova-app/src/main/res/mipmap-xxxhdpi
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" -o nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          cat >> nova-app/build.gradle.kts <<'GRADLE'
+          android.testOptions.unitTests.isIncludeAndroidResources = true
+          tasks.withType<Test>().configureEach {
+              systemProperty("roborazzi.test.record", "true")
+              testLogging { events("passed", "failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+          }
+          dependencies {
+              testImplementation(platform(libs.compose.bom))
+              testImplementation("androidx.compose.ui:ui-test-junit4")
+              testImplementation(libs.junit)
+              testImplementation("org.robolectric:robolectric:4.18")
+              testImplementation("io.github.takahirom.roborazzi:roborazzi:1.82.0")
+              testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.82.0")
+          }
+          GRADLE
+          cat > nova-app/src/test/kotlin/com/nova/app/NovaDesignPreviewTest.kt <<'KOTLIN'
+          package com.nova.app
+
+          import androidx.activity.ComponentActivity
+          import androidx.compose.runtime.Composable
+          import androidx.compose.ui.test.junit4.createAndroidComposeRule
+          import androidx.compose.ui.test.onNodeWithText
+          import androidx.compose.ui.test.onRoot
+          import androidx.compose.ui.test.performScrollTo
+          import com.github.takahirom.roborazzi.captureRoboImage
+          import com.nova.core.CorpusFacts
+          import com.nova.core.DiagEvent
+          import com.nova.core.NovaStatus
+          import com.nova.core.VoiceEntry
+          import com.nova.ui.ChatMessage
+          import com.nova.ui.StatusScreen
+          import com.nova.ui.providers.ProviderMode
+          import com.nova.ui.screens.*
+          import java.io.File
+          import org.junit.Rule
+          import org.junit.Test
+          import org.junit.runner.RunWith
+          import org.robolectric.RobolectricTestRunner
+          import org.robolectric.annotation.Config
+          import org.robolectric.annotation.GraphicsMode
+
+          @RunWith(RobolectricTestRunner::class)
+          @GraphicsMode(GraphicsMode.Mode.NATIVE)
+          @Config(sdk = [35], qualifiers = "ar-rEG-w411dp-h891dp-xhdpi")
+          class NovaDesignPreviewTest {
+              @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+              private val facts = CorpusFacts(19, 20568)
+              private val voices = listOf(
+                  VoiceEntry("arz-male", "صوت رجالي", "arzcs_male", "voice.onnx", 0, "", "fixture"),
+                  VoiceEntry("arz-female", "صوت نسائي", "arzcs_female", "voice.onnx", 0, "", "fixture"),
+              )
+              private fun render(destination: NovaDestination, content: @Composable () -> Unit) {
+                  compose.setContent { NovaTheme { NovaShell(destination, {}) { content() } } }
+                  compose.waitForIdle()
+              }
+              private fun capture(name: String) {
+                  val dir = File("build/outputs/nova-design").apply { mkdirs() }
+                  val png = File(dir, "$name.png")
+                  compose.onRoot().captureRoboImage(png.absolutePath)
+                  check(png.isFile && png.length() > 100L) { "Missing PNG: $png" }
+              }
+              @Test fun home() {
+                  render(NovaDestination.HOME) { HomeScreen("جاهز · llama.cpp", "nova-model.gguf", "الموديل المحلي", facts, {}, {}, {}) }
+                  capture("01-home-jvm")
+              }
+              @Test fun chat() {
+                  render(NovaDestination.CHAT) {
+                      StatusScreen(
+                          status = NovaStatus.Ready("nova-model.gguf", "llama.cpp"),
+                          messages = listOf(ChatMessage(1L, true, "اكتب جملة عن البحر"),
+                              ChatMessage(2L, false, "البحر واسع، والنسيم بيحرّك الموج بهدوء.")),
+                          replyInProgress = null, modelReady = true, isLoading = false,
+                          onSend = { false }, onPickModel = {}, voices = voices, selectedVoice = "arz-male",
+                          onPickVoice = {}, onHear = {}, voiceBusy = false, onVoiceNotice = {}, onOpenSettings = {},
+                      )
+                  }
+                  capture("02-chat-jvm")
+              }
+              @Test fun books() {
+                  render(NovaDestination.BOOKS) { BooksScreen(facts, listOf("كتاب تجريبي", "مرجع للعرض"), { emptyList() }, {}) }
+                  capture("03-books-jvm")
+              }
+              private fun settings(mode: ProviderMode) = render(NovaDestination.SETTINGS) {
+                  SettingsScreen(mode, {}, "", {}, {}, "gemini-2.0-flash", {},
+                      listOf("nova-model.gguf", "qwen.gguf"), "nova-model.gguf", {}, voices, "arz-female", {},
+                      true, {}, facts, {}, {})
+              }
+              @Test fun settingsLocal() {
+                  settings(ProviderMode.LOCAL)
+                  capture("04-settings-local-jvm")
+                  compose.onNodeWithText("تراخيص الصوت").performScrollTo()
+                  capture("05-settings-voice-books-jvm")
+              }
+              @Test fun settingsGemini() {
+                  settings(ProviderMode.ONLINE)
+                  compose.onNodeWithText("مفتاح API").assertExists()
+                  capture("06-settings-gemini-jvm")
+              }
+              @Test fun diagnostics() {
+                  render(NovaDestination.DIAG) {
+                      DiagnosticsScreen("nova-model.gguf", "llama.cpp", "محلي", "١٢٨ / ٢٠٤٨ ميجا", facts,
+                          null, listOf(DiagEvent(0L, "UI", "حدث تجريبي لمراجعة التصميم")), {})
+                  }
+                  capture("07-diagnostics-jvm")
+              }
+          }
+          KOTLIN
+      - name: Render the Nova composables in a JVM
+        run: gradle -p nova :app:testDebugUnitTest --tests com.nova.app.NovaDesignPreviewTest
+      - name: Attach only the validated previews to a private draft
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          DIR=nova/nova-app/build/outputs/nova-design
+          python3 - "$DIR" <<'PY'
+          import pathlib, sys
+          p = sorted(pathlib.Path(sys.argv[1]).glob('*.png'))
+          assert len(p) == 7, p
+          assert all(f.read_bytes().startswith(bytes.fromhex('89504e470d0a1a0a')) for f in p), p
+          print(*(f.name for f in p), sep='\n')
+          PY
+          TAG="jvm-shots-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$DIR"/*.png --target "$GITHUB_SHA" --draft --title "$TAG" --notes "Compose previews rendered on JVM using Robolectric and Roborazzi, with scripted sample content. Not device screenshots. Git commit $GITHUB_SHA. No APK."
+          printf 'Seven JVM previews, no device claim, APK, or Actions artifact; draft %s.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
