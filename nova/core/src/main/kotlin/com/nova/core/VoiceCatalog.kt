@@ -81,18 +81,16 @@ object VoiceCatalog {
     }
 
     /** Lower-case hex sha256 of a file, the same form the rows carry. */
-    fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(1 shl 16)
-            while (true) {
-                val read = input.read(buffer)
-                if (read <= 0) break
-                digest.update(buffer, 0, read)
-            }
-        }
+    fun sha256(file: File): String = file.inputStream().use { sha256(it.readBytes()) }
+
+    /**
+     * The same digest over bytes already in memory. The voice model is read out of the APK as bytes
+     * and never written to disk, so the check has to work without a file.
+     */
+    fun sha256(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         val sb = StringBuilder(64)
-        for (b in digest.digest()) sb.append(String.format(Locale.ROOT, "%02x", b))
+        for (b in digest) sb.append(String.format(Locale.ROOT, "%02x", b))
         return sb.toString()
     }
 }
