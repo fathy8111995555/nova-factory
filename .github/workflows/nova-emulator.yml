@@ -82,6 +82,11 @@ jobs:
           test -s /tmp/model.gguf
           ls -l /tmp/model.gguf
           echo "model sha256: $(sha256sum /tmp/model.gguf | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          # The same file goes into the app, so this run proves the shipped path too: the app
+          # copies its own bundled model on first launch instead of taking one from Downloads.
+          mkdir -p nova/nova-app/src/main/assets
+          cp /tmp/model.gguf nova/nova-app/src/main/assets/model.gguf
+          ls -l nova/nova-app/src/main/assets/model.gguf
 
       - name: Enable KVM
         run: |
