@@ -74,6 +74,20 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      - name: Require the named Android voice test to run
+        run: |
+          cat > nova/run-offline-voice-test.sh <<'SCRIPT'
+          set -euo pipefail
+          gradle -p nova :app:assembleDebug :app:assembleDebugAndroidTest --max-workers=2
+          adb install -r nova/nova-app/build/outputs/apk/debug/app-debug.apk
+          adb install -r nova/nova-app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          adb shell am instrument -w -r -e class com.nova.app.OfflineVoiceTest \
+            com.builder.htmlapp.nova2.test/androidx.test.runner.AndroidJUnitRunner | tee voice-instrumentation.txt
+          tr -d '\r' < voice-instrumentation.txt > voice-instrumentation-clean.txt
+          grep -Fx 'INSTRUMENTATION_STATUS: test=mixedTextRunsThePackagedProcessAndBothVoicesPlay' voice-instrumentation-clean.txt
+          grep -Fx 'OK (1 test)' voice-instrumentation-clean.txt
+          SCRIPT
+
       - name: The app opens and speaks on a real Android runtime
         env:
           NOVA_VOICE_TEST_ABI: x86_64
@@ -83,4 +97,4 @@ jobs:
           target: default
           arch: x86_64
           disable-animations: true
-          script: gradle -p nova :app:connectedDebugAndroidTest --max-workers=2
+          script: bash nova/run-offline-voice-test.sh
