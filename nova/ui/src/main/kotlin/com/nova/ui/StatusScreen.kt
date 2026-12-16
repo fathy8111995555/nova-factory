@@ -91,7 +91,7 @@ fun StatusScreen(
                     }
                     if (messages.isEmpty() && !generating) {
                         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), contentAlignment = Alignment.Center) {
-                            Text(if (modelReady) "ابدأ الشات برسالة." else "عشان تبدأ الشات، اختار موديل من الإعدادات.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(if (modelReady) "ابدأ الشات برسالة." else "عشان تبدأ الشات، اختار موديل من الإعدادات.", color = Color(0xFFB9C0CC))
                         }
                     } else {
                         LazyColumn(
@@ -112,7 +112,7 @@ fun StatusScreen(
                     Text(
                         line.text,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("chat_status"),
-                        color = if (status is NovaStatus.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = if (status is NovaStatus.Failed) MaterialTheme.colorScheme.error else Color(0xFFB9C0CC),
                         style = MaterialTheme.typography.bodySmall,
                         maxLines = 2
                     )
@@ -120,7 +120,7 @@ fun StatusScreen(
                         Text(it, modifier = Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall, maxLines = 2)
                     }
                     Row(
-                        Modifier.fillMaxWidth().padding(12.dp),
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 28.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -144,14 +144,14 @@ fun StatusScreen(
                     onDismissRequest = { settingsOpen = false },
                     title = { Text("الإعدادات") },
                     text = {
-                        Column(Modifier.fillMaxHeight(0.66f).verticalScroll(rememberScrollState())) {
+                        Column(Modifier.verticalScroll(rememberScrollState())) {
                             Button(enabled = !isLoading && !generating, onClick = { settingsOpen = false; onPickModel() }) {
                                 Text("اختار موديل .gguf")
                             }
                             Text(
                                 modelName?.let { "الموديل الشغال: $it" } ?: "مفيش موديل مختار",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = Color(0xFFB9C0CC)
                             )
                             Text("المحركات", modifier = Modifier.padding(top = 16.dp))
                             EngineRow("محرك النص", "llama.cpp", "المحرك الوحيد المتاح للنص")
@@ -160,8 +160,11 @@ fun StatusScreen(
                             voices.firstOrNull()?.let { Text("حجم الموديل المشترك: ${VoiceCatalog.sizeLabel(it.bytes)}", style = MaterialTheme.typography.bodySmall) }
                             voices.forEach { voice ->
                                 val checked = voice.id == selectedVoice
-                                TextButton(enabled = !voiceBusy && !checked, onClick = { onPickVoice(voice) }) {
-                                    Text(voice.label)
+                                TextButton(enabled = !voiceBusy, onClick = { onPickVoice(voice) }) {
+                                    Text(
+                                        if (checked) "✓ ${voice.label}" else voice.label,
+                                        color = if (checked) Color(0xFFF4DEA2) else Color(0xFFF1F3F7)
+                                    )
                                 }
                             }
                             TextButton(onClick = onVoiceNotice) { Text("تراخيص الصوت") }
@@ -178,7 +181,7 @@ fun StatusScreen(
 private fun EngineRow(role: String, name: String, note: String) {
     Column(Modifier.padding(vertical = 4.dp)) {
         Text("$role · $name", style = MaterialTheme.typography.bodyMedium, color = Color(0xFFF4DEA2))
-        Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(note, style = MaterialTheme.typography.bodySmall, color = Color(0xFFB9C0CC))
     }
 }
 
