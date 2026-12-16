@@ -97,9 +97,36 @@ object TinyVocaText {
         return Tokenized(ids.toIntArray(), stress.toIntArray())
     }
 
+    /** eSpeak's separator preserves phone boundaries that longest-match segmentation can lose. */
+    private fun tokenizeSeparated(ipa: String, table: SymbolTable): Tokenized {
+        val ids = ArrayList<Int>()
+        val stress = ArrayList<Int>()
+        for (word in ipa.trim().split(Regex("\\s+"))) {
+            if (word.isEmpty()) continue
+            if (ids.isNotEmpty()) {
+                ids.add(table.ids.getValue(SPACE))
+                stress.add(0)
+            }
+            var pending = 0
+            for (chunk in word.split('|')) {
+                val mark = when (chunk.firstOrNull()) { 'ˈ' -> 1; 'ˌ' -> 2; else -> 0 }
+                if (mark != 0) pending = mark
+                val phone = if (mark != 0) chunk.drop(1) else chunk
+                if (phone.isEmpty() && mark != 0) continue
+                val id = table.ids[phone] ?: throw IllegalArgumentException("رمز نطق مش مدعوم: $phone")
+                ids.add(id)
+                val vowel = phone in table.vowels
+                stress.add(if (vowel) pending else 0)
+                if (vowel) pending = 0
+            }
+            require(pending == 0) { "علامة نطق ملهاش حرف متحرك بعدها" }
+        }
+        return Tokenized(ids.toIntArray(), stress.toIntArray())
+    }
+
     /** The ids of a whole utterance: <bos>, the words, <eos>. */
     fun sentence(phonemes: String, table: SymbolTable): Tokenized {
-        val body = tokenize(phonemes, table)
+        val body = if ('|' in phonemes) tokenizeSeparated(phonemes, table) else tokenize(phonemes, table)
         val bos = table.ids["<bos>"] ?: throw IllegalArgumentException("الجدول مفيهوش <bos>")
         val eos = table.ids["<eos>"] ?: throw IllegalArgumentException("الجدول مفيهوش <eos>")
         val ids = IntArray(body.size + 2)
