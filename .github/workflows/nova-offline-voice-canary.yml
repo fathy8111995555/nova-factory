@@ -1,0 +1,86 @@
+name: nova-offline-voice-canary
+
+# Test the staged source without putting an installable APK into a public workflow artifact.
+on:
+  workflow_dispatch:
+  push:
+    branches: ["compose"]
+    paths:
+      - ".github/workflows/nova-offline-voice-canary.yml"
+      - "nova/offline-voice-canary.patch"
+
+permissions:
+  contents: read
+
+jobs:
+  opens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Apply the staged voice source to this checkout only
+        run: |
+          printf '%s  %s\n' 1c2cbc6c22e682ca74abdb40dbeb0af25a6ba2109a42587e0801077dc34f3285 nova/offline-voice-canary.patch | sha256sum -c -
+          git apply --exclude='.github/workflows/*' nova/offline-voice-canary.patch
+
+      # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
+      # no network at all. Its digest is checked here, so a changed or truncated download fails the
+      # build instead of shipping a voice that cannot speak.
+      - name: Voice model
+        run: |
+          set -euo pipefail
+          mkdir -p nova/nova-app/src/main/assets
+          ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+          test -s "$ASSET"
+          echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
+          ls -l "$ASSET"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+          export PATH="$SDKMAN:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358" "system-images;android-30;default;x86_64" "emulator" "platform-tools"
+
+      - name: Compile the separate offline phonemizer
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh x86_64
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.3"
+          cache-read-only: true
+
+      # The launcher icon is injected by the build workflow, not committed, so a debug build fails
+      # at processDebugResources without it. Same step here, so the gate tests the app, not the gap.
+      - name: App icon from main
+        run: |
+          set -euo pipefail
+          mkdir -p nova/nova-app/src/main/res/mipmap-xxxhdpi
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" -o nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          test -s nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The app opens and speaks on a real Android runtime
+        env:
+          NOVA_VOICE_TEST_ABI: x86_64
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: default
+          arch: x86_64
+          disable-animations: true
+          script: gradle -p nova :app:connectedDebugAndroidTest --max-workers=2
