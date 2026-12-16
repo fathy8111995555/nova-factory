@@ -57,8 +57,13 @@ class ChatScreenTest {
 
     /** One picture, taken by the device screencap, into a folder the workflow pulls. */
     private fun capture(name: String) {
+        // The keyboard covers the conversation: close it so the picture shows the chat itself.
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .executeShellCommand("input keyevent 4").use { pfd ->
+                java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
+            }
         compose.waitForIdle()
-        Thread.sleep(900)
+        Thread.sleep(1200)
         val target = "/sdcard/Download/$name.png"
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         automation.executeShellCommand("screencap -p $target").use { pfd ->
