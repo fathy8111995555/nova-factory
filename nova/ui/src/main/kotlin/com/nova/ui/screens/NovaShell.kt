@@ -1,5 +1,12 @@
 package com.nova.ui.screens
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,9 +29,14 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -33,14 +45,20 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 object NovaPalette {
     val ink = Color(0xFF11100F)
@@ -50,10 +68,21 @@ object NovaPalette {
     val gold = Color(0xFFE9C58F)
     val goldDim = Color(0xFFB79A73)
     val goldWash = Color(0xFF382C20)
+    val bronze = Color(0xFF835936)
+    val shade = Color(0xFF0C0B0B)
+    val edge = Color(0xFF574939)
     val text = Color(0xFFF8F0E5)
     val dim = Color(0xFFC9BEB0)
     val danger = Color(0xFFFFAE9F)
     val ok = Color(0xFFA7D5B5)
+}
+
+internal object NovaType {
+    val display = TextStyle(fontSize = 43.sp, lineHeight = 52.sp, fontWeight = FontWeight.ExtraBold)
+    val heading = TextStyle(fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
+    val section = TextStyle(fontSize = 19.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
+    val body = TextStyle(fontSize = 14.sp, lineHeight = 22.sp, fontWeight = FontWeight.Normal)
+    val overline = TextStyle(fontSize = 12.sp, lineHeight = 17.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
@@ -68,6 +97,10 @@ fun NovaTheme(content: @Composable () -> Unit) {
                 surfaceVariant = NovaPalette.surfaceHi, onSurfaceVariant = NovaPalette.dim,
                 outline = NovaPalette.goldDim, outlineVariant = NovaPalette.line,
                 error = NovaPalette.danger,
+            ),
+            typography = Typography(
+                headlineLarge = NovaType.display, headlineMedium = NovaType.heading,
+                titleMedium = NovaType.section, bodyMedium = NovaType.body, labelMedium = NovaType.overline,
             ),
             content = content,
         )
@@ -99,11 +132,77 @@ internal fun NovaMark(modifier: Modifier = Modifier) {
     }
 }
 
+/** A floating, faceted Nova star. Rotation projects depth, instead of scaling a flat icon. */
+@Composable
+internal fun NovaOrbit(modifier: Modifier = Modifier) {
+    val orbit = rememberInfiniteTransition(label = "Nova orbit")
+    val phase by orbit.animateFloat(0f, 1f,
+        animationSpec = infiniteRepeatable(tween(4800, easing = LinearEasing)), label = "Orbit phase")
+    Canvas(modifier) {
+        val d = size.minDimension
+        val turn = phase * (2f * PI.toFloat())
+        val yaw = .57f * sin(turn)
+        val pitch = .18f * cos(turn)
+        val roll = .09f * sin(turn + .55f)
+        val float = sin(turn) * d * .052f
+        val c = center + Offset(0f, float - d * .035f)
+        val shadow = center + Offset(0f, d * .33f)
+        drawOval(Brush.radialGradient(listOf(NovaPalette.shade.copy(alpha = .85f), Color.Transparent),
+            center = shadow, radius = d * .32f), topLeft = shadow - Offset(d * .33f, d * .08f), size = Size(d * .66f, d * .16f))
+        drawCircle(Brush.radialGradient(listOf(NovaPalette.bronze.copy(alpha = .28f), Color.Transparent), c, d * .49f), d * .49f, c)
+        rotate(-21f, c) {
+            drawOval(NovaPalette.goldDim.copy(alpha = .31f), topLeft = c - Offset(d * .43f, d * .23f),
+                size = Size(d * .86f, d * .46f), style = Stroke(d * .008f))
+            val mote = c + Offset(d * .43f * cos(turn), d * .23f * sin(turn))
+            drawCircle(Brush.radialGradient(listOf(NovaPalette.gold.copy(alpha = .7f), Color.Transparent), mote, d * .065f), d * .065f, mote)
+            drawCircle(NovaPalette.text, d * .016f, mote)
+        }
+        fun project(x: Float, y: Float, z: Float): Offset {
+            val rx = x * cos(yaw) + z * sin(yaw)
+            val rz = -x * sin(yaw) + z * cos(yaw)
+            val ry = y * cos(pitch) - rz * sin(pitch)
+            val depth = y * sin(pitch) + rz * cos(pitch)
+            val k = d / (1f - depth * .65f)
+            return c + Offset((rx * cos(roll) - ry * sin(roll)) * k, (ry * cos(roll) + rx * sin(roll)) * k)
+        }
+        val points = listOf(0f to -.30f, .083f to -.083f, .30f to 0f, .083f to .083f,
+            0f to .30f, -.083f to .083f, -.30f to 0f, -.083f to -.083f)
+        val near = points.map { (x, y) -> project(x, y, .02f) }
+        val far = points.map { (x, y) -> project(x, y, -.09f) }
+        val peak = project(0f, 0f, .15f)
+        fun face(vararg vertices: Offset) = Path().apply {
+            moveTo(vertices[0].x, vertices[0].y)
+            vertices.drop(1).forEach { lineTo(it.x, it.y) }
+            close()
+        }
+        near.indices.forEach { i ->
+            val n = (i + 1) % near.size
+            drawPath(face(far[i], far[n], near[n], near[i]), NovaPalette.bronze)
+        }
+        near.indices.forEach { i ->
+            val n = (i + 1) % near.size
+            val light = (.55f + .4f * cos(i * .79f + sin(turn) * .7f)).coerceIn(.12f, .93f)
+            val shade = androidx.compose.ui.graphics.lerp(NovaPalette.bronze, NovaPalette.text, light)
+            val shape = face(near[i], near[n], peak)
+            drawPath(shape, Brush.linearGradient(listOf(shade, NovaPalette.gold), start = near[i], end = peak))
+            drawLine(NovaPalette.text.copy(alpha = .15f), near[i], peak, d * .006f)
+        }
+    }
+}
+
 @Composable
 fun NovaShell(current: NovaDestination, onPick: (NovaDestination) -> Unit, content: @Composable (NovaDestination) -> Unit) {
-    Column(Modifier.fillMaxSize().background(NovaPalette.ink).statusBarsPadding()) {
-        Box(Modifier.weight(1f).fillMaxWidth()) { content(current) }
-        Column(Modifier.fillMaxWidth().background(NovaPalette.surface).navigationBarsPadding().imePadding()) {
+    val state = rememberSaveableStateHolder()
+    val enter = remember(current) { Animatable(.55f) }
+    LaunchedEffect(current) { enter.animateTo(1f, tween(330, easing = FastOutSlowInEasing)) }
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(
+        listOf(NovaPalette.surfaceHi, NovaPalette.ink, NovaPalette.shade))).statusBarsPadding()) {
+        Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+            alpha = enter.value
+            translationY = (1f - enter.value) * 19.dp.toPx()
+        }) { state.SaveableStateProvider(current.name) { content(current) } }
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(NovaPalette.surfaceHi, NovaPalette.surface)))
+            .navigationBarsPadding().imePadding()) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(NovaPalette.line))
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(3.dp)) {
