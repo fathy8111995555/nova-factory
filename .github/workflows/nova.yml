@@ -141,6 +141,9 @@ jobs:
           echo "APK=$APK"
           sha256sum "$APK"
           ls -l "$APK"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | sed -n '1p' | tee /tmp/nova-apk-package.txt
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/nova-apk-signing.txt
           # A green build with no voice model inside is a failure, not a warning: the voice is the
           # reason this build exists, and the model is 27 MB of it.
           unzip -Z1 "$APK" > apk-files.txt
@@ -157,6 +160,9 @@ jobs:
             echo "- size: $(stat -c%s "$APK") bytes"
             echo "- sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
             echo "- commit: $GITHUB_SHA"
+            echo '```text'
+            cat /tmp/nova-apk-package.txt /tmp/nova-apk-signing.txt
+            echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the evidence when a gate fails
@@ -169,15 +175,8 @@ jobs:
             nova/**/build/test-results/**
           if-no-files-found: ignore
 
-      - uses: actions/upload-artifact@v4
-        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
-        with:
-          name: nova-apk
-          path: nova/nova-app/build/outputs/apk/release/*.apk
-          # A green build that produced no APK is a failure, not a warning.
-          if-no-files-found: error
-
-      # A draft release is unpublished: only the owner can see it or download its asset.
+      # Do not upload this APK as an Actions artifact: it contains the private books.
+      # Only attach it to a draft release, visible to repository members with write access.
       - name: Attach the APK to a draft release
         if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
         env:
@@ -189,5 +188,5 @@ jobs:
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           TAG="build-${GITHUB_RUN_NUMBER}"
           printf 'version: 2.1.0\nfile: %s\nsize: %s\nsha256: %s\nlicences: see the notices inside the APK\n' "$(basename "$APK")" "$SIZE" "$SHA" > notes.txt
-          gh release create "$TAG" "$APK" --draft --title "$TAG" --notes-file notes.txt
+          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --draft --title "$TAG" --notes-file notes.txt
           echo "draft $TAG created" >> "$GITHUB_STEP_SUMMARY"

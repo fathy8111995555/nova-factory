@@ -57,3 +57,4 @@
 # build trigger: the delivery build with the prompt wording pinned
 # build trigger: the delivery build with the model fetched on first launch
 # build trigger: delivery build, model fetched on first launch (retry)
+# build trigger: unified visual design and its emulator evidence pending review

@@ -1,196 +1,166 @@
 package com.nova.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.nova.core.CorpusFacts
+import com.nova.core.DiagEvent
 import com.nova.core.NovaStatus
-import com.nova.core.VoiceCatalog
+import com.nova.core.Passage
 import com.nova.core.VoiceEntry
-import com.nova.engine.GenerateRequest
-import com.nova.engine.Generation
-import com.nova.engine.InferenceEngine
-import com.nova.engine.LoadResult
-import com.nova.engine.TokenEvent
-import com.nova.ui.ChatController
+import com.nova.ui.ChatMessage
 import com.nova.ui.StatusScreen
 import com.nova.ui.providers.ProviderMode
+import com.nova.ui.screens.BooksScreen
+import com.nova.ui.screens.DiagnosticsScreen
+import com.nova.ui.screens.HomeScreen
+import com.nova.ui.screens.NovaDestination
+import com.nova.ui.screens.NovaShell
+import com.nova.ui.screens.NovaTheme
 import com.nova.ui.screens.SettingsScreen
-import java.io.File
+import java.io.FileInputStream
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/**
- * The screen itself, driven the way the app drives it: a real ChatController, a model that loads, a
- * message typed into the field and sent, an answer in the conversation with its hear control, and
- * settings behind one tap.
- *
- * The pictures are taken with the device's own screencap through the shell, not by the app writing
- * files: what lands in the PNG is what the screen drew, and nothing depends on storage permission.
- *
- * The engine here is scripted. The packaged library is arm64-v8a only and this runner is x86_64, so
- * a real model cannot load here; what is proven is the app's own path, not the model's answers.
- */
-// Screens re-taken after the settings and inset fixes.
+/** UI evidence only. No personal library data, actual API key, or simulated reply billed as inference. */
 @RunWith(AndroidJUnit4::class)
 class ChatScreenTest {
-
-    @get:Rule
-    val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
-
-    private class ScriptedEngine(private val reply: String) : InferenceEngine {
-        override fun load(modelPath: String) = LoadResult.Loaded(File(modelPath).name, "scripted")
-        override fun generate(request: GenerateRequest, onEvent: (TokenEvent) -> Unit): Generation {
-            onEvent(TokenEvent.Delta(reply))
-            onEvent(TokenEvent.Done(reply, 8, 40))
-            return object : Generation { override fun cancel() {} }
-        }
-        override fun unload() {}
-    }
-
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
+    private val facts = CorpusFacts(19, 20568)
     private val voices = listOf(
-        VoiceEntry("arz-male", "صوت رجالي", "arzcs_male", "voice.onnx", 27285164L, "0".repeat(64), "source"),
-        VoiceEntry("arz-female", "صوت نسائي", "arzcs_female", "voice.onnx", 27285164L, "0".repeat(64), "source")
+        VoiceEntry("arz-male", "صوت رجالي", "arzcs_male", "voice.onnx", 27285164L, "0".repeat(64), "fixture"),
+        VoiceEntry("arz-female", "صوت نسائي", "arzcs_female", "voice.onnx", 27285164L, "0".repeat(64), "fixture"),
     )
 
-    /** One picture, taken by the device screencap, into a folder the workflow pulls. */
     private fun capture(name: String) {
-        // The keyboard covers the conversation: hide it so the picture shows the chat itself.
-        val activity = compose.activity
-        activity.runOnUiThread {
-            val imm = activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-            imm?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
+        compose.activity.runOnUiThread {
+            val activity = compose.activity
+            activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(activity.window.decorView.windowToken, 0)
         }
         compose.waitForIdle()
-        Thread.sleep(1200)
-        val target = "/sdcard/Download/$name.png"
+        Thread.sleep(550)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        automation.executeShellCommand("screencap -p $target").use { pfd ->
-            java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() }
+        val target = "/sdcard/Download/design-$name.png"
+        automation.executeShellCommand("screencap -p $target && test -s $target && echo captured").use { pfd ->
+            check(FileInputStream(pfd.fileDescriptor).use { it.bufferedReader().readText() }.contains("captured"))
         }
-        val listing = automation.executeShellCommand("ls -l $target").use { pfd ->
-            String(java.io.FileInputStream(pfd.fileDescriptor).use { it.readBytes() })
-        }
-        check(!listing.contains("No such file")) { "screencap failed: $listing" }
     }
 
-    private fun modelDir(): File {
-        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "models-shots")
-        dir.mkdirs()
-        File(dir, "qwen.gguf").writeText("fixture")
-        return dir
-    }
-
-    @Test
-    fun aTypedMessageAndItsAnswerAreWhatTheScreenShows() {
-        val controller = ChatController(
-            ScriptedEngine("أهلاً بيك يا فتحي. أنا موجود، اسألني أي حاجة."),
-            modelIo = { it() },
-            dispatch = { it() }
-        )
+    @Test fun theFiveScreensAndTheirControls() {
+        var sent by mutableStateOf(false)
+        var answered by mutableStateOf(false)
+        var fail by mutableStateOf(false)
+        var heard = ""
+        var searched = ""
+        var saved = ""
+        var selectedVoice = "arz-male"
+        var selectedModel = "nova-model.gguf"
+        var sourcesOn = true
+        var cleared = false
+        val answer = "البحر واسع، والنسيم بيحرّك الموج بهدوء."
+        val sample = Passage(1, "كتاب تجريبي", "مقطع للعرض", "ده نص تجريبي علشان نراجع تنسيق نتائج البحث.")
         compose.setContent {
-            StatusScreen(
-                status = controller.status,
-                messages = controller.messages,
-                replyInProgress = controller.replyInProgress,
-                modelReady = controller.modelReady,
-                isLoading = controller.isLoading,
-                onSend = controller::ask,
-                onPickModel = {},
-                voices = voices,
-                selectedVoice = "arz-male",
-                onPickVoice = {},
-                onHear = {},
-                voiceBusy = false,
-                onVoiceNotice = {},
-                modelName = controller.modelName
-            )
+            NovaTheme {
+                var where by remember { mutableStateOf(NovaDestination.HOME) }
+                var mode by remember { mutableStateOf(ProviderMode.LOCAL) }
+                var key by remember { mutableStateOf("") }
+                var onlineModel by remember { mutableStateOf("gemini-2.0-flash") }
+                var localModel by remember { mutableStateOf(selectedModel) }
+                var voice by remember { mutableStateOf(selectedVoice) }
+                var fromBooks by remember { mutableStateOf(true) }
+                var events by remember { mutableStateOf(listOf(DiagEvent(0L, "UI", "اختبار تنسيق سجل الأحداث"))) }
+                NovaShell(where, { where = it }) { screen ->
+                    when (screen) {
+                        NovaDestination.HOME -> HomeScreen("جاهز · llama.cpp", localModel, "الموديل المحلي", facts,
+                            { where = NovaDestination.CHAT }, { where = NovaDestination.BOOKS }, { where = NovaDestination.SETTINGS })
+                        NovaDestination.CHAT -> StatusScreen(
+                            status = if (fail) NovaStatus.Failed("test_error", "حالة خطأ تجريبية", 0L)
+                                else if (sent && !answered) NovaStatus.Working("بتكتب الرد")
+                                else NovaStatus.Ready(localModel, "llama.cpp"),
+                            messages = if (sent) listOf(ChatMessage(1L, true, "اكتب جملة عن البحر")) +
+                                (if (answered) listOf(ChatMessage(2L, false, answer)) else emptyList()) else emptyList(),
+                            replyInProgress = if (sent && !answered) "" else null, modelReady = !fail,
+                            isLoading = false, onSend = { sent = true; true }, onPickModel = {}, voices = voices,
+                            selectedVoice = voice, onPickVoice = {}, onHear = { heard = it }, voiceBusy = false,
+                            onVoiceNotice = {}, onOpenSettings = null,
+                        )
+                        NovaDestination.BOOKS -> BooksScreen(facts, listOf("كتاب تجريبي", "مرجع للعرض"),
+                            { searched = it; listOf(sample) }, { where = NovaDestination.CHAT })
+                        NovaDestination.SETTINGS -> SettingsScreen(mode, { mode = it }, key, { key = it },
+                            { saved = onlineModel }, onlineModel, { onlineModel = it },
+                            listOf("nova-model.gguf", "qwen.gguf"), localModel, { localModel = it; selectedModel = it },
+                            voices, voice, { voice = it; selectedVoice = it }, fromBooks, { fromBooks = it; sourcesOn = it },
+                            facts, { where = NovaDestination.DIAG }, {})
+                        NovaDestination.DIAG -> DiagnosticsScreen(localModel, "llama.cpp", "محلي", "١٢٨ / ٢٠٤٨ ميجا",
+                            facts, null, events, { events = emptyList(); cleared = true })
+                    }
+                }
+            }
         }
-        controller.start(modelDir())
-        compose.waitForIdle()
-
-        compose.onNodeWithTag("chat_input").performTextInput("إزيك يا نوفا، عامل إيه؟")
+        compose.onNodeWithText("ابدأ الشات").assertIsDisplayed()
+        capture("01-home")
+        compose.onNodeWithText("ابدأ الشات").performClick()
+        compose.onNodeWithText("ابدأ الشات برسالة.").assertIsDisplayed()
+        capture("02-chat-empty")
+        compose.onNodeWithTag("chat_input").performTextInput("اكتب جملة عن البحر")
         compose.onNodeWithText("إرسال").performClick()
-        compose.waitForIdle()
-
-        assertEquals(listOf(true, false), controller.messages.map { it.fromUser })
-        compose.onNodeWithText("اسمع").assertExists()
-        capture("chat")
-    }
-
-    @Test
-    fun theChatHeaderAsksForTheSettingsScreen() {
-        var opened = false
-        val controller = ChatController(ScriptedEngine("تم."), modelIo = { it() }, dispatch = { it() })
-        compose.setContent {
-            StatusScreen(
-                status = controller.status,
-                messages = controller.messages,
-                replyInProgress = controller.replyInProgress,
-                modelReady = controller.modelReady,
-                isLoading = controller.isLoading,
-                onSend = controller::ask,
-                onPickModel = {},
-                voices = voices,
-                selectedVoice = "arz-male",
-                onPickVoice = {},
-                onHear = {},
-                voiceBusy = false,
-                onVoiceNotice = {},
-                modelName = controller.modelName,
-                onOpenSettings = { opened = true },
-            )
-        }
-        controller.start(modelDir())
-        compose.waitForIdle()
+        compose.onNodeWithText("نوفا · بتكتب").assertIsDisplayed()
+        capture("03-chat-writing")
+        compose.runOnIdle { answered = true }
+        compose.onNodeWithText("اسمع").performClick()
+        compose.runOnIdle { assertEquals(answer, heard) }
+        capture("04-chat-reply")
+        compose.runOnIdle { fail = true }
+        compose.onNodeWithText("حالة خطأ تجريبية").assertIsDisplayed()
+        capture("05-chat-error")
+        compose.onNodeWithText("الكتب").performClick()
+        compose.onNodeWithText("رف الكتب").assertIsDisplayed()
+        capture("06-books")
+        compose.onNodeWithText("ابحث في الكتب").performTextInput("المعرفة")
+        compose.onNodeWithText("ابحث").performClick()
+        compose.runOnIdle { assertEquals("المعرفة", searched) }
+        compose.onNodeWithText("اسأل نوفا عن المقطع").assertIsDisplayed()
+        capture("07-books-result")
         compose.onNodeWithText("الإعدادات").performClick()
-        compose.waitForIdle()
-        assertTrue("the header button must ask the app for the settings screen", opened)
-    }
-
-    /* The settings screen is its own screen now, so this is what the app draws when it opens it:
-       every control the settings promise, each one wired to a real callback. */
-    @Test
-    fun theSettingsScreenCarriesEveryControl() {
-        compose.setContent {
-            SettingsScreen(
-                mode = ProviderMode.LOCAL,
-                onMode = {},
-                apiKey = "",
-                onApiKey = {},
-                onSaveKey = {},
-                onlineModel = "gemini-2.0-flash",
-                onOnlineModel = {},
-                localModels = listOf("nova-model.gguf"),
-                chosenModel = "nova-model.gguf",
-                onChooseModel = {},
-                voices = voices,
-                selectedVoice = "arz-male",
-                onChooseVoice = {},
-                booksOn = true,
-                onBooksOn = {},
-                facts = CorpusFacts(19, 20568),
-                onDiagnostics = {},
-                onLicenses = {},
-            )
+        compose.onNodeWithText("المزوّد").assertIsDisplayed()
+        capture("08-settings-local")
+        compose.onNodeWithText("أونلاين (Gemini)").performClick()
+        compose.onNodeWithText("مفتاح API").performScrollTo().performTextInput("fixture-only")
+        compose.onNodeWithText("احفظ إعدادات Gemini").performScrollTo()
+        capture("09-settings-gemini")
+        compose.onNodeWithText("احفظ إعدادات Gemini").performClick()
+        compose.runOnIdle { assertEquals("gemini-2.0-flash", saved) }
+        compose.onNodeWithText("الموديل المحلي (على الجهاز)").performScrollTo().performClick()
+        compose.onNodeWithText("qwen.gguf").performScrollTo().performClick()
+        compose.onNodeWithText("صوت نسائي").performScrollTo().performClick()
+        capture("10-settings-voice")
+        compose.onNodeWithContentDescription("الإجابة من الكتب").performScrollTo().performClick()
+        compose.onNodeWithText("تراخيص الصوت").performScrollTo()
+        capture("11-settings-books")
+        compose.runOnIdle {
+            assertEquals("qwen.gguf", selectedModel)
+            assertEquals("arz-female", selectedVoice)
+            assertEquals(false, sourcesOn)
         }
-        compose.waitForIdle()
-        /* The picture is taken before the assertions: a failed check must not also cost the
-           evidence, and the summary names whatever failed. */
-        capture("settings")
-        compose.onNodeWithText("المزوّد").assertExists()
-        compose.onNodeWithText("الموديل المحلي (على الجهاز)").assertExists()
-        compose.onNodeWithText("أونلاين (Gemini)").assertExists()
-        compose.onNodeWithText("الموديلات المحلية").assertExists()
-        compose.onNodeWithText("الإجابة من الكتب").assertExists()
-        compose.onNodeWithText("19 كتاب · 20568 مقطع").assertExists()
-        compose.onNodeWithText("التشخيص").assertExists()
+        compose.onAllNodesWithText("التشخيص")[0].performClick()
+        compose.onNodeWithText("سجل الأحداث").assertIsDisplayed()
+        capture("12-diagnostics")
+        compose.onNodeWithText("امسح السجل").performClick()
+        compose.runOnIdle { assertEquals(true, cleared) }
     }
 }

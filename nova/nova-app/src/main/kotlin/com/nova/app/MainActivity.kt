@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
                 var apiKey by remember { mutableStateOf(prefs.getString("api_key", "").orEmpty()) }
                 var onlineModel by remember { mutableStateOf(prefs.getString("online_model", GeminiEngine.DEFAULT_MODEL).orEmpty()) }
                 var chosenModel by remember { mutableStateOf(prefs.getString("model", null)) }
-                var voiceId by remember { mutableStateOf(prefs.getString("voice", null)) }
+                var voiceId by remember { mutableStateOf(prefs.getString("voice", null) ?: voices.firstOrNull()?.id) }
                 var booksOn by remember { mutableStateOf(prefs.getBoolean("books", true)) }
                 var facts by remember { mutableStateOf(CorpusFacts(0, 0)) }
                 var titles by remember { mutableStateOf(listOf<String>()) }
@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
                     val ready = withContext(Dispatchers.IO) { chooseModel(prefs.getString("model", null)) }
                     if (ready != null) {
                         prefs.edit().putString("model", ready).apply()
+                        chosenModel = ready
                         install = null
                         controller.start(modelDir, ready)
                     } else {
@@ -151,6 +152,7 @@ class MainActivity : ComponentActivity() {
                         if (failure == null) {
                             install = null
                             prefs.edit().putString("model", ModelDownloader.NAME).apply()
+                            chosenModel = ModelDownloader.NAME
                             controller.start(modelDir, ModelDownloader.NAME)
                         } else {
                             install = install?.copy(error = failure)
