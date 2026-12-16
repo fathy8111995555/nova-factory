@@ -7,12 +7,11 @@ import com.nova.core.CorpusFacts
 import com.nova.core.DiagLog
 import com.nova.core.Passage
 import java.io.File
-import java.util.zip.GZIPInputStream
 
 /**
  * The books that ship with the app, as one database.
  *
- * The archive is inside the APK; the database is unpacked into the app's own storage on first use,
+ * The database is inside the APK; it is copied into the app's own storage on first use,
  * so a query is a SQLite read and never a network call. Search runs through the corpus's own full
  * text index, and falls back to a substring scan on a device whose SQLite has no FTS5 - slower, but
  * it still answers instead of failing.
@@ -29,10 +28,8 @@ class CorpusStore(private val context: Context) {
         if (installed()) return true
         val temp = File(context.filesDir, "$DB_NAME.part")
         return try {
-            context.assets.open(ASSET).use { raw ->
-                GZIPInputStream(raw, 1 shl 16).use { gz ->
-                    temp.outputStream().use { out -> gz.copyTo(out, 1 shl 16) }
-                }
+            context.assets.open(ASSET).use { input ->
+                temp.outputStream().use { out -> input.copyTo(out, 1 shl 16) }
             }
             if (dbFile.exists()) dbFile.delete()
             val moved = temp.renameTo(dbFile)
@@ -132,7 +129,7 @@ class CorpusStore(private val context: Context) {
     }
 
     private companion object {
-        const val ASSET = "sufi_corpus.db.gz"
+        const val ASSET = "sufi_corpus.db"
         const val DB_NAME = "corpus.db"
         const val MIN_BYTES = 10_000_000L
     }
