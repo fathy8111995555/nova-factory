@@ -3,7 +3,11 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-val keystoreFile = file(System.getenv("NOVA_KEYSTORE") ?: "keystore.jks")
+/* The workflow writes keystore.jks at the repository root, not in this module. Resolving it with
+   file() here looked in nova/nova-app/, found nothing, and quietly produced an unsigned APK that
+   cannot be installed - a green build with nothing to install. Resolve it from the repo root. */
+val keystorePath = System.getenv("NOVA_KEYSTORE") ?: "keystore.jks"
+val keystoreFile = File(keystorePath).let { if (it.isAbsolute) it else rootProject.file("../$keystorePath") }
 
 android {
     namespace = "com.nova.app"
