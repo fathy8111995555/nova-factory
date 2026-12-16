@@ -40,6 +40,11 @@ android {
         compose = true
     }
 
+    /* The working llama.cpp library already exists in this repository, built for arm64-v8a.
+       It is referenced in place instead of copied, so there is exactly one copy of the binary and
+       no chance of the two drifting. It is MIT (third_party/llama.cpp/LICENSE). */
+    sourceSets["main"].jniLibs.srcDir(rootProject.file("../app/src/main/jniLibs"))
+
     lint {
         // One pass over the app and the libraries it depends on.
         checkDependencies = true
