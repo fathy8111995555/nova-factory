@@ -104,26 +104,33 @@ jobs:
             adb push /tmp/model.gguf /sdcard/Download/model.gguf || true
             # A failing test must not abort this script: the summary below is the only place the
             # runner's log is readable afterwards, so the run always reaches it.
-            gradle -p nova :app:connectedDebugAndroidTest > /tmp/test.log 2>&1 || STATUS=$?
+            gradle -p nova :app:connectedDebugAndroidTest > /tmp/test.log 2>&1; echo $? > /tmp/test.status
+            STATUS=$(cat /tmp/test.status)
             mkdir -p shots
             adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/. shots/ 2>/dev/null || true
             adb shell ls -l /sdcard/Download > downloads.txt 2>&1 || true
-            adb pull /sdcard/Download/. shots/ 2>/dev/null || true
+            # Only the pictures come back: pulling the whole Download folder dragged the 465 MB
+            # model into the artifact and made it 455 MB for three PNGs.
+            adb shell mkdir -p /sdcard/Download/pics
+            adb shell "cp /sdcard/Download/*.png /sdcard/Download/pics/ 2>/dev/null" || true
+            adb pull /sdcard/Download/pics/. shots/ 2>/dev/null || true
             adb shell monkey -p com.builder.htmlapp.nova2 -c android.intent.category.LAUNCHER 1 || true
             sleep 14
             adb shell screencap -p /sdcard/nova-launch.png && adb pull /sdcard/nova-launch.png shots/nova-launch.png || true
             ls -l shots
-            {
-              echo "### what was pulled"
-              cat downloads.txt 2>/dev/null || true
-              echo "### the device test log, last 80 lines"
-              tail -80 /tmp/test.log 2>/dev/null || true
-              echo "### the test's own notes"
-              adb shell cat /sdcard/Download/nova-inference.txt 2>/dev/null || true
-              echo "### device storage"
-              adb shell df -h /data 2>/dev/null || true
-              ls -l shots
-            } >> "$GITHUB_STEP_SUMMARY"
+            # One command per line on purpose: a multi-line { } block reached this runner as a
+            # single "{" and killed the step with a syntax error before the summary was written.
+            echo "### gradle exit code" >> "$GITHUB_STEP_SUMMARY"
+            cat /tmp/test.status >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            echo "### what was pulled" >> "$GITHUB_STEP_SUMMARY"
+            cat downloads.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            echo "### the device test log, last 80 lines" >> "$GITHUB_STEP_SUMMARY"
+            tail -80 /tmp/test.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            echo "### the test's own notes" >> "$GITHUB_STEP_SUMMARY"
+            adb shell cat /sdcard/Download/nova-inference.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            echo "### device storage" >> "$GITHUB_STEP_SUMMARY"
+            adb shell df -h /data >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            ls -l shots >> "$GITHUB_STEP_SUMMARY"
             exit $STATUS
 
       - name: Keep the screenshots
