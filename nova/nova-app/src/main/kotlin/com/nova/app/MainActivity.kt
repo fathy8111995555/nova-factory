@@ -22,7 +22,6 @@ import com.nova.core.Diagnostic
 import com.nova.core.NovaStatus
 import com.nova.core.VoiceCatalog
 import com.nova.core.VoiceEntry
-import com.nova.ui.ArzProcessPhonemizer
 import com.nova.ui.ChatController
 import com.nova.ui.StatusScreen
 import com.nova.ui.TinyVocaVoice
