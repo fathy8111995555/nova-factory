@@ -29,6 +29,9 @@ jobs:
           grep -F 'testBuildType = "release"' nova/nova-app/build.gradle.kts
           grep -F 'signingConfig = signingConfigs.getByName("debug")' nova/nova-app/build.gradle.kts
           grep -F 'isShrinkResources = true' nova/nova-app/build.gradle.kts
+          # The minified test APK also needs AndroidX Test's annotations; the app does not.
+          sed -i '/androidTestImplementation("androidx.test:runner:1.7.0")/a\    androidTestImplementation("com.google.errorprone:error_prone_annotations:2.38.0")' nova/nova-app/build.gradle.kts
+          grep -F 'androidTestImplementation("com.google.errorprone:error_prone_annotations:2.38.0")' nova/nova-app/build.gradle.kts
 
       # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
       # no network at all. Its digest is checked here, so a changed or truncated download fails the
