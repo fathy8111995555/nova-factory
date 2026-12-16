@@ -1,0 +1,986 @@
+diff --git a/.github/workflows/nova-emulator.yml b/.github/workflows/nova-emulator.yml
+index ba46547..9627b39 100644
+--- a/.github/workflows/nova-emulator.yml
++++ b/.github/workflows/nova-emulator.yml
+@@ -29,7 +29,7 @@ jobs:
+           set -euo pipefail
+           mkdir -p nova/nova-app/src/main/assets
+           ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+-          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/main/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
++          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+           test -s "$ASSET"
+           echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
+           ls -l "$ASSET"
+@@ -46,7 +46,10 @@ jobs:
+           if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+           export PATH="$SDKMAN:$PATH"
+           yes | sdkmanager --licenses > /dev/null || true
+-          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "system-images;android-30;default;x86_64" "emulator" "platform-tools"
++          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358" "system-images;android-30;default;x86_64" "emulator" "platform-tools"
++
++      - name: Compile the separate offline phonemizer
++        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh x86_64
+ 
+       - uses: gradle/actions/setup-gradle@v6
+         with:
+@@ -68,7 +71,9 @@ jobs:
+           sudo udevadm control --reload-rules
+           sudo udevadm trigger --name-match=kvm
+ 
+-      - name: The app opens on a real Android runtime
++      - name: The app opens and speaks on a real Android runtime
++        env:
++          NOVA_VOICE_TEST_ABI: x86_64
+         uses: reactivecircus/android-emulator-runner@v2
+         with:
+           api-level: 30
+diff --git a/.github/workflows/nova.yml b/.github/workflows/nova.yml
+index 9b87f18..286ae7d 100644
+--- a/.github/workflows/nova.yml
++++ b/.github/workflows/nova.yml
+@@ -36,7 +36,7 @@ jobs:
+           set -euo pipefail
+           mkdir -p nova/nova-app/src/main/assets
+           ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+-          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/main/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
++          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+           test -s "$ASSET"
+           echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
+           ls -l "$ASSET"
+@@ -55,7 +55,10 @@ jobs:
+           export PATH="$SDKMAN:$PATH"
+           command -v sdkmanager
+           yes | sdkmanager --licenses > /dev/null || true
+-          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0"
++          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358"
++
++      - name: Compile the separate offline phonemizer
++        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh arm64-v8a
+ 
+       - uses: gradle/actions/setup-gradle@v6
+         with:
+@@ -119,8 +122,10 @@ jobs:
+           ls -l "$APK"
+           # A green build with no voice model inside is a failure, not a warning: the voice is the
+           # reason this build exists, and the model is 27 MB of it.
+-          unzip -l "$APK" | grep -q "assets/tiny-voca-neural-egyptian-fp32.onnx"
+-          unzip -l "$APK" | grep -q "assets/tiny-voca-symbols.tsv"
++          unzip -Z1 "$APK" > apk-files.txt
++          for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
++            grep -Fx "$entry" apk-files.txt
++          done
+           {
+             echo "### nova build"
+             echo ""
+diff --git a/nova/OFFLINE-VOICE.md b/nova/OFFLINE-VOICE.md
+new file mode 100644
+index 0000000..67b7916
+--- /dev/null
++++ b/nova/OFFLINE-VOICE.md
+@@ -0,0 +1,9 @@
++# Offline Egyptian voice: build and release checks
++
++Nova bundles one Tiny Voca ONNX model for both Egyptian voices, the symbol table, and a separate eSpeak NG command-line executable and data. The user selects a voice. They can then ask the app to read their own text or the current reply. It does not download anything at runtime. The fork uses `arz` for Arabic and `en-us` for English runs; that does not reproduce all of the model author's original normalization and English phonemizer. If a run or an IPA symbol cannot be spoken, the app reports a failure rather than silently dropping it.
++
++The model and the eSpeak NG fork are pinned to the model repository revision `608ae27657690b44f18559a44f68b743e7c5604e`: https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching. The workflows verify the model digest, and `scripts/prepare-arz.sh` verifies the source archive before building. The script builds the host CLI and data, then cross-compiles the standalone command-line executable with NDK r28c. Do not commit the generated model, data, or executable. `libnova_llama.so` is untouched.
++
++The model card lists Apache-2.0. The eSpeak NG archive supplies its GPLv3 license in `COPYING`, plus other notices. The CLI runs as a separate process rather than being linked to Nova. This is an architectural separation, not a legal conclusion about distribution. Before making an APK available to others, verify the exact rights of the model, the fork, and its bundled dictionaries and data; provide the required notices and complete corresponding source (including build instructions/scripts), and review any additional obligations for this distribution. An existing upstream archive or a public app repository is not by itself a substitute for those checks.
++
++An APK listing proves only that files are present. The Android test must launch the packaged CLI, phonemize a new mixed-language sentence, and complete playback for both speakers. The x86_64 build is for the emulator; it does not test the arm64 llama runtime or substitute for final verification on the target phone.
+diff --git a/nova/PLAN.md b/nova/PLAN.md
+index 50c6ef5..0ca6779 100644
+--- a/nova/PLAN.md
++++ b/nova/PLAN.md
+@@ -45,10 +45,10 @@
+ | 1 | Room: تصدير المخطط واختبار الترقية | لم يبدأ | لسه — لما يبقى فيه مخطط أول |
+ | 1 | تثبيت إصدارات الاعتماديات (version locking) | لم يبدأ | لسه — لما مجموعة الاعتماديات تهدى |
+ | 1 | عقد الصوت في التطبيق: واجهة واحدة، والزرار بيقول اسم الصوت اللي هيسمعه من القايمة — مفيش صوت بيتفرض من غير ما يتسمّى | شغال | اختبارات JVM السبعة في :ui عدّت، منها تلاتة للصوت |
+-| 1 | محرك الصوت جوّه التطبيق: onnxruntime-android 1.32.0 (مش sherpa، لأن tiny-voca مش VITS ولا Piper) + الموديل المصري 27,285,164 بايت كأصل في الـAPK — مفيش نت ومفيش تنزيل، والثمن حجم الـAPK | شغال | الاعتمادية وجدول الرموز والتحويل للـids اتعملوا واختباراتهم عدّت؛ الـONNX والفرونت إند هو الباقي |
++| 1 | محرك الصوت جوّه التطبيق: ONNX Runtime مع الموديل المصري المشترك للصوتين، من غير نت أو تنزيل | شغال | الموديل اتحزم واتجرّب بصوتين على الكمبيوتر؛ اختبار الصوت من جوّه التطبيق على أندرويد لسه |
+ | 1 | قايمة الأصوات من الإعدادات: الصوت بيتغيّر أو بيتزود من ملف نصّي من غير كود، والشاشة بتعرض كل صوت باسمه وحجمه من السطر نفسه، ومفيش صوت مخفي | شغال | اختبارات الوحدة في :core للقراءة والحساب، والشاشة بترسم اللي في الملف |
+-| 2 | صوت مصري: tiny-voca (موديلين، ONNX جوّه الـAPK) + الفرونت إند المصري (espeak-ng arz fork) كجزء أصلي منفصل بيتشغّل كعملية مستقلة، مش متوصل في التطبيق — عشان الـGPL يفضل على الجزء ده لوحده. والجمل الإنجليزي (الـ order، WhatsApp) بيتبعت لنفس البرنامج بصوت إنجليزي بدل ما يتشال | شغال | اتقفل عليه بعد ما سمع العينات؛ والتركيب هو الباقي |
++| 2 | أداة النطق المصري eSpeak NG arz برنامج منفصل بيشتغل محلي، وبيستخدم en-us للمقاطع الإنجليزي | شغال | اتجرّب على جملة جديدة بالعربي والإنجليزي، واتحزم في APK تجريبي لـarm64؛ تشغيله على أندرويد ومراجعة رخصة التوزيع لسه |
+ | 2 | الطريق النضيف: فرونت إند بترخيص متوافق ياخد مكان الـfork المصري من غير ما يتغيّر أي حاجة في التطبيق | لم يبدأ | مش هيتعمل غير لما الصوت المصري يشتغل من الأول للآخر |
+-| 2 | الصوت بينطق جملة حرة مش قايمة عبارات، ولو الفرونت إند فشل التطبيق بيقول في سطر واحد بدل ما يفضل ساكت | لم يبدأ | لسه — الاختبار الحقيقي على تليفونه |
++| 2 | الصوت بينطق جملة حرة مش قايمة عبارات، ولو أداة النطق فشلت التطبيق بيقول في سطر واحد | شغال | مسار النص الحر متوصل؛ اختبار الصوت على أندرويد لسه |
+ 
+-عدد البنود: 45 — خلص: 0 — شغال: 13 — مستني فا: 1 — متعطل: 1 — لم يبدأ: 30
++عدد البنود: 45 — خلص: 0 — شغال: 14 — مستني فا: 1 — متعطل: 1 — لم يبدأ: 29
+diff --git a/nova/core/src/main/kotlin/com/nova/core/TinyVocaText.kt b/nova/core/src/main/kotlin/com/nova/core/TinyVocaText.kt
+index 26da6ab..e61bb5f 100644
+--- a/nova/core/src/main/kotlin/com/nova/core/TinyVocaText.kt
++++ b/nova/core/src/main/kotlin/com/nova/core/TinyVocaText.kt
+@@ -97,9 +97,36 @@ object TinyVocaText {
+         return Tokenized(ids.toIntArray(), stress.toIntArray())
+     }
+ 
++    /** eSpeak's separator preserves phone boundaries that longest-match segmentation can lose. */
++    private fun tokenizeSeparated(ipa: String, table: SymbolTable): Tokenized {
++        val ids = ArrayList<Int>()
++        val stress = ArrayList<Int>()
++        for (word in ipa.trim().split(Regex("\\s+"))) {
++            if (word.isEmpty()) continue
++            if (ids.isNotEmpty()) {
++                ids.add(table.ids.getValue(SPACE))
++                stress.add(0)
++            }
++            var pending = 0
++            for (chunk in word.split('|')) {
++                val mark = when (chunk.firstOrNull()) { 'ˈ' -> 1; 'ˌ' -> 2; else -> 0 }
++                if (mark != 0) pending = mark
++                val phone = if (mark != 0) chunk.drop(1) else chunk
++                if (phone.isEmpty() && mark != 0) continue
++                val id = table.ids[phone] ?: throw IllegalArgumentException("رمز نطق مش مدعوم: $phone")
++                ids.add(id)
++                val vowel = phone in table.vowels
++                stress.add(if (vowel) pending else 0)
++                if (vowel) pending = 0
++            }
++            require(pending == 0) { "علامة نطق ملهاش حرف متحرك بعدها" }
++        }
++        return Tokenized(ids.toIntArray(), stress.toIntArray())
++    }
++
+     /** The ids of a whole utterance: <bos>, the words, <eos>. */
+     fun sentence(phonemes: String, table: SymbolTable): Tokenized {
+-        val body = tokenize(phonemes, table)
++        val body = if ('|' in phonemes) tokenizeSeparated(phonemes, table) else tokenize(phonemes, table)
+         val bos = table.ids["<bos>"] ?: throw IllegalArgumentException("الجدول مفيهوش <bos>")
+         val eos = table.ids["<eos>"] ?: throw IllegalArgumentException("الجدول مفيهوش <eos>")
+         val ids = IntArray(body.size + 2)
+diff --git a/nova/core/src/test/kotlin/com/nova/core/TinyVocaTextTest.kt b/nova/core/src/test/kotlin/com/nova/core/TinyVocaTextTest.kt
+index 5e67ce4..233398a 100644
+--- a/nova/core/src/test/kotlin/com/nova/core/TinyVocaTextTest.kt
++++ b/nova/core/src/test/kotlin/com/nova/core/TinyVocaTextTest.kt
+@@ -59,6 +59,13 @@ class TinyVocaTextTest {
+         assertEquals(5, t.stress.size)
+     }
+ 
++    @Test
++    fun `explicit phone boundaries do not collapse two sounds into one`() {
++        val t = TinyVocaText.sentence("ˈt|ʃ|aː tʃ|ˌeɪ", table)
++        assertEquals(listOf(1, 13, 24, 45, 3, 41, 68, 2), t.ids.toList())
++        assertEquals(listOf(0, 0, 0, 1, 0, 0, 2, 0), t.stress.toList())
++    }
++
+     @Test(expected = IllegalArgumentException::class)
+     fun `a symbol outside the table stops the sentence`() {
+         TinyVocaText.tokenize("b ʁ", table).ids.toList()
+diff --git a/nova/nova-app/build.gradle.kts b/nova/nova-app/build.gradle.kts
+index 0d92181..63194fd 100644
+--- a/nova/nova-app/build.gradle.kts
++++ b/nova/nova-app/build.gradle.kts
+@@ -9,6 +9,9 @@ plugins {
+ val keystorePath = System.getenv("NOVA_KEYSTORE") ?: "keystore.jks"
+ val keystoreFile = File(keystorePath).let { if (it.isAbsolute) it else rootProject.file("../$keystorePath") }
+ 
++val voiceTestAbi = providers.environmentVariable("NOVA_VOICE_TEST_ABI").orNull
++require(voiceTestAbi == null || voiceTestAbi == "x86_64")
++
+ android {
+     namespace = "com.nova.app"
+     compileSdk = 37
+@@ -22,7 +25,7 @@ android {
+         versionName = "2.0.0-stage0"
+         /* One ABI: his phone is arm64-v8a, and the voice engine ships four. The other three would
+            add about 45 MB of native libraries nobody runs. */
+-        ndk { abiFilters += listOf("arm64-v8a") }
++        ndk { abiFilters += listOf(voiceTestAbi ?: "arm64-v8a") }
+         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+     }
+ 
+@@ -39,7 +42,9 @@ android {
+ 
+     buildTypes {
+         release {
+-            isMinifyEnabled = false
++            isMinifyEnabled = true
++            isShrinkResources = true
++            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+             signingConfig = signingConfigs.findByName("release")
+         }
+     }
+@@ -53,6 +58,9 @@ android {
+        no chance of the two drifting. It is MIT (third_party/llama.cpp/LICENSE). */
+     sourceSets["main"].jniLibs.srcDir(rootProject.file("../app/src/main/jniLibs"))
+ 
++    // Android must extract the separate phonemizer executable into nativeLibraryDir.
++    packaging { jniLibs { useLegacyPackaging = true } }
++
+     lint {
+         // One pass over the app and the libraries it depends on.
+         checkDependencies = true
+@@ -74,4 +82,5 @@ dependencies {
+     /* The emulator gate: the app has to open on a real Android runtime without crashing. */
+     androidTestImplementation(libs.androidx.test.core)
+     androidTestImplementation(libs.androidx.test.junit)
++    androidTestImplementation("androidx.test:runner:1.7.0")
+ }
+diff --git a/nova/nova-app/src/androidTest/kotlin/com/nova/app/OfflineVoiceTest.kt b/nova/nova-app/src/androidTest/kotlin/com/nova/app/OfflineVoiceTest.kt
+new file mode 100644
+index 0000000..269d6a4
+--- /dev/null
++++ b/nova/nova-app/src/androidTest/kotlin/com/nova/app/OfflineVoiceTest.kt
+@@ -0,0 +1,40 @@
++package com.nova.app
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.platform.app.InstrumentationRegistry
++import com.nova.core.VoiceCatalog
++import com.nova.ui.TinyVocaVoice
++import com.nova.ui.VoiceResult
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.AtomicReference
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++
++@RunWith(AndroidJUnit4::class)
++class OfflineVoiceTest {
++    @Test
++    fun mixedTextRunsThePackagedProcessAndBothVoicesPlay() {
++        val context = InstrumentationRegistry.getInstrumentation().targetContext
++        val entries = context.assets.open("voices.tsv").bufferedReader().use { VoiceCatalog.parse(it.readText()) }
++        val phonemizer = ArzProcessPhonemizer(context)
++        val sentence = "النهارده هنرُوح المكتبة بعد الشغل ونراجع tracking number قبل ما نرجع."
++        val ipa = phonemizer.phonemes(sentence)
++        assertTrue("Arabic run missing", ipa.contains("ħ"))
++        assertTrue("English run missing", ipa.contains("ɹ"))
++        for ((speakerId, speakerName) in listOf("arzcs_male", "arzcs_female").withIndex()) {
++            val engine = TinyVocaVoice(context.assets, entries.single { it.speaker == speakerName }, phonemizer, speakerId)
++            val result = AtomicReference<VoiceResult>()
++            val done = CountDownLatch(1)
++            engine.speak(sentence) {
++                result.set(it)
++                engine.release()
++                done.countDown()
++            }
++            assertTrue("voice callback timed out", done.await(45, TimeUnit.SECONDS))
++            assertEquals(VoiceResult.Spoken, result.get())
++        }
++    }
++}
+diff --git a/nova/nova-app/src/main/assets/licenses/TINY-VOCA-LICENSE.txt b/nova/nova-app/src/main/assets/licenses/TINY-VOCA-LICENSE.txt
+new file mode 100644
+index 0000000..d645695
+--- /dev/null
++++ b/nova/nova-app/src/main/assets/licenses/TINY-VOCA-LICENSE.txt
+@@ -0,0 +1,202 @@
++
++                                 Apache License
++                           Version 2.0, January 2004
++                        http://www.apache.org/licenses/
++
++   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
++
++   1. Definitions.
++
++      "License" shall mean the terms and conditions for use, reproduction,
++      and distribution as defined by Sections 1 through 9 of this document.
++
++      "Licensor" shall mean the copyright owner or entity authorized by
++      the copyright owner that is granting the License.
++
++      "Legal Entity" shall mean the union of the acting entity and all
++      other entities that control, are controlled by, or are under common
++      control with that entity. For the purposes of this definition,
++      "control" means (i) the power, direct or indirect, to cause the
++      direction or management of such entity, whether by contract or
++      otherwise, or (ii) ownership of fifty percent (50%) or more of the
++      outstanding shares, or (iii) beneficial ownership of such entity.
++
++      "You" (or "Your") shall mean an individual or Legal Entity
++      exercising permissions granted by this License.
++
++      "Source" form shall mean the preferred form for making modifications,
++      including but not limited to software source code, documentation
++      source, and configuration files.
++
++      "Object" form shall mean any form resulting from mechanical
++      transformation or translation of a Source form, including but
++      not limited to compiled object code, generated documentation,
++      and conversions to other media types.
++
++      "Work" shall mean the work of authorship, whether in Source or
++      Object form, made available under the License, as indicated by a
++      copyright notice that is included in or attached to the work
++      (an example is provided in the Appendix below).
++
++      "Derivative Works" shall mean any work, whether in Source or Object
++      form, that is based on (or derived from) the Work and for which the
++      editorial revisions, annotations, elaborations, or other modifications
++      represent, as a whole, an original work of authorship. For the purposes
++      of this License, Derivative Works shall not include works that remain
++      separable from, or merely link (or bind by name) to the interfaces of,
++      the Work and Derivative Works thereof.
++
++      "Contribution" shall mean any work of authorship, including
++      the original version of the Work and any modifications or additions
++      to that Work or Derivative Works thereof, that is intentionally
++      submitted to Licensor for inclusion in the Work by the copyright owner
++      or by an individual or Legal Entity authorized to submit on behalf of
++      the copyright owner. For the purposes of this definition, "submitted"
++      means any form of electronic, verbal, or written communication sent
++      to the Licensor or its representatives, including but not limited to
++      communication on electronic mailing lists, source code control systems,
++      and issue tracking systems that are managed by, or on behalf of, the
++      Licensor for the purpose of discussing and improving the Work, but
++      excluding communication that is conspicuously marked or otherwise
++      designated in writing by the copyright owner as "Not a Contribution."
++
++      "Contributor" shall mean Licensor and any individual or Legal Entity
++      on behalf of whom a Contribution has been received by Licensor and
++      subsequently incorporated within the Work.
++
++   2. Grant of Copyright License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      copyright license to reproduce, prepare Derivative Works of,
++      publicly display, publicly perform, sublicense, and distribute the
++      Work and such Derivative Works in Source or Object form.
++
++   3. Grant of Patent License. Subject to the terms and conditions of
++      this License, each Contributor hereby grants to You a perpetual,
++      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
++      (except as stated in this section) patent license to make, have made,
++      use, offer to sell, sell, import, and otherwise transfer the Work,
++      where such license applies only to those patent claims licensable
++      by such Contributor that are necessarily infringed by their
++      Contribution(s) alone or by combination of their Contribution(s)
++      with the Work to which such Contribution(s) was submitted. If You
++      institute patent litigation against any entity (including a
++      cross-claim or counterclaim in a lawsuit) alleging that the Work
++      or a Contribution incorporated within the Work constitutes direct
++      or contributory patent infringement, then any patent licenses
++      granted to You under this License for that Work shall terminate
++      as of the date such litigation is filed.
++
++   4. Redistribution. You may reproduce and distribute copies of the
++      Work or Derivative Works thereof in any medium, with or without
++      modifications, and in Source or Object form, provided that You
++      meet the following conditions:
++
++      (a) You must give any other recipients of the Work or
++          Derivative Works a copy of this License; and
++
++      (b) You must cause any modified files to carry prominent notices
++          stating that You changed the files; and
++
++      (c) You must retain, in the Source form of any Derivative Works
++          that You distribute, all copyright, patent, trademark, and
++          attribution notices from the Source form of the Work,
++          excluding those notices that do not pertain to any part of
++          the Derivative Works; and
++
++      (d) If the Work includes a "NOTICE" text file as part of its
++          distribution, then any Derivative Works that You distribute must
++          include a readable copy of the attribution notices contained
++          within such NOTICE file, excluding those notices that do not
++          pertain to any part of the Derivative Works, in at least one
++          of the following places: within a NOTICE text file distributed
++          as part of the Derivative Works; within the Source form or
++          documentation, if provided along with the Derivative Works; or,
++          within a display generated by the Derivative Works, if and
++          wherever such third-party notices normally appear. The contents
++          of the NOTICE file are for informational purposes only and
++          do not modify the License. You may add Your own attribution
++          notices within Derivative Works that You distribute, alongside
++          or as an addendum to the NOTICE text from the Work, provided
++          that such additional attribution notices cannot be construed
++          as modifying the License.
++
++      You may add Your own copyright statement to Your modifications and
++      may provide additional or different license terms and conditions
++      for use, reproduction, or distribution of Your modifications, or
++      for any such Derivative Works as a whole, provided Your use,
++      reproduction, and distribution of the Work otherwise complies with
++      the conditions stated in this License.
++
++   5. Submission of Contributions. Unless You explicitly state otherwise,
++      any Contribution intentionally submitted for inclusion in the Work
++      by You to the Licensor shall be under the terms and conditions of
++      this License, without any additional terms or conditions.
++      Notwithstanding the above, nothing herein shall supersede or modify
++      the terms of any separate license agreement you may have executed
++      with Licensor regarding such Contributions.
++
++   6. Trademarks. This License does not grant permission to use the trade
++      names, trademarks, service marks, or product names of the Licensor,
++      except as required for reasonable and customary use in describing the
++      origin of the Work and reproducing the content of the NOTICE file.
++
++   7. Disclaimer of Warranty. Unless required by applicable law or
++      agreed to in writing, Licensor provides the Work (and each
++      Contributor provides its Contributions) on an "AS IS" BASIS,
++      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
++      implied, including, without limitation, any warranties or conditions
++      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
++      PARTICULAR PURPOSE. You are solely responsible for determining the
++      appropriateness of using or redistributing the Work and assume any
++      risks associated with Your exercise of permissions under this License.
++
++   8. Limitation of Liability. In no event and under no legal theory,
++      whether in tort (including negligence), contract, or otherwise,
++      unless required by applicable law (such as deliberate and grossly
++      negligent acts) or agreed to in writing, shall any Contributor be
++      liable to You for damages, including any direct, indirect, special,
++      incidental, or consequential damages of any character arising as a
++      result of this License or out of the use or inability to use the
++      Work (including but not limited to damages for loss of goodwill,
++      work stoppage, computer failure or malfunction, or any and all
++      other commercial damages or losses), even if such Contributor
++      has been advised of the possibility of such damages.
++
++   9. Accepting Warranty or Additional Liability. While redistributing
++      the Work or Derivative Works thereof, You may choose to offer,
++      and charge a fee for, acceptance of support, warranty, indemnity,
++      or other liability obligations and/or rights consistent with this
++      License. However, in accepting such obligations, You may act only
++      on Your own behalf and on Your sole responsibility, not on behalf
++      of any other Contributor, and only if You agree to indemnify,
++      defend, and hold each Contributor harmless for any liability
++      incurred by, or claims asserted against, such Contributor by reason
++      of your accepting any such warranty or additional liability.
++
++   END OF TERMS AND CONDITIONS
++
++   APPENDIX: How to apply the Apache License to your work.
++
++      To apply the Apache License to your work, attach the following
++      boilerplate notice, with the fields enclosed by brackets "[]"
++      replaced with your own identifying information. (Don't include
++      the brackets!)  The text should be enclosed in the appropriate
++      comment syntax for the file format. We also recommend that a
++      file or class name and description of purpose be included on the
++      same "printed page" as the copyright notice for easier
++      identification within third-party archives.
++
++   Copyright [yyyy] [name of copyright owner]
++
++   Licensed under the Apache License, Version 2.0 (the "License");
++   you may not use this file except in compliance with the License.
++   You may obtain a copy of the License at
++
++       http://www.apache.org/licenses/LICENSE-2.0
++
++   Unless required by applicable law or agreed to in writing, software
++   distributed under the License is distributed on an "AS IS" BASIS,
++   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++   See the License for the specific language governing permissions and
++   limitations under the License.
+diff --git a/nova/nova-app/src/main/assets/licenses/VOICE-NOTICE.txt b/nova/nova-app/src/main/assets/licenses/VOICE-NOTICE.txt
+new file mode 100644
+index 0000000..5a82050
+--- /dev/null
++++ b/nova/nova-app/src/main/assets/licenses/VOICE-NOTICE.txt
+@@ -0,0 +1,14 @@
++الصوت المصري في نوفا
++
++Tiny Voca Neural Egyptian Code-Switching، من oddadmix. الموديل منشور برخصة Apache License 2.0. ملف الرخصة: licenses/TINY-VOCA-LICENSE.txt.
++https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching
++
++نوفا بتستخدم نسخة eSpeak NG 1.53.0 اللي فيها الصوت المصري arz، كبرنامج منفصل. البرنامج بيتوزع بموجب GNU General Public License v3.0. نص الرخصة في arz-data/COPYING جوّه الـAPK. إشعارات المصدر الإضافية موجودة في أرشيف المصدر الأصلي.
++
++المصدر اللي اتبنى منه eSpeak NG:
++https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/blob/608ae27657690b44f18559a44f68b743e7c5604e/espeak-ng-arz.tar.gz
++SHA-256: d6d1c6444acd0263b2aebcebf87fe516e3a8708fed012af8607ecb8044e9030f
++
++خطوات بناء البرنامج وقواميسه موجودة في nova/scripts/prepare-arz.sh في مصدر النسخة.
++
++توثيق الفرع بينسب جزء من مصادر القاموس لـ WikiPron/Wiktionary، وبيذكر كمان مجموعة نصوص خاصة بالمشروع. سجلنا النسب زي ما هو في التوثيق، من غير مراجعة مستقلة لكل مدخل.
+diff --git a/nova/nova-app/src/main/kotlin/com/nova/app/ArzProcessPhonemizer.kt b/nova/nova-app/src/main/kotlin/com/nova/app/ArzProcessPhonemizer.kt
+new file mode 100644
+index 0000000..837077b
+--- /dev/null
++++ b/nova/nova-app/src/main/kotlin/com/nova/app/ArzProcessPhonemizer.kt
+@@ -0,0 +1,105 @@
++package com.nova.app
++
++import android.content.Context
++import com.nova.ui.PhonemizeFailed
++import com.nova.ui.Phonemizer
++import java.io.File
++import java.text.Normalizer
++import java.util.concurrent.TimeUnit
++
++/** Runs a separate, bundled CLI. The app never loads the eSpeak executable as a library. */
++internal class ArzProcessPhonemizer(context: Context) : Phonemizer {
++    private val app = context.applicationContext
++    private val executable = File(app.applicationInfo.nativeLibraryDir, "libnova_arz.so")
++    private val dataRoot by lazy { installData() }
++
++    override fun phonemes(text: String): String {
++        if (text.length > 1200) throw PhonemizeFailed("النص طويل. جرّب جزء أقصر.")
++        if (!executable.canExecute()) throw PhonemizeFailed("أداة النطق المصري مش موجودة أو مش قابلة للتشغيل.")
++        val parts = mutableListOf<String>()
++        val run = StringBuilder()
++        var language: String? = null
++        fun flush() {
++            if (run.isNotBlank()) parts += phonemesForRun(run.toString(), checkNotNull(language))
++            run.clear()
++            language = null
++        }
++        for (m in segments.findAll(Normalizer.normalize(text, Normalizer.Form.NFC))) {
++            val word = m.value
++            val pause = punctuation[word]
++            if (pause != null) {
++                flush()
++                parts += pause
++            } else {
++                val latin = word.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.LATIN }
++                val target = if (latin) "en-us" else "arz"
++                if (language != null && language != target) flush()
++                language = target
++                if (run.isNotEmpty()) run.append(' ')
++                run.append(word)
++            }
++        }
++        flush()
++        if (parts.isEmpty()) throw PhonemizeFailed("مفيش كلام أقدر أنطقه في النص ده.")
++        return parts.joinToString(" ")
++    }
++
++    private fun phonemesForRun(text: String, language: String): String {
++        val output = File.createTempFile("nova-ipa", ".txt", app.cacheDir)
++        val diagnostics = File.createTempFile("nova-ipa-diag", ".txt", app.cacheDir)
++        var process: Process? = null
++        try {
++            val child = ProcessBuilder(
++                executable.absolutePath, "--path=${dataRoot.absolutePath}", "-q", "--ipa", "--sep=|", "-v", language, "--stdin"
++            ).redirectOutput(output).redirectError(diagnostics).start()
++            process = child
++            child.outputStream.bufferedWriter(Charsets.UTF_8).use { it.write(text); it.newLine() }
++            if (!child.waitFor(8, TimeUnit.SECONDS)) throw PhonemizeFailed("أداة النطق المصري أخدت وقت طويل.")
++            if (child.exitValue() != 0 || diagnostics.length() != 0L || output.length() !in 1L..32768L) {
++                throw PhonemizeFailed("أداة النطق مقدرتش تقرا الجزء ده.")
++            }
++            return output.readText().trim().also {
++                if (it.isEmpty()) throw PhonemizeFailed("أداة النطق مقدرتش تقرا الجزء ده.")
++            }
++        } catch (e: PhonemizeFailed) {
++            throw e
++        } catch (e: Exception) {
++            throw PhonemizeFailed("مش قادر أشغّل أداة النطق المصري.", e)
++        } finally {
++            if (process?.isAlive == true) process.destroyForcibly()
++            output.delete()
++            diagnostics.delete()
++        }
++    }
++
++    private fun installData(): File = synchronized(installLock) {
++        val revision = app.assets.open("$asset/revision").bufferedReader().use { it.readText().trim() }
++        require(revision.matches(Regex("[0-9a-f]{40}")))
++        val parent = File(app.noBackupFilesDir, "arz-$revision")
++        val destination = File(parent, "espeak-ng-data")
++        val staging = File(parent, "staging")
++        if (files.all { File(destination, it).length() > 0 }) return@synchronized parent
++        staging.deleteRecursively()
++        try {
++            for (name in files) {
++                val target = File(staging, name)
++                target.parentFile?.mkdirs()
++                app.assets.open("$asset/$name").use { stream -> target.outputStream().use { stream.copyTo(it) } }
++                check(target.length() > 0)
++            }
++            if (destination.exists()) destination.deleteRecursively()
++            check(staging.renameTo(destination))
++        } finally {
++            staging.deleteRecursively()
++        }
++        parent
++    }
++
++    private companion object {
++        val installLock = Any()
++        const val asset = "arz-data"
++        val files = listOf("arz_dict", "en_dict", "phondata", "phonindex", "phontab", "intonations", "lang/sem/arz", "lang/gmw/en", "lang/gmw/en-US")
++        val segments = Regex("[\\p{L}\\p{M}\\p{N}']+|[،,.؟?!:;؛…]")
++        val punctuation = mapOf("،" to ",", "," to ",", "." to ".", "؟" to "?", "?" to "?", "!" to "!", ":" to ":", ";" to ";", "؛" to ";", "…" to "…")
++    }
++}
+diff --git a/nova/nova-app/src/main/kotlin/com/nova/app/MainActivity.kt b/nova/nova-app/src/main/kotlin/com/nova/app/MainActivity.kt
+index d43e827..624bb6f 100644
+--- a/nova/nova-app/src/main/kotlin/com/nova/app/MainActivity.kt
++++ b/nova/nova-app/src/main/kotlin/com/nova/app/MainActivity.kt
+@@ -1,5 +1,6 @@
+ package com.nova.app
+ 
++import android.app.AlertDialog
+ import android.net.Uri
+ import android.os.Bundle
+ import android.provider.OpenableColumns
+@@ -19,6 +20,8 @@ import com.nova.core.VoiceCatalog
+ import com.nova.core.VoiceEntry
+ import com.nova.ui.ChatController
+ import com.nova.ui.StatusScreen
++import com.nova.ui.TinyVocaVoice
++import com.nova.ui.VoiceResult
+ import com.nova.ui.llamaEngine
+ import java.io.File
+ 
+@@ -45,9 +48,6 @@ class MainActivity : ComponentActivity() {
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+ 
+-        /* No voice is wired yet: the voice set is not settled, and shipping a voice we have no right
+-           to distribute is not an option. The contract and the gate are in place, so the day the set
+-           is decided it arrives as configuration rather than a rewrite. */
+         controller = ChatController(llamaEngine())
+         modelDir.mkdirs()
+ 
+@@ -56,10 +56,11 @@ class MainActivity : ComponentActivity() {
+         val voices: List<VoiceEntry> = try {
+             assets.open("voices.tsv").bufferedReader().use { VoiceCatalog.parse(it.readText()) }
+         } catch (t: Throwable) {
+-            controller.voiceCatalogUnreadable(t.message ?: t.toString())
++            controller.voiceCatalogUnreadable("مش قادر أقرا ملف الأصوات جوّه التطبيق.")
+             emptyList()
+         }
+ 
++        val phonemizer = ArzProcessPhonemizer(this)
+         setContent {
+             /* The picker is the only way a model gets in, and the choice is remembered so it is
+                made once. The copy is done by the controller, which turns every failure into a
+@@ -76,27 +77,57 @@ class MainActivity : ComponentActivity() {
+                 }
+             }
+ 
+-            /* The picker is the only way a model gets in, and the choice is remembered so it is
+-               made once. The copy is done by the controller, which turns every failure into a
+-               line the screen shows. */
+-            val voice = remember { mutableStateOf(getSharedPreferences("nova", MODE_PRIVATE).getString("voice", null)) }
++            val prefs = remember { getSharedPreferences("nova", MODE_PRIVATE) }
++            val voice = remember { mutableStateOf(voices.find { it.id == prefs.getString("voice", null) }) }
++            var voiceBusy by remember { mutableStateOf(false) }
+             LaunchedEffect(controller.status) { appState.set(controller.status) }
+             StatusScreen(
+                 status = controller.status,
+                 answer = controller.answer,
+                 onPickModel = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
+                 voices = voices,
+-                selectedVoice = voice.value,
++                onVoiceNotice = { showVoiceNotice() },
++                selectedVoice = voice.value?.id,
++                voiceBusy = voiceBusy,
+                 onPickVoice = { picked ->
+-                    voice.value = picked.id
+-                    getSharedPreferences("nova", MODE_PRIVATE).edit().putString("voice", picked.id).apply()
++                    voice.value = picked
++                    prefs.edit().putString("voice", picked.id).apply()
+                     controller.chooseVoice(picked)
++                },
++                onVoiceText = play@{ text ->
++                    val picked = voice.value ?: return@play
++                    if (voiceBusy) return@play
++                    val speaker = when (picked.speaker) { "arzcs_male" -> 0; "arzcs_female" -> 1; else -> null }
++                    if (speaker == null) {
++                        controller.voiceFinished(picked, VoiceResult.Failed("voice_config", "الصوت المختار مش معروف للموديل."))
++                        return@play
++                    }
++                    val engine = TinyVocaVoice(assets, picked, phonemizer, speaker)
++                    voiceBusy = true
++                    controller.showWorking("بيجهّز ${picked.label}", null)
++                    engine.speak(text) { result ->
++                        engine.release()
++                        runOnUiThread {
++                            if (!isDestroyed) {
++                                voiceBusy = false
++                                controller.voiceFinished(picked, result)
++                            }
++                        }
++                    }
+                 }
+             )
+             LaunchedEffect(Unit) { controller.start(modelDir) }
+         }
+     }
+ 
++    private fun showVoiceNotice() {
++        val notice = runCatching {
++            assets.open("licenses/VOICE-NOTICE.txt").bufferedReader().use { it.readText() }
++        }.getOrElse { "ملف تراخيص الصوت مش مقروء." }
++        AlertDialog.Builder(this).setTitle("تراخيص الصوت").setMessage(notice)
++            .setPositiveButton("قفل", null).show()
++    }
++
+     /** The name the picker reports, which is what the file is called in Downloads. */
+     private fun displayName(uri: Uri): String? {
+         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+diff --git a/nova/plan/plan.tsv b/nova/plan/plan.tsv
+index 96d58a4..ed11ecd 100644
+--- a/nova/plan/plan.tsv
++++ b/nova/plan/plan.tsv
+@@ -41,8 +41,8 @@
+ 1	لم يبدأ	Room: تصدير المخطط واختبار الترقية	لسه — لما يبقى فيه مخطط أول
+ 1	لم يبدأ	تثبيت إصدارات الاعتماديات (version locking)	لسه — لما مجموعة الاعتماديات تهدى
+ 1	شغال	عقد الصوت في التطبيق: واجهة واحدة، والزرار بيقول اسم الصوت اللي هيسمعه من القايمة — مفيش صوت بيتفرض من غير ما يتسمّى	اختبارات JVM السبعة في :ui عدّت، منها تلاتة للصوت
+-1	شغال	محرك الصوت جوّه التطبيق: onnxruntime-android 1.32.0 (مش sherpa، لأن tiny-voca مش VITS ولا Piper) + الموديل المصري 27,285,164 بايت كأصل في الـAPK — مفيش نت ومفيش تنزيل، والثمن حجم الـAPK	الاعتمادية وجدول الرموز والتحويل للـids اتعملوا واختباراتهم عدّت؛ الـONNX والفرونت إند هو الباقي
++1	شغال	محرك الصوت جوّه التطبيق: ONNX Runtime مع الموديل المصري المشترك للصوتين، من غير نت أو تنزيل	الموديل اتحزم واتجرّب بصوتين على الكمبيوتر؛ اختبار الصوت من جوّه التطبيق على أندرويد لسه
+ 1	شغال	قايمة الأصوات من الإعدادات: الصوت بيتغيّر أو بيتزود من ملف نصّي من غير كود، والشاشة بتعرض كل صوت باسمه وحجمه من السطر نفسه، ومفيش صوت مخفي	اختبارات الوحدة في :core للقراءة والحساب، والشاشة بترسم اللي في الملف
+-2	شغال	صوت مصري: tiny-voca (موديلين، ONNX جوّه الـAPK) + الفرونت إند المصري (espeak-ng arz fork) كجزء أصلي منفصل بيتشغّل كعملية مستقلة، مش متوصل في التطبيق — عشان الـGPL يفضل على الجزء ده لوحده. والجمل الإنجليزي (الـ order، WhatsApp) بيتبعت لنفس البرنامج بصوت إنجليزي بدل ما يتشال	اتقفل عليه بعد ما سمع العينات؛ والتركيب هو الباقي
++2	شغال	أداة النطق المصري eSpeak NG arz برنامج منفصل بيشتغل محلي، وبيستخدم en-us للمقاطع الإنجليزي	اتجرّب على جملة جديدة بالعربي والإنجليزي، واتحزم في APK تجريبي لـarm64؛ تشغيله على أندرويد ومراجعة رخصة التوزيع لسه
+ 2	لم يبدأ	الطريق النضيف: فرونت إند بترخيص متوافق ياخد مكان الـfork المصري من غير ما يتغيّر أي حاجة في التطبيق	مش هيتعمل غير لما الصوت المصري يشتغل من الأول للآخر
+-2	لم يبدأ	الصوت بينطق جملة حرة مش قايمة عبارات، ولو الفرونت إند فشل التطبيق بيقول في سطر واحد بدل ما يفضل ساكت	لسه — الاختبار الحقيقي على تليفونه
++2	شغال	الصوت بينطق جملة حرة مش قايمة عبارات، ولو أداة النطق فشلت التطبيق بيقول في سطر واحد	مسار النص الحر متوصل؛ اختبار الصوت على أندرويد لسه
+diff --git a/nova/scripts/prepare-arz.sh b/nova/scripts/prepare-arz.sh
+new file mode 100644
+index 0000000..5f92032
+--- /dev/null
++++ b/nova/scripts/prepare-arz.sh
+@@ -0,0 +1,37 @@
++#!/usr/bin/env bash
++# Build the separate command-line phonemizer and compile its dictionaries on the host.
++set -euo pipefail
++: "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to the installed Android NDK}"
++root=$(cd -- "$(dirname -- "$0")/.." && pwd)
++abi=${1:-arm64-v8a}
++case "$abi" in arm64-v8a|x86_64) ;; *) exit 2 ;; esac
++work=$(mktemp -d)
++trap 'rm -rf -- "$work"' EXIT
++archive=$work/fork.tar.gz
++revision=608ae27657690b44f18559a44f68b743e7c5604e
++curl --fail --silent --show-error --location --retry 2 \
++  "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/$revision/espeak-ng-arz.tar.gz" \
++  -o "$archive"
++printf '%s  %s\n' d6d1c6444acd0263b2aebcebf87fe516e3a8708fed012af8607ecb8044e9030f "$archive" | sha256sum -c -
++mkdir "$work/src"
++tar --extract --gzip --file "$archive" --directory "$work/src" --no-same-owner --no-same-permissions
++common=(-DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DENABLE_TESTS=OFF -DUSE_LIBSONIC=OFF -DUSE_MBROLA=OFF -DUSE_LIBPCAUDIO=OFF)
++cmake -S "$work/src" -B "$work/host" "${common[@]}"
++cmake --build "$work/host" --target data --parallel 4
++cmake -S "$work/src" -B "$work/android" "${common[@]}" \
++  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
++  -DANDROID_ABI="$abi" -DANDROID_PLATFORM=android-26 -DCOMPILE_INTONATIONS=OFF
++cmake --build "$work/android" --target espeak-ng-bin --parallel 4
++
++data="$work/host/espeak-ng-data"
++asset="$root/nova-app/src/main/assets/arz-data"
++lib="$root/nova-app/src/main/jniLibs/$abi"
++mkdir -p "$lib" "$asset/lang/sem" "$asset/lang/gmw"
++for f in arz_dict en_dict phondata phonindex phontab intonations; do install -m 644 "$data/$f" "$asset/$f"; done
++install -m 644 "$data/lang/sem/arz" "$asset/lang/sem/arz"
++for f in en en-US; do install -m 644 "$data/lang/gmw/$f" "$asset/lang/gmw/$f"; done
++install -m 644 "$work/src/COPYING" "$asset/COPYING"
++printf '%s\n' "$revision" > "$asset/revision"
++install -m 755 "$work/android/src/espeak-ng" "$lib/libnova_arz.so"
++printf '%s\n' 'النهارده هنرُوح المكتبة' | "$work/host/src/espeak-ng" --path="$work/host" -q --ipa '--sep=|' -v arz --stdin | grep -F '|'
++printf '%s\n' 'tracking number' | "$work/host/src/espeak-ng" --path="$work/host" -q --ipa '--sep=|' -v en-us --stdin | grep -F '|'
+diff --git a/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt b/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt
+index 38a369e..1f34490 100644
+--- a/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt
++++ b/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt
+@@ -111,10 +111,17 @@ class ChatController(
+     fun chooseVoice(entry: VoiceEntry) {
+         status = NovaStatus.Standby(
+             what = "الصوت المختار: ${entry.label} · ${VoiceCatalog.sizeLabel(entry.bytes)}",
+-            why = "الموديل جوّه التطبيق، والفرونت إند المصري هو اللي ناقص"
++            why = "الصوت جوّه التطبيق، من غير نت"
+         )
+     }
+ 
++    fun voiceFinished(entry: VoiceEntry, result: VoiceResult) {
++        status = when (result) {
++            VoiceResult.Spoken -> NovaStatus.Standby("اتقرأ بصوت ${entry.label}", null)
++            is VoiceResult.Failed -> NovaStatus.Failed(result.code, result.cause, System.currentTimeMillis())
++        }
++    }
++
+     /** The voice file could not be read. One line, and the reason, instead of an empty picker. */
+     fun voiceCatalogUnreadable(why: String) {
+         status = NovaStatus.Standby(what = "قايمة الأصوات مش مقروءة", why = why)
+diff --git a/nova/ui/src/main/kotlin/com/nova/ui/StatusScreen.kt b/nova/ui/src/main/kotlin/com/nova/ui/StatusScreen.kt
+index c0922d5..56f1634 100644
+--- a/nova/ui/src/main/kotlin/com/nova/ui/StatusScreen.kt
++++ b/nova/ui/src/main/kotlin/com/nova/ui/StatusScreen.kt
+@@ -1,5 +1,7 @@
+ package com.nova.ui
+ 
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.verticalScroll
+ import androidx.compose.foundation.layout.Arrangement
+ import androidx.compose.foundation.layout.Column
+ import androidx.compose.foundation.layout.Spacer
+@@ -8,10 +10,16 @@ import androidx.compose.foundation.layout.height
+ import androidx.compose.foundation.layout.padding
+ import androidx.compose.material3.Button
+ import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.OutlinedTextField
+ import androidx.compose.material3.Surface
+ import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
+ import androidx.compose.material3.darkColorScheme
+ import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Color
+@@ -36,7 +44,10 @@ fun StatusScreen(
+     onSpeak: (() -> Unit)? = null,
+     voices: List<VoiceEntry> = emptyList(),
+     selectedVoice: String? = null,
+-    onPickVoice: ((VoiceEntry) -> Unit)? = null
++    onPickVoice: ((VoiceEntry) -> Unit)? = null,
++    onVoiceText: ((String) -> Unit)? = null,
++    voiceBusy: Boolean = false,
++    onVoiceNotice: (() -> Unit)? = null
+ ) {
+     val line = Diagnostic.line(status)
+     MaterialTheme(colorScheme = darkColorScheme()) {
+@@ -44,6 +55,7 @@ fun StatusScreen(
+             Column(
+                 modifier = Modifier
+                     .fillMaxSize()
++                    .verticalScroll(rememberScrollState())
+                     .padding(28.dp),
+                 verticalArrangement = Arrangement.Center,
+                 horizontalAlignment = Alignment.CenterHorizontally
+@@ -76,11 +88,33 @@ fun StatusScreen(
+                     Text("الصوت", color = Color(0xFF9AA3B2), fontSize = 13.sp)
+                     voices.forEach { v ->
+                         Spacer(Modifier.height(8.dp))
+-                        Button(onClick = { onPickVoice(v) }, enabled = v.id != selectedVoice) {
++                        Button(onClick = { onPickVoice(v) }, enabled = !voiceBusy && v.id != selectedVoice) {
+                             Text("${v.label} · ${VoiceCatalog.sizeLabel(v.bytes)}")
+                         }
+                     }
+                 }
++                if (onVoiceText != null && selectedVoice != null) {
++                    var voiceText by remember { mutableStateOf("") }
++                    Spacer(Modifier.height(14.dp))
++                    OutlinedTextField(
++                        value = voiceText,
++                        onValueChange = { if (it.length <= 1200) voiceText = it },
++                        label = { Text("اكتب كلام تسمعه") },
++                        enabled = !voiceBusy,
++                        maxLines = 4
++                    )
++                    Button(onClick = { onVoiceText(voiceText) }, enabled = !voiceBusy && voiceText.isNotBlank()) {
++                        Text("اسمع النص بصوت مصري")
++                    }
++                    if (!answer.isNullOrBlank()) {
++                        Button(onClick = { onVoiceText(answer) }, enabled = !voiceBusy) {
++                            Text("اسمع الرد بصوت مصري")
++                        }
++                    }
++                }
++                onVoiceNotice?.let {
++                    TextButton(onClick = it) { Text("تراخيص الصوت") }
++                }
+                 /* Offered only when there is an answer and a voice. */
+                 if (onSpeak != null && !answer.isNullOrBlank()) {
+                     Spacer(Modifier.height(14.dp))
+diff --git a/nova/ui/src/main/kotlin/com/nova/ui/TinyVocaVoice.kt b/nova/ui/src/main/kotlin/com/nova/ui/TinyVocaVoice.kt
+index efb540b..8358ec0 100644
+--- a/nova/ui/src/main/kotlin/com/nova/ui/TinyVocaVoice.kt
++++ b/nova/ui/src/main/kotlin/com/nova/ui/TinyVocaVoice.kt
+@@ -46,33 +46,38 @@ class TinyVocaVoice(
+             }
+             val e = OrtEnvironment.getEnvironment()
+             env = e
+-            session = e.createSession(bytes, OrtSession.SessionOptions())
++            session = OrtSession.SessionOptions().use { e.createSession(bytes, it) }
+             VoiceResult.Spoken
+         } catch (t: Throwable) {
+-            VoiceResult.Failed("voice_load", t.message ?: t.toString())
++            VoiceResult.Failed("voice_load", "مش قادر أفتح موديل الصوت.")
+         }
+     }
+ 
+     override fun speak(text: String, onDone: (VoiceResult) -> Unit) {
+-        val ready = prepare()
+-        if (ready is VoiceResult.Failed) {
+-            onDone(ready)
+-            return
+-        }
+-        val s = session
+-        val e = env
+-        if (s == null || e == null) {
+-            onDone(VoiceResult.Failed("voice_load", "الموديل مش محمّل"))
+-            return
+-        }
+         Thread {
++            val ready = prepare()
++            if (ready is VoiceResult.Failed) {
++                onDone(ready)
++                return@Thread
++            }
++            val s = session
++            val e = env
++            if (s == null || e == null) {
++                onDone(VoiceResult.Failed("voice_load", "الموديل مش محمّل"))
++                return@Thread
++            }
+             val result = try {
+                 val ipa = phonemizer.phonemes(text)
+                 if (ipa.isBlank()) {
+-                    VoiceResult.Failed("voice_phonemes", "الفرونت إند رجّع فاضي لـ: $text")
++                    VoiceResult.Failed("voice_phonemes", "أداة النطق مرجّعتش أي أصوات.")
+                 } else {
+                     val table = TinyVocaText.parseTable(assets.open(SYMBOLS).use { it.reader().readText() })
+-                    val tokens = TinyVocaText.sentence(ipa, table)
++                    val tokens = try {
++                        TinyVocaText.sentence(ipa, table)
++                    } catch (bad: IllegalArgumentException) {
++                        throw PhonemizeFailed(bad.message ?: "رمز نطق مش مدعوم.", bad)
++                    }
++                    if (tokens.size > 512) throw PhonemizeFailed("الكلام طويل. جرّب جزء أقصر.")
+                     val audio = run(e, s, tokens.ids, tokens.stress)
+                     play(audio)
+                     VoiceResult.Spoken
+@@ -80,7 +85,7 @@ class TinyVocaVoice(
+             } catch (p: PhonemizeFailed) {
+                 VoiceResult.Failed("voice_phonemes", p.why)
+             } catch (t: Throwable) {
+-                VoiceResult.Failed("voice_run", t.message ?: t.toString())
++                VoiceResult.Failed("voice_run", "مش قادر أطلع الصوت أو أشغّله.")
+             }
+             onDone(result)
+         }.start()
+@@ -94,19 +99,24 @@ class TinyVocaVoice(
+         val voice = longArrayOf(speaker.toLong())
+         val speed = floatArrayOf(1.0f)
+         val inputs = HashMap<String, OnnxTensor>()
+-        inputs["tokens"] = OnnxTensor.createTensor(e, LongBuffer.wrap(longIds), longArrayOf(1, n))
+-        inputs["stress"] = OnnxTensor.createTensor(e, LongBuffer.wrap(longStress), longArrayOf(1, n))
+-        inputs["voice"] = OnnxTensor.createTensor(e, LongBuffer.wrap(voice), longArrayOf(1))
+-        inputs["speed"] = OnnxTensor.createTensor(e, FloatBuffer.wrap(speed), longArrayOf(1))
+-        s.run(inputs).use { out ->
+-            @Suppress("UNCHECKED_CAST")
+-            val batch = out.get(0).value as Array<FloatArray>
+-            return batch[0]
++        try {
++            inputs["tokens"] = OnnxTensor.createTensor(e, LongBuffer.wrap(longIds), longArrayOf(1, n))
++            inputs["stress"] = OnnxTensor.createTensor(e, LongBuffer.wrap(longStress), longArrayOf(1, n))
++            inputs["voice"] = OnnxTensor.createTensor(e, LongBuffer.wrap(voice), longArrayOf(1))
++            inputs["speed"] = OnnxTensor.createTensor(e, FloatBuffer.wrap(speed), longArrayOf(1))
++            s.run(inputs).use { out ->
++                @Suppress("UNCHECKED_CAST")
++                val batch = out.get(0).value as Array<FloatArray>
++                return batch[0]
++            }
++        } finally {
++            inputs.values.forEach { it.close() }
+         }
+     }
+ 
+     /** 24 kHz mono, the rate the model was trained at. A short buffer would clip the sentence. */
+     private fun play(audio: FloatArray) {
++        check(audio.isNotEmpty() && audio.all { it.isFinite() } && audio.any { kotlin.math.abs(it) > 0.0001f })
+         val pcm = ShortArray(audio.size) { i ->
+             val v = (audio[i] * 32767f).toInt()
+             v.coerceIn(-32768, 32767).toShort()
+@@ -129,7 +139,7 @@ class TinyVocaVoice(
+             .setTransferMode(AudioTrack.MODE_STATIC)
+             .build()
+         try {
+-            track.write(pcm, 0, pcm.size)
++            check(track.write(pcm, 0, pcm.size) == pcm.size)
+             track.play()
+             Thread.sleep((pcm.size * 1000L / SAMPLE_RATE) + 250)
+         } finally {
