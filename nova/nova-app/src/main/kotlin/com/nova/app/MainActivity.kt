@@ -31,6 +31,7 @@ import com.nova.ui.ChatController
 import com.nova.ui.access.AccessEvent
 import com.nova.ui.access.AccessSnapshot
 import com.nova.ui.access.next
+import com.nova.ui.access.showsPermissions
 import com.nova.ui.StatusScreen
 import com.nova.ui.TinyVocaVoice
 import com.nova.ui.VoiceResult
@@ -154,7 +155,8 @@ class MainActivity : ComponentActivity() {
                         noticePermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
-                var showAccess by remember { mutableStateOf(!prefs.getBoolean("access_done", false)) }
+                var accessDone by remember { mutableStateOf(prefs.getBoolean("access_done", false)) }
+                var reopen by remember { mutableStateOf(false) }
                 val access = accessState.snapshot
 
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -231,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(controller.status) { appState.set(controller.status) }
 
                 val waiting = install
-                if (showAccess) {
+                if (reopen || access.showsPermissions(accessDone)) {
                     AccessScreen(
                         snapshot = access,
                         firstRun = !prefs.getBoolean("access_done", false),
@@ -243,10 +245,16 @@ class MainActivity : ComponentActivity() {
                             askNotifications()
                             shizuku.askGrant()
                         },
-                        onReject = { shizuku.reject() },
                         onCancel = { shizuku.cancel() },
                         onReset = { shizuku.reset() },
                         onReconnect = { shizuku.probe() },
+                        onSkip = {
+                            /* Fa's line: no Shizuku and no microphone still opens the app. */
+                            accessState.send(AccessEvent.Skip)
+                            prefs.edit().putBoolean("access_done", true).apply()
+                            accessDone = true
+                            reopen = false
+                        },
                         onMicAsk = { micPermission.launch(Manifest.permission.RECORD_AUDIO) },
                         onMicTest = {
                             micProbe.record(
@@ -264,8 +272,10 @@ class MainActivity : ComponentActivity() {
                             )
                         },
                         onDone = {
+                            accessState.send(AccessEvent.Skip)
                             prefs.edit().putBoolean("access_done", true).apply()
-                            showAccess = false
+                            accessDone = true
+                            reopen = false
                         },
                     )
                 } else if (waiting != null) {
@@ -395,7 +405,7 @@ class MainActivity : ComponentActivity() {
                             facts = facts,
                             onDiagnostics = { destination = NovaDestination.DIAG },
                             onLicenses = { showVoiceNotice() },
-                            onAccess = { showAccess = true },
+                            onAccess = { reopen = true },
                         )
 
                         NovaDestination.DIAG -> DiagnosticsScreen(
