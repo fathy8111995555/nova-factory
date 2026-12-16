@@ -1,6 +1,8 @@
 name: nova-build
 
 # One build for the whole delivery: the model, the books, the screens and the settings.
+# Sources are read through the contents API, never a text renderer: a fetched copy dropped
+type arguments and cost a build.
 
 on:
   push:
