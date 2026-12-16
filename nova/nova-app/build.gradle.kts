@@ -9,6 +9,9 @@ plugins {
 val keystorePath = System.getenv("NOVA_KEYSTORE") ?: "keystore.jks"
 val keystoreFile = File(keystorePath).let { if (it.isAbsolute) it else rootProject.file("../$keystorePath") }
 
+val voiceTestAbi = providers.environmentVariable("NOVA_VOICE_TEST_ABI").orNull
+require(voiceTestAbi == null || voiceTestAbi == "x86_64")
+
 android {
     namespace = "com.nova.app"
     compileSdk = 37
@@ -18,11 +21,11 @@ android {
         applicationId = "com.builder.htmlapp.nova2"
         minSdk = 26
         targetSdk = 35
-        versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt() ?: 1104103128
-        versionName = "2.0.0-stage0"
+        versionCode = System.getenv("VERSION_CODE")?.takeIf { it.isNotBlank() }?.toInt() ?: 1104103130
+        versionName = "2.1.0"
         /* One ABI: his phone is arm64-v8a, and the voice engine ships four. The other three would
            add about 45 MB of native libraries nobody runs. */
-        ndk { abiFilters += listOf("arm64-v8a") }
+        ndk { abiFilters += listOf(voiceTestAbi ?: "arm64-v8a") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -53,6 +56,9 @@ android {
        no chance of the two drifting. It is MIT (third_party/llama.cpp/LICENSE). */
     sourceSets["main"].jniLibs.srcDir(rootProject.file("../app/src/main/jniLibs"))
 
+    // Android must extract the separate phonemizer executable into nativeLibraryDir.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     lint {
         // One pass over the app and the libraries it depends on.
         checkDependencies = true
@@ -74,4 +80,8 @@ dependencies {
     /* The emulator gate: the app has to open on a real Android runtime without crashing. */
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
