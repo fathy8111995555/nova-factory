@@ -59,6 +59,13 @@ class TinyVocaTextTest {
         assertEquals(5, t.stress.size)
     }
 
+    @Test
+    fun `explicit phone boundaries do not collapse two sounds into one`() {
+        val t = TinyVocaText.sentence("ˈt|ʃ|aː tʃ|ˌeɪ", table)
+        assertEquals(listOf(1, 13, 24, 45, 3, 41, 68, 2), t.ids.toList())
+        assertEquals(listOf(0, 0, 0, 1, 0, 0, 2, 0), t.stress.toList())
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun `a symbol outside the table stops the sentence`() {
         TinyVocaText.tokenize("b ʁ", table).ids.toList()
