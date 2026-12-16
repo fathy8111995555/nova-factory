@@ -23,6 +23,9 @@ jobs:
         run: |
           printf '%s  %s\n' 1c2cbc6c22e682ca74abdb40dbeb0af25a6ba2109a42587e0801077dc34f3285 nova/offline-voice-canary.patch | sha256sum -c -
           git apply --exclude='.github/workflows/*' nova/offline-voice-canary.patch
+          # The test manifest names AndroidJUnitRunner, but neither core nor ext:junit packages it.
+          sed -i '/androidTestImplementation(libs.androidx.test.junit)/a\    androidTestImplementation("androidx.test:runner:1.7.0")' nova/nova-app/build.gradle.kts
+          grep -F 'androidTestImplementation("androidx.test:runner:1.7.0")' nova/nova-app/build.gradle.kts
 
       # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
       # no network at all. Its digest is checked here, so a changed or truncated download fails the
