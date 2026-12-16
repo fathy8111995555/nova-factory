@@ -245,6 +245,7 @@ class MainActivity : ComponentActivity() {
                             onVoiceNotice = { showVoiceNotice() },
                             logo = painterResource(R.mipmap.ic_launcher),
                             modelName = controller.modelName,
+                            onOpenSettings = { destination = NovaDestination.SETTINGS },
                         )
 
                         NovaDestination.BOOKS -> BooksScreen(
