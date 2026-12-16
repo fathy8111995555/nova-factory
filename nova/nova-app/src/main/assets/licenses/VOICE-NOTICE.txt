@@ -1,0 +1,14 @@
+الصوت في نوفا
+
+Tiny Voca، من oddadmix. الموديل منشور برخصة Apache License 2.0. ملف الرخصة: licenses/TINY-VOCA-LICENSE.txt.
+https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching
+
+نوفا بتستخدم نسخة eSpeak NG 1.53.0 (`arz`)، كبرنامج منفصل. البرنامج بيتوزع بموجب GNU General Public License v3.0. نص الرخصة في arz-data/COPYING جوّه الـAPK. إشعارات المصدر الإضافية موجودة في أرشيف المصدر الأصلي.
+
+المصدر اللي اتبنى منه eSpeak NG:
+https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/blob/608ae27657690b44f18559a44f68b743e7c5604e/espeak-ng-arz.tar.gz
+SHA-256: d6d1c6444acd0263b2aebcebf87fe516e3a8708fed012af8607ecb8044e9030f
+
+خطوات بناء البرنامج وقواميسه موجودة في nova/scripts/prepare-arz.sh في مصدر النسخة.
+
+توثيق الفرع بينسب جزء من مصادر القاموس لـ WikiPron/Wiktionary، وبيذكر كمان مجموعة نصوص خاصة بالمشروع. سجلنا النسب زي ما هو في التوثيق، من غير مراجعة مستقلة لكل مدخل.
