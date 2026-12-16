@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import com.nova.core.Diagnostic
 import com.nova.core.NovaStatus
 import com.nova.core.StatusLine
+import com.nova.core.VoiceCatalog
+import com.nova.core.VoiceEntry
 
 /**
  * Renders the state it is given and keeps nothing of its own. There is no local copy that could
@@ -31,7 +33,10 @@ fun StatusScreen(
     status: NovaStatus,
     answer: String? = null,
     onPickModel: (() -> Unit)? = null,
-    onSpeak: (() -> Unit)? = null
+    onSpeak: (() -> Unit)? = null,
+    voices: List<VoiceEntry> = emptyList(),
+    selectedVoice: String? = null,
+    onPickVoice: ((VoiceEntry) -> Unit)? = null
 ) {
     val line = Diagnostic.line(status)
     MaterialTheme(colorScheme = darkColorScheme()) {
@@ -63,8 +68,20 @@ fun StatusScreen(
                     Spacer(Modifier.height(26.dp))
                     Button(onClick = it) { Text("اختار موديل .gguf") }
                 }
-                /* Offered only when there is an answer and a voice. The label carries the truth:
-                   فصحى, not مصري. */
+                /* Every voice in the file is offered, with the name and the size that row carries.
+                   The one he is on stays visible and disabled, so the screen says what is chosen
+                   instead of leaving him to guess. */
+                if (onPickVoice != null && voices.isNotEmpty()) {
+                    Spacer(Modifier.height(24.dp))
+                    Text("الصوت", color = Color(0xFF9AA3B2), fontSize = 13.sp)
+                    voices.forEach { v ->
+                        Spacer(Modifier.height(8.dp))
+                        Button(onClick = { onPickVoice(v) }, enabled = v.id != selectedVoice) {
+                            Text("${v.label} · ${VoiceCatalog.sizeLabel(v.bytes)}")
+                        }
+                    }
+                }
+                /* Offered only when there is an answer and a voice. */
                 if (onSpeak != null && !answer.isNullOrBlank()) {
                     Spacer(Modifier.height(14.dp))
                     Button(onClick = onSpeak) { Text(VOICE_LABEL) }
