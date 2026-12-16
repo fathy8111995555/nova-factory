@@ -12,7 +12,7 @@ on:
       - ".github/workflows/nova-emulator.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   opens:
@@ -99,6 +99,16 @@ jobs:
           name: nova-screens
           path: shots/
           if-no-files-found: warn
+
+      # A draft release is unpublished: only the owner can open it or its assets.
+      - name: Publish the screenshots to a draft release
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ls -l shots/*.png
+          gh release create "shots-${GITHUB_RUN_NUMBER}" shots/*.png --draft --title "shots-${GITHUB_RUN_NUMBER}" --notes "screenshots from run ${GITHUB_RUN_NUMBER}"
 
       - name: Keep the evidence when it fails
         if: failure()
