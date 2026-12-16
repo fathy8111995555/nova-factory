@@ -124,7 +124,11 @@ fun AccessScreen(
                 Button(
                     onClick = onDone,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                ) { Text("كمّل للشاشة الرئيسية", fontWeight = FontWeight.Bold) }
+                ) {
+                    /* One short line: the longer label wrapped and the two lines landed on top of
+                       each other on the phone-sized render. */
+                    Text("كمّل", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                }
             }
             Spacer(Modifier.height(6.dp))
         }
