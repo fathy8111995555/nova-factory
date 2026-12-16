@@ -38,9 +38,9 @@ import com.nova.ui.access.MicState
 import com.nova.ui.access.ShizukuState
 
 /**
- * The permissions page: the state of Shizuku, the wireless pairing hand-off, and the microphone,
- * each with the actions that actually do something. Nothing here decides anything by itself; every
- * control calls back into the app, and the screen draws the snapshot it is given.
+ * The permissions page. It shows where Shizuku stands and exactly one action that belongs to that
+ * state, with «مش عايز» under it and nothing else: an action with no use in this state is not drawn.
+ * The microphone is a separate card and a separate permission, asked for when it is used.
  */
 @Composable
 fun AccessScreen(
@@ -48,10 +48,10 @@ fun AccessScreen(
     firstRun: Boolean,
     onPair: () -> Unit,
     onAsk: () -> Unit,
-    onReject: () -> Unit,
     onCancel: () -> Unit,
     onReset: () -> Unit,
     onReconnect: () -> Unit,
+    onSkip: () -> Unit,
     onMicAsk: () -> Unit,
     onMicTest: () -> Unit,
     onAppSettings: () -> Unit,
@@ -69,70 +69,75 @@ fun AccessScreen(
             "شيزوكو بتدي نوفا تشوف الجهاز. المايك ليه إذن لوحده، وبيتطلب وقت الاستخدام.",
         ) { NovaOrbit(Modifier.size(72.dp)) }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
-            Section("٠١", "شيزوكو", "الحالة، والاقتران اللاسلكي، والموافقة.") {
+            Section("٠١", "شيزوكو", "الحالة، والفعل اللي ليها بس.") {
                 AccessRow(shizukuLabel(snapshot.shizuku), shizukuTone(snapshot.shizuku))
-                Spacer(Modifier.height(9.dp))
-                Button(
-                    onClick = onPair,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
-                ) { Text("اقترن لاسلكي", fontWeight = FontWeight.Bold) }
+                val action = shizukuAction(snapshot.shizuku)
+                if (action != null) {
+                    Spacer(Modifier.height(9.dp))
+                    Button(
+                        onClick = when (snapshot.shizuku) {
+                            ShizukuState.STOPPED -> onPair
+                            ShizukuState.NEEDS_GRANT -> onAsk
+                            ShizukuState.ASKING -> onCancel
+                            ShizukuState.DENIED -> onReset
+                            else -> onReconnect
+                        },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+                    ) { Text(action, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
+                }
                 Spacer(Modifier.height(7.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(
-                        onClick = onAsk,
-                        enabled = snapshot.shizuku != ShizukuState.ASKING,
-                        modifier = Modifier.weight(1f),
-                    ) { Text("اسمح بشيزوكو") }
-                    OutlinedButton(onClick = onReject, modifier = Modifier.weight(1f)) { Text("مش عايز") }
+                OutlinedButton(onClick = onSkip, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("مش عايز", maxLines = 1, softWrap = false)
                 }
-                Spacer(Modifier.height(6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) { Text("إلغاء") }
-                    OutlinedButton(onClick = onReset, modifier = Modifier.weight(1f)) { Text("إعادة إعداد") }
-                }
-                Spacer(Modifier.height(6.dp))
-                OutlinedButton(onClick = onReconnect, modifier = Modifier.fillMaxWidth()) { Text("إعادة اتصال") }
             }
             Section("٠٢", "المايك", "إذن منفصل، وبيتطلب لحظة التسجيل مش عند فتح التطبيق.") {
                 AccessRow(micLabel(snapshot.mic), micTone(snapshot.mic))
-                if (snapshot.micSeconds != null) {
-                    Text("آخر تسجيل: ${snapshot.micSeconds} ثانية", color = NovaPalette.gold, fontSize = 12.sp)
+                val seconds = snapshot.micSeconds
+                if (seconds != null) {
+                    Text("آخر تسجيل: $seconds ثانية", color = NovaPalette.gold, fontSize = 12.sp)
+                }
+                val issue = snapshot.micIssue
+                if (issue != null) {
+                    Text(issue, color = NovaPalette.danger, fontSize = 12.sp, lineHeight = 18.sp)
                 }
                 Spacer(Modifier.height(9.dp))
                 when (snapshot.mic) {
                     MicState.NOT_ASKED, MicState.DENIED -> Button(
                         onClick = onMicAsk,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("اسمح بالمايك") }
+                    ) { Text("اسمح بالمايك", maxLines = 1, softWrap = false) }
 
                     MicState.GRANTED -> Button(
                         onClick = onMicTest,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("جرّب المايك ثانيتين") }
+                    ) { Text("جرّب المايك ثانيتين", maxLines = 1, softWrap = false) }
 
                     MicState.BLOCKED -> Button(
                         onClick = onAppSettings,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                    ) { Text("افتح إعدادات التطبيق") }
+                    ) { Text("افتح إعدادات التطبيق", maxLines = 1, softWrap = false) }
                 }
-            }
-            val notice = snapshot.notice
-            if (notice != null) {
-                Panel { Text(notice, color = NovaPalette.text, style = NovaType.body) }
             }
             if (firstRun) {
                 Button(
                     onClick = onDone,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                ) {
-                    /* One short line: the longer label wrapped and the two lines landed on top of
-                       each other on the phone-sized render. */
-                    Text("كمّل", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                }
+                ) { Text("كمّل", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false) }
             }
             Spacer(Modifier.height(6.dp))
         }
     }
+}
+
+/** The one action this state has a use for, or nothing while the phone is still being read. */
+private fun shizukuAction(state: ShizukuState): String? = when (state) {
+    ShizukuState.CHECKING -> null
+    ShizukuState.MISSING -> "إعادة اتصال"
+    ShizukuState.STOPPED -> "اقترن لاسلكي"
+    ShizukuState.NEEDS_GRANT -> "اسمح بشيزوكو"
+    ShizukuState.ASKING -> "إلغاء"
+    ShizukuState.GRANTED -> "إعادة اتصال"
+    ShizukuState.DENIED -> "إعادة إعداد"
 }
 
 @Composable

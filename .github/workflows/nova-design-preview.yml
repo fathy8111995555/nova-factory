@@ -2,7 +2,7 @@ name: nova-design-preview
 
 on:
   push:
-    branches: [compose, "nova/motion-review", "nova/access"]
+    branches: [compose, "nova/motion-review", "nova/access", "nova/access2"]
     paths:
       - .github/workflows/nova-design-preview.yml
       - nova/ui/src/main/kotlin/com/nova/ui/screens/Screens.kt
@@ -206,28 +206,28 @@ jobs:
                   compose.waitForIdle()
                   capture(name)
               }
+              @Test fun accessMissing() {
+                  access(AccessSnapshot(shizuku = ShizukuState.MISSING), true, "17-access-missing-jvm")
+              }
+              @Test fun accessStopped() {
+                  access(AccessSnapshot(shizuku = ShizukuState.STOPPED), true, "18-access-stopped-jvm")
+              }
               @Test fun accessNeedsGrant() {
-                  access(
-                      AccessSnapshot(ShizukuState.NEEDS_GRANT, MicState.NOT_ASKED, "خدمة شيزوكو شغالة، وناقص موافقتك."),
-                      true, "17-access-needs-grant-jvm",
-                  )
+                  access(AccessSnapshot(shizuku = ShizukuState.NEEDS_GRANT), true, "19-access-needs-grant-jvm")
+              }
+              @Test fun accessAsking() {
+                  access(AccessSnapshot(shizuku = ShizukuState.ASKING, mic = MicState.DENIED), false, "20-access-asking-jvm")
               }
               @Test fun accessGranted() {
                   access(
-                      AccessSnapshot(ShizukuState.GRANTED, MicState.GRANTED, "المايك سجّل 2 ثانية.", 2),
-                      false, "18-access-granted-jvm",
+                      AccessSnapshot(shizuku = ShizukuState.GRANTED, mic = MicState.GRANTED, micSeconds = 2),
+                      false, "21-access-granted-jvm",
                   )
               }
-              @Test fun accessMissing() {
+              @Test fun accessDenied() {
                   access(
-                      AccessSnapshot(ShizukuState.MISSING, MicState.BLOCKED, "شيزوكو مش متسطّب على الجهاز."),
-                      true, "19-access-missing-jvm",
-                  )
-              }
-              @Test fun accessAsking() {
-                  access(
-                      AccessSnapshot(ShizukuState.ASKING, MicState.DENIED, "بنستنى موافقتك في نافذة أندرويد."),
-                      false, "20-access-asking-jvm",
+                      AccessSnapshot(shizuku = ShizukuState.DENIED, mic = MicState.BLOCKED, micIssue = "التسجيل فشل: IllegalStateException"),
+                      true, "22-access-denied-jvm",
                   )
               }
           }
@@ -243,7 +243,7 @@ jobs:
           python3 - "$DIR" <<'PY'
           import hashlib, pathlib, sys
           p = sorted(pathlib.Path(sys.argv[1]).glob('*.png'))
-          assert len(p) == 20, p
+          assert len(p) == 22, p
           assert all(f.read_bytes().startswith(bytes.fromhex('89504e470d0a1a0a')) for f in p), p
           for prefixes in [ ("01-", "11-", "12-"), ("04-", "13-", "14-"), ("15-", "16-") ]:
               hashes = {hashlib.sha256(next(f for f in p if f.name.startswith(prefix)).read_bytes()).hexdigest() for prefix in prefixes}
@@ -252,4 +252,4 @@ jobs:
           PY
           TAG="jvm-shots-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" "$DIR"/*.png --target "$GITHUB_SHA" --draft --title "$TAG" --notes "Compose previews rendered on JVM using Robolectric and Roborazzi, with scripted sample content. Not device screenshots. Git commit $GITHUB_SHA. No APK."
-          printf 'Twenty JVM frames including timed motion states and the four permissions states, no device claim, APK, or Actions artifact; draft %s.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Twenty-two JVM frames including timed motion states and one render per permissions state, no device claim, APK, or Actions artifact; draft %s.\n' "$TAG" >> "$GITHUB_STEP_SUMMARY"
