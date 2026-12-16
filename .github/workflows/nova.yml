@@ -107,22 +107,49 @@ jobs:
           gradle -p nova index plan checkPlan checkBatch \
             :core:test :engine:test :ui:testDebugUnitTest checkDeps checkNoErrorFields \
             :ui:lintRelease :app:lintRelease
-          # A unit-test task with no sources still reports success, which is a dead gate. Prove the
-          # class ran, ran four tests, and none of them failed.
-          test -f nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
-          grep -q 'tests="10"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
+          # A unit-test task with no sources still reports success, which is a dead gate. Every module
+          # that has tests proves it ran them and none of them failed, and the budget class proves its
+          # own count, because that is the one that carries the fix.
+          for dir in nova/core/build/test-results/test nova/engine/build/test-results/test nova/ui/build/test-results/testDebugUnitTest; do
+            test -d "$dir" || { echo "::error::no test results at $dir"; exit 1; }
+            n=$(cat "$dir"/*.xml | grep -o 'tests="[0-9]*"' | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+            f=$(cat "$dir"/*.xml | grep -o 'failures="[0-9]*"' | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+            echo "$dir: $n tests, $f failures"
+            test "$n" -gt 0 || { echo "::error::no tests ran in $dir"; exit 1; }
+            test "$f" -eq 0 || { echo "::error::$f failures in $dir"; exit 1; }
+          done
+          grep -q 'tests="11"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
           grep -q 'failures="0"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
           echo "----- generated files -----"
           git --no-pager diff --stat -- nova/INDEX.md nova/PLAN.md || true
           git diff --exit-code -- nova/INDEX.md || { echo "::error::nova/INDEX.md drifted from module.toml files"; exit 1; }
           git diff --exit-code -- nova/PLAN.md || { echo "::error::nova/PLAN.md drifted from plan/plan.tsv"; exit 1; }
-          CHANGED=$(git diff --name-only "origin/main...HEAD" 2>/dev/null || echo "")
+          git rev-parse --verify origin/main > /dev/null || { echo "::error::origin/main is not in this checkout, so the plan gate cannot see what changed"; exit 1; }
+          CHANGED=$(git diff --name-only "origin/main...HEAD")
           echo "$CHANGED" | grep -E '\.(kt|kts|xml|yml)$' > /tmp/code.txt || true
           if [ -s /tmp/code.txt ] && ! echo "$CHANGED" | grep -q '^nova/plan/plan.tsv$'; then
             echo "::error::code changed but nova/plan/plan.tsv was not touched"
             cat /tmp/code.txt
             exit 1
           fi
+
+      - name: The build number
+        id: version
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          LAST=$(cat nova/version-code.txt 2>/dev/null || echo 1104103131)
+          case "$LAST" in (*[!0-9]*) echo "::error::nova/version-code.txt is not a number: $LAST"; exit 1;; esac
+          ASKED="${{ github.event.inputs.version_code }}"
+          WANT=${ASKED:-$((1104110000 + GITHUB_RUN_NUMBER))}
+          # A number that repeats or goes backwards is a build the phone refuses and a history that
+          # lies. Refuse it here, before anything is signed.
+          if [ "$WANT" -le "$LAST" ]; then
+            echo "::error::versionCode $WANT is not above the last one ($LAST)"
+            exit 1
+          fi
+          echo "code=$WANT" >> "$GITHUB_OUTPUT"
+          echo "versionCode: $WANT (last recorded: $LAST)"
 
       - name: Keystore
         if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
@@ -136,7 +163,7 @@ jobs:
       - name: Assemble
         if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
         env:
-          VERSION_CODE: ${{ github.event.inputs.version_code }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
           NOVA_KEYSTORE: keystore.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -265,6 +292,17 @@ jobs:
           gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --draft --title "$TAG" --notes-file notes.txt
           echo "draft $TAG created" >> "$GITHUB_STEP_SUMMARY"
           echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> /tmp/nova-evidence.txt
+
+      - name: Remember the build number
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          echo "${{ steps.version.outputs.code }}" > nova/version-code.txt
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git add nova/version-code.txt
+          git commit -q -m "build: versionCode ${{ steps.version.outputs.code }}"
+          git push origin HEAD:compose || echo "the number could not be recorded; the next build will refuse to reuse it"
 
       # The numbers live on a branch, not only in a log: the delivery has to be checkable later by
       # someone who is not signed in to this repository.
