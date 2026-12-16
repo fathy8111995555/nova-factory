@@ -12,25 +12,27 @@ import org.junit.Test
 class TinyVocaTextTest {
 
     private val shipped = File("../nova-app/src/main/assets/tiny-voca-symbols.tsv")
-    private val table: Map<String, Int> by lazy { TinyVocaText.parseTable(shipped.readText()) }
+    private val table: SymbolTable by lazy { TinyVocaText.parseTable(shipped.readText()) }
 
     @Test
     fun `the shipped table has the 84 symbols the model declares`() {
         assertTrue("مفيش ملف رموز في ${shipped.absolutePath}", shipped.isFile)
-        assertEquals(84, table.size)
-        assertEquals(0, table["<pad>"] ?: -1)
-        assertEquals(1, table["<bos>"] ?: -1)
-        assertEquals(2, table["<eos>"] ?: -1)
-        assertEquals(3, table["<sp>"] ?: -1)
-        assertEquals(4, table["<unk>"] ?: -1)
-        assertEquals(12, table["b"] ?: -1)
-        assertEquals(44, table["a"] ?: -1)
-        assertEquals(45, table["aː"] ?: -1)
-        assertEquals(83, table["n̩"] ?: -1)
+        assertEquals(84, table.ids.size)
+        assertEquals(0, table.ids["<pad>"] ?: -1)
+        assertEquals(1, table.ids["<bos>"] ?: -1)
+        assertEquals(2, table.ids["<eos>"] ?: -1)
+        assertEquals(3, table.ids["<sp>"] ?: -1)
+        assertEquals(4, table.ids["<unk>"] ?: -1)
+        assertEquals(12, table.ids["b"] ?: -1)
+        assertEquals(44, table.ids["a"] ?: -1)
+        assertEquals(45, table.ids["aː"] ?: -1)
+        assertEquals(83, table.ids["n̩"] ?: -1)
     }
 
     @Test
     fun `a word becomes one id per phoneme with stress riding on the vowel`() {
+        /* ˈ stands before the syllable, not before the vowel: كَلْب comes out kˈalb, so the mark has
+           to be carried to the a and not left on the k. */
         val t = TinyVocaText.tokenize("ˈk a l b".replace(" ", ""), table)
         assertEquals(4, t.size)
         assertEquals(listOf(15, 44, 33, 12), t.ids.toList())
