@@ -28,3 +28,10 @@ be read without the log viewer.
 
 No gate run has passed yet. Until one does, real inference on a device and the first-launch download
 are unproven on hardware; the delivery APK was built, signed and checked, and that is all.
+
+
+## 2026-12-16, after the three fixes
+
+The prompt now carries a budget so it cannot overflow the context, the chat header opens the one
+settings screen, and the bottom bar sits clear of the system bars. The APK built after these fixes is
+still unproven on hardware: it is checked on a phone, not here.
