@@ -18,7 +18,7 @@ data class DiagEvent(val at: Long, val tag: String, val text: String) {
 object DiagLog {
     private const val MAX = 200
     private val items = ArrayDeque<DiagEvent>()
-    private var lastError: String? = null
+    private var lastFailure: String? = null
 
     @Synchronized
     fun add(tag: String, text: String) {
@@ -28,7 +28,7 @@ object DiagLog {
 
     @Synchronized
     fun error(tag: String, text: String) {
-        lastError = "$tag: $text"
+        lastFailure = "$tag: $text"
         add(tag, text)
     }
 
@@ -36,11 +36,11 @@ object DiagLog {
     fun snapshot(): List<DiagEvent> = items.toList()
 
     @Synchronized
-    fun lastError(): String? = lastError
+    fun lastError(): String? = lastFailure
 
     @Synchronized
     fun clear() {
         items.clear()
-        lastError = null
+        lastFailure = null
     }
 }
