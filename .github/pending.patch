@@ -1,34 +1,54 @@
-diff --git a/native-tts/ArzTts.java b/native-tts/ArzTts.java
---- a/native-tts/ArzTts.java
-+++ b/native-tts/ArzTts.java
-@@ -406,1 +406,4 @@
--        if (!ready || session == null || pyTts == null) { err = "speak: not ready"; return; }
-+        if (!ready || session == null || pyTts == null) {
-+            if (err == null || err.isEmpty()) { err = "speak: not ready"; }
-+            return;
-+        }
-diff --git a/ai-agent/index.html b/ai-agent/index.html
---- a/ai-agent/index.html
-+++ b/ai-agent/index.html
-@@ -6223,1 +6223,9 @@
--function vsEngine(){
-+function egWhy(s){ s=String(s||'');
-+  if(/voice files missing/i.test(s)){return 'ملفات الصوت ناقصة، دوس نزّل تاني';}
-+  if(/sha256|hash/i.test(s)){return 'الموديل نزل بايظ';}
-+  if(/selftest/i.test(s)){return 'الموديل مش بيرجّع صوت';}
-+  if(/espeak-ng/i.test(s)){return 'الفرونت إند مش متظبط';}
-+  if(/No module named/i.test(s)){return 'بايثون مش متسطّب في النسخة دي';}
-+  return s.slice(0,60);
-+}
-+function vsEngine(){
-@@ -6232,1 +6232,1 @@
--  if(vpk()==='eg'&&window.ArzTts){var es=egSt();if(es.ready){return es.err?'مصري (نوفا) - فيه خطأ':'مصري (نوفا)';}return 'المصري (مش جاهز)';}
-+  if(vpk()==='eg'&&window.ArzTts){var es=egSt();if(es.ready){return es.err?'مصري (نوفا) - فيه خطأ':'مصري (نوفا)';}return 'المصري (مش جاهز'+(es.err?(': '+egWhy(es.err)):'')+')';}
-@@ -6312,1 +6312,2 @@
--  try{P('WebAssembly: '+(typeof WebAssembly!=='undefined'?'موجود':'مش موجود'));}catch(e){}
-+  try{P('WebAssembly: '+(typeof WebAssembly!=='undefined'?'موجود':'مش موجود'));}catch(e){}
-+  try{var __eg=egSt();P('المصري: have='+__eg.have+' ready='+__eg.ready+' err='+(__eg.err||'-')+' phase='+__eg.phase);}catch(e){}
-@@ -6499,1 +6499,2 @@
--function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
-+function egSt(){try{if(window.ArzTts){return JSON.parse(ArzTts.status());}}catch(e){}return {have:false,ready:false,downloading:false,loading:false,err:'',dlDone:0,dlTotal:0};}
-+if(vpk()==='eg'&&window.ArzTts){setTimeout(function(){try{ArzTts.ensure();}catch(e){}},1500);}
+diff --git a/.github/workflows/apply-compose.yml b/.github/workflows/apply-compose.yml
+new file mode 100644
+index 0000000..3ee94ec
+--- /dev/null
++++ b/.github/workflows/apply-compose.yml
+@@ -0,0 +1,48 @@
++name: apply-compose
++# Applies a patch committed to .github/compose.patch onto the compose branch, then dispatches the
++# build and the emulator gate. Removed on main in the same run once the patch has landed.
++on:
++  push:
++    branches: [main]
++    paths:
++      - '.github/compose.patch'
++permissions:
++  contents: write
++  actions: write
++jobs:
++  apply:
++    runs-on: ubuntu-latest
++    steps:
++      - uses: actions/checkout@v4
++        with:
++          ref: compose
++          fetch-depth: 0
++      - name: Apply the patch on compose
++        run: |
++          set -euo pipefail
++          git fetch origin main --depth=1
++          git show origin/main:.github/compose.patch > /tmp/compose.patch
++          git apply --check /tmp/compose.patch
++          git apply /tmp/compose.patch
++          git config user.name 'nova-integrator'
++          git config user.email 'nova-integrator@users.noreply.github.com'
++          git add -A
++          git commit -m "build: chat screen, settings and stored transcript"
++          git push origin HEAD:compose
++          git log --oneline -1
++      - name: Dispatch the build and the emulator gate
++        env:
++          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
++          REPO: ${{ github.repository }}
++        run: |
++          set -euo pipefail
++          gh workflow run nova.yml -R "$REPO" --ref compose
++          gh workflow run nova-emulator.yml -R "$REPO" --ref compose
++      - name: Clean up on main
++        run: |
++          set -euo pipefail
++          git checkout -B main origin/main
++          git rm -q .github/compose.patch
++          git rm -q .github/workflows/apply-compose.yml
++          git commit -m "chore: remove the compose apply helper"
++          git push origin HEAD:main
