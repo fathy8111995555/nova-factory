@@ -61,7 +61,8 @@ class ModelDownloadTest {
         assertTrue("the resume must have carried the seeded bytes", lastDone >= ModelDownloader.BYTES - 8L * 1024 * 1024)
 
         /* A second call finds the file and does no network work at all. */
-        val again = downloader.download { }
+        /* The callback takes the bytes so far and the total; both are ignored on the second call. */
+        val again = downloader.download { _, _ -> }
         assertNull(again)
         assertNotNull(downloader.installed())
         note("second call did nothing, as expected")
