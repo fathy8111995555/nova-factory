@@ -170,9 +170,11 @@ internal fun NovaOrbit(modifier: Modifier = Modifier) {
         val near = points.map { (x, y) -> project(x, y, .02f) }
         val far = points.map { (x, y) -> project(x, y, -.09f) }
         val peak = project(0f, 0f, .15f)
-        fun face(vararg vertices: Offset) = Path().apply {
-            moveTo(vertices[0].x, vertices[0].y)
-            vertices.drop(1).forEach { lineTo(it.x, it.y) }
+        fun face(a: Offset, b: Offset, c: Offset, d: Offset? = null) = Path().apply {
+            moveTo(a.x, a.y)
+            lineTo(b.x, b.y)
+            lineTo(c.x, c.y)
+            if (d != null) lineTo(d.x, d.y)
             close()
         }
         near.indices.forEach { i ->
