@@ -36,7 +36,7 @@ jobs:
           set -euo pipefail
           mkdir -p nova/nova-app/src/main/assets
           ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
-          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/main/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
           test -s "$ASSET"
           echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
           ls -l "$ASSET"
@@ -55,7 +55,10 @@ jobs:
           export PATH="$SDKMAN:$PATH"
           command -v sdkmanager
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0"
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358"
+
+      - name: Compile the separate offline phonemizer
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh arm64-v8a
 
       - uses: gradle/actions/setup-gradle@v6
         with:
@@ -119,8 +122,10 @@ jobs:
           ls -l "$APK"
           # A green build with no voice model inside is a failure, not a warning: the voice is the
           # reason this build exists, and the model is 27 MB of it.
-          unzip -l "$APK" | grep -q "assets/tiny-voca-neural-egyptian-fp32.onnx"
-          unzip -l "$APK" | grep -q "assets/tiny-voca-symbols.tsv"
+          unzip -Z1 "$APK" > apk-files.txt
+          for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
+            grep -Fx "$entry" apk-files.txt
+          done
           {
             echo "### nova build"
             echo ""
