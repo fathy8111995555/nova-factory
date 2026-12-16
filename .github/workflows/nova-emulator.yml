@@ -86,7 +86,6 @@ jobs:
             STATUS=$?
             mkdir -p shots
             adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/. shots/ 2>/dev/null || true
-            for f in chat settings; do adb pull /sdcard/Download/$f.png shots/$f.png 2>/dev/null || true; done
             adb shell am start -n com.builder.htmlapp.nova2/com.nova.app.MainActivity || true
             sleep 8
             adb shell screencap -p /sdcard/nova-launch.png && adb pull /sdcard/nova-launch.png shots/nova-launch.png || true
@@ -110,6 +109,18 @@ jobs:
           set -euo pipefail
           ls -l shots/*.png
           gh release create "shots-${GITHUB_RUN_NUMBER}" shots/*.png --draft --title "shots-${GITHUB_RUN_NUMBER}" --notes "screenshots from run ${GITHUB_RUN_NUMBER}"
+
+      - name: Show the test results
+        if: failure()
+        run: |
+          set -euo pipefail
+          {
+            echo "### device test results"
+            for f in $(find nova/nova-app/build/outputs/androidTest-results -name "*.xml" 2>/dev/null | head -5); do
+              echo "<!-- $f -->"
+              grep -E "testcase|failure|error" "$f" | head -80
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the evidence when it fails
         if: failure()
