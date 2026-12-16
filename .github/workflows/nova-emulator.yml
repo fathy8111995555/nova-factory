@@ -126,6 +126,14 @@ jobs:
             cat downloads.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             echo "### the device test log, last 80 lines" >> "$GITHUB_STEP_SUMMARY"
             tail -80 /tmp/test.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            echo "### failing tests" >> "$GITHUB_STEP_SUMMARY"
+            grep -E "FAILED$|FAILED \(" /tmp/test.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            echo "### the test log, last 300 lines" >> "$GITHUB_STEP_SUMMARY"
+            tail -300 /tmp/test.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            echo "### androidTest result files" >> "$GITHUB_STEP_SUMMARY"
+            find nova -path "*androidTest-results*" -name "*.xml" >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            echo "### testcase and failure lines" >> "$GITHUB_STEP_SUMMARY"
+            grep -rh -E "testcase name|failure message" nova/nova-app/build >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             echo "### the test's own notes" >> "$GITHUB_STEP_SUMMARY"
             adb shell cat /sdcard/Download/nova-inference.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             echo "### device storage" >> "$GITHUB_STEP_SUMMARY"
