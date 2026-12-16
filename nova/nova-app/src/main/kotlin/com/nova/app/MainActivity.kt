@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import com.nova.core.Diagnostic
 import com.nova.core.NovaStatus
 import com.nova.ui.ChatController
-import com.nova.ui.VoiceResult
 import com.nova.ui.StatusScreen
 import com.nova.ui.llamaEngine
 import java.io.File
@@ -43,16 +42,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        /* The voice prepares itself once, on its own thread: unpack the phoneme data, download the
-           model if it is missing, and report every step. He sees the size before it starts. */
-        val voice = SherpaVoice(filesDir, assets) { step, pct -> controller.showWorking(step, pct) }
-        controller = ChatController(llamaEngine(), voice)
-        Thread({
-            when (val r = voice.prepare()) {
-                is VoiceResult.Failed -> Log.i("NOVA", "voice: ${r.code} ${r.cause}")
-                else -> Log.i("NOVA", "voice: ready")
-            }
-        }, "nova-voice-prepare").start()
+        /* No voice is wired yet: the voice set is not settled, and shipping a voice we have no right
+           to distribute is not an option. The contract and the gate are in place, so the day the set
+           is decided it arrives as configuration rather than a rewrite. */
+        controller = ChatController(llamaEngine())
         modelDir.mkdirs()
 
         setContent {
@@ -78,7 +71,7 @@ class MainActivity : ComponentActivity() {
                 status = controller.status,
                 answer = controller.answer,
                 onPickModel = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
-                onSpeak = { controller.speak() }
+
             )
             LaunchedEffect(Unit) { controller.start(modelDir) }
         }
