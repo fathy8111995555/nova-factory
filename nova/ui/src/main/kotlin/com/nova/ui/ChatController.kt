@@ -19,207 +19,208 @@ import java.nio.file.StandardCopyOption
 data class ChatMessage(val id: Long, val fromUser: Boolean, val text: String)
 
 interface ChatStore {
-    fun read(): List<ChatMessage>
-    fun append(fromUser: Boolean, text: String): ChatMessage
+ fun read(): List 
+ fun append(fromUser: Boolean, text: String): ChatMessage
 }
 
 class InMemoryChatStore : ChatStore {
-    private val rows = mutableListOf<ChatMessage>()
-    override fun read(): List<ChatMessage> = rows.toList()
-    override fun append(fromUser: Boolean, text: String) =
-        ChatMessage((rows.lastOrNull()?.id ?: 0L) + 1, fromUser, text).also { rows.add(it) }
+ private val rows = mutableListOf ()
+ override fun read(): List = rows.toList()
+ override fun append(fromUser: Boolean, text: String) =
+ ChatMessage((rows.lastOrNull()?.id ?: 0L) + 1, fromUser, text).also { rows.add(it) }
 }
 
 class ChatController(
-    private val engine: InferenceEngine,
-    private val modelIo: (() -> Unit) -> Unit = { it() },
-    private val dispatch: (() -> Unit) -> Unit = { it() },
-    private val store: ChatStore = InMemoryChatStore(),
-    private val afterClose: () -> Unit = {}
+ private val engine: InferenceEngine,
+ private val modelIo: (() -> Unit) -> Unit = { it() },
+ private val dispatch: (() -> Unit) -> Unit = { it() },
+ private val store: ChatStore = InMemoryChatStore(),
+ private val afterClose: () -> Unit = {}
 ) {
-    var status: NovaStatus by mutableStateOf(NovaStatus.Starting)
-        private set
-    var messages: List<ChatMessage> by mutableStateOf(emptyList())
-        private set
-    var replyInProgress: String? by mutableStateOf(null)
-        private set
-    var modelReady: Boolean by mutableStateOf(false)
-        private set
-    var modelName: String? by mutableStateOf(null)
-        private set
-    var isLoading: Boolean by mutableStateOf(false)
-        private set
-    private var closed = false
-    private var closeQueued = false
+ var status: NovaStatus by mutableStateOf(NovaStatus.Starting)
+ private set
+ var messages: List by mutableStateOf(emptyList())
+ private set
+ var replyInProgress: String? by mutableStateOf(null)
+ private set
+ var modelReady: Boolean by mutableStateOf(false)
+ private set
+ var modelName: String? by mutableStateOf(null)
+ private set
+ var isLoading: Boolean by mutableStateOf(false)
+ private set
+ private var closed = false
+ private var closeQueued = false
 
-    fun start(modelDir: File, preferredModel: String? = null) {
-        if (isLoading || replyInProgress != null || closed) return
-        isLoading = true
-        modelIo {
-            val history = runCatching { store.read() }
-            dispatch {
-                if (!closed) {
-                    messages = history.getOrDefault(emptyList())
-                    if (history.isFailure) status = NovaStatus.Failed("chat_read", "مش قادر أقرا الشات المحفوظ.", System.currentTimeMillis())
-                }
-            }
-            val names = modelDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf", ignoreCase = true) }.orEmpty()
-            val model = names.find { it.name == preferredModel } ?: names.minByOrNull { it.name }
-            if (model == null) {
-                dispatch {
-                    isLoading = false
-                    if (!closed) status = NovaStatus.Standby("اختار موديل عشان تبدأ الشات", null)
-                    else closeEngineWhenIdle()
-                }
-            } else {
-                dispatch { if (!closed) status = NovaStatus.Working("بحمّل الموديل", null) }
-                finishLoad(model) {}
-            }
-        }
-    }
+ fun start(modelDir: File, preferredModel: String? = null) {
+ if (isLoading || replyInProgress != null || closed) return
+ isLoading = true
+ modelIo {
+ val history = runCatching { store.read() }
+ dispatch {
+ if (!closed) {
+ messages = history.getOrDefault(emptyList())
+ if (history.isFailure) status = NovaStatus.Failed("chat_read", "مش قادر أقرا الشات المحفوظ.", System.currentTimeMillis())
+ }
+ }
+ val names = modelDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf", ignoreCase = true) }.orEmpty()
+ val model = names.find { it.name == preferredModel } ?: names.minByOrNull { it.name }
+ if (model == null) {
+ dispatch {
+ isLoading = false
+ if (!closed) status = NovaStatus.Standby("بحمّل الموديل", null)
+ else closeEngineWhenIdle()
+ }
+ } else {
+ dispatch { if (!closed) status = NovaStatus.Working("بحمّل الموديل", null) }
+ finishLoad(model) {}
+ }
+ }
+ }
 
-    fun importModel(modelDir: File, displayName: String?, open: () -> InputStream?, onLoaded: (String) -> Unit = {}) {
-        if (isLoading || replyInProgress != null || closed) return
-        if (displayName == null || displayName != File(displayName).name || !displayName.endsWith(".gguf", ignoreCase = true)) {
-            status = NovaStatus.Standby("اختار ملف موديل .gguf", null)
-            return
-        }
-        isLoading = true
-        status = NovaStatus.Working("بجهّز الموديل", null)
-        modelIo {
-            val target = File(modelDir, displayName)
-            val copied = runCatching {
-                modelDir.mkdirs()
-                val temp = File.createTempFile("nova-model-", ".part", modelDir)
-                try {
-                    open()?.use { input -> temp.outputStream().use { input.copyTo(it, 1 shl 16) } }
-                        ?: throw IllegalStateException("No input stream")
-                    check(temp.length() > 0L)
-                    Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-                } finally {
-                    temp.delete()
-                }
-            }
-            if (copied.isFailure) {
-                dispatch {
-                    isLoading = false
-                    if (!closed) status = NovaStatus.Failed("model_copy", "الملف ما اتنسخش. اتأكد من المساحة والملف وحاول تاني.", System.currentTimeMillis())
-                    else closeEngineWhenIdle()
-                }
-            } else finishLoad(target, onLoaded)
-        }
-    }
+ fun importModel(modelDir: File, displayName: String?, open: () -> InputStream?, onLoaded: (String) -> Unit = {}) {
+ if (isLoading || replyInProgress != null || closed) return
+ if (displayName == null || displayName != File(displayName).name || !displayName.endsWith(".gguf", ignoreCase = true)) {
+ status = NovaStatus.Standby("الملف مش موديل صالح", null)
+ return
+ }
+ isLoading = true
+ status = NovaStatus.Working("بجهّز الموديل", null)
+ modelIo {
+ val target = File(modelDir, displayName)
+ val copied = runCatching {
+ modelDir.mkdirs()
+ val temp = File.createTempFile("nova-model-", ".part", modelDir)
+ try {
+ open()?.use { input -> temp.outputStream().use { input.copyTo(it, 1 shl 16) } }
+ ?: throw IllegalStateException("No input stream")
+ check(temp.length() > 0L)
+ Files.move(temp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+ } finally {
+ temp.delete()
+ }
+ }
+ if (copied.isFailure) {
+ dispatch {
+ isLoading = false
+ if (!closed) status = NovaStatus.Failed("model_copy", "الملف ما اتنسخش. اتأكد من المساحة والملف وحاول تاني.", System.currentTimeMillis())
+ else closeEngineWhenIdle()
+ }
+ } else finishLoad(target, onLoaded)
+ }
+ }
 
-    private fun finishLoad(file: File, onLoaded: (String) -> Unit) {
-        val loaded = try {
-            engine.unload()
-            engine.load(file.absolutePath)
-        } catch (_: Exception) {
-            LoadResult.Failed("model_load", "مش قادر أفتح ملف الموديل ده.")
-        }
-        dispatch {
-            isLoading = false
-            if (closed) {
-                closeEngineWhenIdle()
-            } else {
-                modelReady = loaded is LoadResult.Loaded
-                modelName = file.name.takeIf { modelReady }
-                status = when (loaded) {
-                    is LoadResult.Loaded -> NovaStatus.Ready(file.name, LlamaCppEngine.ENGINE)
-                    is LoadResult.Failed -> loaded.toStatus()
-                }
-                if (modelReady) onLoaded(file.name)
-            }
-        }
-    }
+ private fun finishLoad(file: File, onLoaded: (String) -> Unit) {
+ val loaded = try {
+ engine.unload()
+ engine.load(file.absolutePath)
+ } catch (_: Exception) {
+ LoadResult.Failed("model_load", "مش قادر أفتح ملف الموديل ده.")
+ }
+ dispatch {
+ isLoading = false
+ if (closed) {
+ closeEngineWhenIdle()
+ } else {
+ modelReady = loaded is LoadResult.Loaded
+ modelName = file.name.takeIf { modelReady }
+ status = when (loaded) {
+ is LoadResult.Loaded -> NovaStatus.Ready(file.name, LlamaCppEngine.ENGINE)
+ is LoadResult.Failed -> loaded.toStatus()
+ }
+ if (modelReady) onLoaded(file.name)
+ }
+ }
+ }
 
-    fun ask(text: String): Boolean {
-        val prompt = text.trim()
-        if (prompt.isEmpty() || !modelReady || isLoading || replyInProgress != null || closed) return false
-        val context = messages.takeLast(4).joinToString("\n") {
-            (if (it.fromUser) "المستخدم: " else "نوفا: ") + it.text.takeLast(125)
-        }
-        val input = if (context.isEmpty()) prompt else "$context\nالمستخدم: $prompt\nنوفا:"
-        if (!saveMessage(true, prompt)) return false
-        replyInProgress = ""
-        status = NovaStatus.Working("نوفا بترد…", null)
-        try {
-            engine.generate(GenerateRequest(input)) { event -> dispatch { handleReply(event) } }
-        } catch (_: Exception) {
-            handleReply(TokenEvent.Error("native_generate", "نوفا ماقدرتش ترد. جرّب تاني."))
-        }
-        return true
-    }
+ fun ask(text: String): Boolean {
+ val prompt = text.trim()
+ if (prompt.isEmpty() || !modelReady || isLoading || replyInProgress != null || closed) return false
+ val context = messages.takeLast(4).joinToString("\n") {
+ (if (it.fromUser) "المستخدم: " else "نوفا: ") + it.text.takeLast(125)
+ }
+ val input = if (context.isEmpty()) prompt else "$context\nالمستخدم: $prompt\nنوفا:"
+ if (!saveMessage(true, prompt)) return false
+ replyInProgress = ""
+ status = NovaStatus.Working("نوفا بترد…", null)
+ try {
+ engine.generate(GenerateRequest(input)) { event -> dispatch { handleReply(event) } }
+ } catch (_: Exception) {
+ handleReply(TokenEvent.Error("native_generate", "نوفا ماقدرتش ترد. جرّب تاني."))
+ }
+ return true
+ }
 
-    private fun handleReply(event: TokenEvent) {
-        if (replyInProgress == null) return
-        if (closed) {
-            if (event !is TokenEvent.Delta) {
-                replyInProgress = null
-                closeEngineWhenIdle()
-            }
-            return
-        }
-        when (event) {
-            is TokenEvent.Delta -> replyInProgress = event.text
-            is TokenEvent.Done -> {
-                replyInProgress = null
-                if (event.text.isBlank()) {
-                    status = NovaStatus.Failed("empty_reply", "نوفا مرجّعتش رد. جرّب تاني.", System.currentTimeMillis())
-                } else {
-                    if (saveMessage(false, event.text.trim())) {
-                        status = NovaStatus.Ready(modelName, LlamaCppEngine.ENGINE)
-                    } else {
-                        // The answer can still be read in this session if the disk write failed.
-                        val visibleId = (messages.maxOfOrNull { it.id } ?: 0L) + 1L
-                        messages = messages + ChatMessage(-visibleId, false, event.text.trim())
-                    }
-                }
-            }
-            is TokenEvent.Error -> {
-                replyInProgress = null
-                status = NovaStatus.Failed(event.code, event.cause, System.currentTimeMillis())
-            }
-        }
-    }
+ private fun handleReply(event: TokenEvent) {
+ if (replyInProgress == null) return
+ if (closed) {
+ if (event !is TokenEvent.Delta) {
+ replyInProgress = null
+ closeEngineWhenIdle()
+ }
+ return
+ }
+ when (event) {
+ is TokenEvent.Delta -> replyInProgress = event.text
+ is TokenEvent.Done -> {
+ replyInProgress = null
+ if (event.text.isBlank()) {
+ status = NovaStatus.Failed("empty_reply", "نوفا مرجّعتش رد. جرّب تاني.", System.currentTimeMillis())
+ } else {
+ if (saveMessage(false, event.text.trim())) {
+ status = NovaStatus.Ready(modelName, LlamaCppEngine.ENGINE)
+ } else {
+ // The answer can still be read in this session if the disk write failed.
+ val visibleId = (messages.maxOfOrNull { it.id } ?: 0L) + 1L
+ messages = messages + ChatMessage(-visibleId, false, event.text.trim())
+ }
+ }
+ }
+ is TokenEvent.Error -> {
+ replyInProgress = null
+ status = NovaStatus.Failed(event.code, event.cause, System.currentTimeMillis())
+ }
+ }
+ }
 
-    private fun saveMessage(fromUser: Boolean, text: String): Boolean {
-        val row = runCatching { store.append(fromUser, text) }.getOrNull()
-        if (row == null) {
-            status = NovaStatus.Failed("chat_write", "الرسالة ما اتحفظتش. اتأكد إن فيه مساحة.", System.currentTimeMillis())
-            return false
-        }
-        messages = messages + row
-        return true
-    }
+ private fun saveMessage(fromUser: Boolean, text: String): Boolean {
+ val row = runCatching { store.append(fromUser, text) }.getOrNull()
+ if (row == null) {
+ status = NovaStatus.Failed("chat_write", "الرسالة ما اتحفظتش. اتأكد إن فيه مساحة.", System.currentTimeMillis())
+ return false
+ }
+ messages = messages + row
+ return true
+ }
 
-    fun voiceFinished(entry: VoiceEntry, result: VoiceResult) {
-        status = when (result) {
-            VoiceResult.Spoken -> NovaStatus.Standby("تم تشغيل الرد · ${entry.label}", null)
-            is VoiceResult.Failed -> NovaStatus.Failed(result.code, result.cause, System.currentTimeMillis())
-        }
-    }
+ fun voiceFinished(entry: VoiceEntry, result: VoiceResult) {
+ status = when (result) {
+ VoiceResult.Spoken -> NovaStatus.Standby("تم تشغيل الرد · ${entry.label}", null)
+ is VoiceResult.Failed -> NovaStatus.Failed(result.code, result.cause, System.currentTimeMillis())
+ }
+ }
 
-    fun voiceCatalogUnreadable(why: String) {
-        status = NovaStatus.Standby("قايمة الأصوات مش مقروءة", why)
-    }
+ fun voiceCatalogUnreadable(why: String) {
+ status = NovaStatus.Standby("قايمة الأصوات مش مقروءة", why)
+ }
 
-    fun showWorking(step: String) {
-        status = NovaStatus.Working(step, null)
-    }
+ fun showWorking(step: String) {
+ status = NovaStatus.Working(step, null)
+ }
 
-    fun close() {
-        closed = true
-        closeEngineWhenIdle()
-    }
+ fun close() {
+ closed = true
+ closeEngineWhenIdle()
+ }
 
-    private fun closeEngineWhenIdle() {
-        if (closeQueued || isLoading || replyInProgress != null) return
-        closeQueued = true
-        modelIo {
-            try { engine.unload() } finally { afterClose() }
-        }
-    }
+ private fun closeEngineWhenIdle() {
+ if (closeQueued || isLoading || replyInProgress != null) return
+ closeQueued = true
+ modelIo {
+ try { engine.unload() } finally { afterClose() }
+ }
+ }
 }
 
 fun llamaEngine(): InferenceEngine = LlamaCppEngine(loadLibrary = { System.loadLibrary("nova_llama") })
+
