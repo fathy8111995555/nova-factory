@@ -96,9 +96,9 @@ fun AccessScreen(
                 if (seconds != null) {
                     Text("آخر تسجيل: $seconds ثانية", color = NovaPalette.gold, fontSize = 12.sp)
                 }
-                val issue = snapshot.micIssue
-                if (issue != null) {
-                    Text(issue, color = NovaPalette.danger, fontSize = 12.sp, lineHeight = 18.sp)
+                val failure = snapshot.micFailure
+                if (failure != null) {
+                    Text(failure.text, color = NovaPalette.danger, fontSize = 12.sp, lineHeight = 18.sp)
                 }
                 Spacer(Modifier.height(9.dp))
                 when (snapshot.mic) {
