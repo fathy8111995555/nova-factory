@@ -322,7 +322,9 @@ jobs:
           git config user.email 'nova-integrator@users.noreply.github.com'
           git add nova/version-code.txt
           git commit -q -m "build: versionCode ${{ steps.version.outputs.code }}"
-          git push origin HEAD:compose || echo "the number could not be recorded; the next build will refuse to reuse it"
+          # If the number cannot be recorded, the delivery is not checkable and the next build would
+          # reuse it. That is a failure, not a warning to print and walk past.
+          git push origin HEAD:compose
 
       # The numbers live on a branch, not only in a log: the delivery has to be checkable later by
       # someone who is not signed in to this repository.
