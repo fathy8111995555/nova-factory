@@ -9,6 +9,11 @@ on:
     branches: ["compose"]
     paths:
       - "nova/nova-app/src/androidTest/**"
+      # The screen's own code and the recogniser it drives: a change there is exactly what the
+      # device gate has to see, and without these paths a commit that only touches them never
+      # reached the emulator at all.
+      - "nova/ui/src/main/kotlin/com/nova/ui/asr/**"
+      - "nova/nova-app/src/main/kotlin/com/nova/app/**"
       - ".github/workflows/nova-emulator.yml"
       # The engine itself: a changed shim is exactly what this gate has to exercise.
       - "app/src/main/cpp-llama/**"
