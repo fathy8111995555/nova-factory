@@ -11,6 +11,9 @@ import com.nova.agent.MicFormat
  * it starts a session, says where it is in Arabic, and hands the finished audio on. It is kept out of
  * the composables so the whole path can be driven by a script in a test, and it never claims to have
  * understood anything - turning audio into words is the recognizer's job, and that is [onAudio].
+ *
+ * The screen reads the state back through [sync] instead of being called back: a turn ends inside the
+ * frame that arrives on the microphone's own thread, and that thread must not touch the screen.
  */
 class VoiceInput(
     private val source: FrameSource,
