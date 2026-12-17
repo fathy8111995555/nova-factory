@@ -41,8 +41,13 @@ PY
   adb shell input tap $coords
   return 0
 }
-size_of_app() { adb shell "du -sk /data/user/0/$PKG 2>/dev/null | cut -f1"; }
+# The shell user cannot read another app's data directory, so du returned nothing and the tour
+# printed "app size  KB". run-as enters the app's own uid; the debug build is debuggable.
+size_of_app() { adb shell "run-as $PKG du -sk /data/data/$PKG 2>/dev/null | cut -f1"; }
 model_bytes() { adb shell "run-as $PKG ls -l files/models/nova-model.gguf 2>/dev/null | awk '{print \$5}'"; }
+# Which app owns the screen. Step 8 once dumped a WebView browser on google.com instead of the app,
+# so the tour now names the foreground app before it trusts anything on the screen.
+focus_pkg() { adb shell "dumpsys window 2>/dev/null" | sed -n "s/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^\/]*\)\/.*/\1/p" | head -1; }
 
 # The two python helpers the settings step needs, written next to this script so the tour is one file.
 cat > /tmp/ui_texts.py <<'PYHELPER'
@@ -140,8 +145,15 @@ say 4 "waited $((SECONDS - SENT)) seconds for the answer; the screen grew: $ANSW
 adb logcat -d -s NOVA:I NOVA_LLAMA:I '*:S' | tail -60 >> "$SUM" 2>/dev/null || true
 
 say 8 "settings: the whole provider list, and one provider with a fake key"
+if [ "$(focus_pkg)" != "$PKG" ]; then
+  say 8 "the app is not in front (foreground: $(focus_pkg)); opening it again before the settings walk"
+  adb logcat -d -b crash 2>/dev/null | tail -40 >> "$SUM" || true
+  adb shell am start -n "$PKG/com.nova.app.MainActivity" >/dev/null 2>&1
+  sleep 8
+fi
 tap_text "الإعدادات" || echo "no settings entry found"
 sleep 4
+say 8 "foreground after tapping settings: $(focus_pkg)"
 shot settings-providers
 dump_ui
 {
