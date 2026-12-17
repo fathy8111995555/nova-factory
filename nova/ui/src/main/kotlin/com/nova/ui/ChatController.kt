@@ -254,7 +254,9 @@ class ChatController(
      * [onBlock] runs the moment a fenced block closes, before the rest of the reply exists, so a
      * safe action can start while the model is still writing instead of after it stops.
      */
-    internal fun askOnce(prompt: String, onBlock: (com.nova.agent.Parsed, Long) -> Unit = { _, _ -> }): String {
+    /* Public, not internal: the app module builds the loop and hands it this call, and `internal`
+       is module-scoped in Kotlin - it was the compile error that stopped the APK in build 383. */
+    fun askOnce(prompt: String, onBlock: (com.nova.agent.Parsed, Long) -> Unit = { _, _ -> }): String {
         val out = StringBuilder()
         val done = java.util.concurrent.CountDownLatch(1)
         var failure: String? = null
