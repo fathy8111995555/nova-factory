@@ -25,13 +25,24 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class MicCaptureTest {
 
-    /** The permission is granted through the shell, so the test needs no extra test artifact. */
+    /**
+     * Grant the microphone permission before recording.
+     *
+     * The shell `pm grant` alone was not enough: the app still refused with "محتاج إذن الميكروفون",
+     * so the grant is asked for through the instrumentation's own automation, which applies to this
+     * process, and the shell is kept as the older-API fallback.
+     */
     private fun grantMicrophone() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val pfd = instrumentation.uiAutomation.executeShellCommand(
-            "pm grant ${instrumentation.targetContext.packageName} ${Manifest.permission.RECORD_AUDIO}",
-        )
-        ParcelFileDescriptor.AutoCloseInputStream(pfd).close()
+        val context = instrumentation.targetContext
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            instrumentation.uiAutomation.grantRuntimePermission(context.packageName, Manifest.permission.RECORD_AUDIO)
+        } else {
+            val pfd = instrumentation.uiAutomation.executeShellCommand(
+                "pm grant ${context.packageName} ${Manifest.permission.RECORD_AUDIO}",
+            )
+            ParcelFileDescriptor.AutoCloseInputStream(pfd).close()
+        }
     }
 
     @Test

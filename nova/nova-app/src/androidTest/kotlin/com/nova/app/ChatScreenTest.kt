@@ -118,7 +118,7 @@ class ChatScreenTest {
                             hasKey = { true },
                             apiKey = key,
                             onApiKey = { key = it },
-                            onSaveKey = { saved = "اتحفظ" },
+                            onSaveKey = { saved = onlineModel },
                             onlineModel = onlineModel,
                             onOnlineModel = { onlineModel = it },
                             baseUrl = "",
@@ -168,11 +168,11 @@ class ChatScreenTest {
         compose.onNodeWithText("الإعدادات").performClick()
         compose.onNodeWithText("المزوّد").assertIsDisplayed()
         capture("08-settings-local")
-        compose.onNodeWithText("أونلاين (Gemini)").performClick()
+        compose.onNodeWithText("Google Gemini (AI Studio)").performClick()
         compose.onNodeWithText("مفتاح API").performScrollTo().performTextInput("fixture-only")
-        compose.onNodeWithText("احفظ إعدادات Gemini").performScrollTo()
+        compose.onNodeWithText("احفظ إعدادات Google Gemini (AI Studio)").performScrollTo()
         capture("09-settings-gemini")
-        compose.onNodeWithText("احفظ إعدادات Gemini").performClick()
+        compose.onNodeWithText("احفظ إعدادات Google Gemini (AI Studio)").performClick()
         compose.runOnIdle { assertEquals("gemini-2.0-flash", saved) }
         compose.onNodeWithText("الموديل المحلي (على الجهاز)").performScrollTo().performClick()
         compose.onNodeWithText("qwen.gguf").performScrollTo().performClick()
