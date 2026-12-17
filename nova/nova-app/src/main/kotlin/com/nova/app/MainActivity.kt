@@ -57,7 +57,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** What the install screen draws while the model arrives. */
-data class InstallState(val done: Long, val total: Long, val error: String?)
+data class InstallState(
+    val done: Long,
+    val total: Long,
+    val error: String?,
+    val copying: Boolean = true,
+    val canDownload: Boolean = false,
+)
 
 /** The one place the app's state lives. The screen renders it and keeps no copy. */
 class AppState {
@@ -157,11 +163,14 @@ class MainActivity : ComponentActivity() {
                 }
                 var accessDone by remember { mutableStateOf(prefs.getBoolean("access_done", false)) }
                 var reopen by remember { mutableStateOf(false) }
+                var install by remember { mutableStateOf<InstallState?>(null) }
+                var downloadRequested by remember { mutableStateOf(false) }
                 val access = accessState.snapshot
 
                 val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
                     if (uri != null) {
                         val name = displayName(uri)
+                        install = null
                         controller.importModel(modelDir, name, open = { contentResolver.openInputStream(uri) }) { loaded ->
                             prefs.edit().putString("model", loaded).apply()
                             DiagLog.add("model", "imported $loaded")
@@ -183,7 +192,6 @@ class MainActivity : ComponentActivity() {
                 var tick by remember { mutableStateOf(0) }
                 var localModels by remember { mutableStateOf(listOf<String>()) }
                 var attempt by remember { mutableStateOf(0) }
-                var install by remember { mutableStateOf<InstallState?>(null) }
 
                 LaunchedEffect(attempt) {
                     val ready = withContext(Dispatchers.IO) { chooseModel(prefs.getString("model", null)) }
@@ -193,23 +201,53 @@ class MainActivity : ComponentActivity() {
                         install = null
                         controller.start(modelDir, ready)
                     } else {
-                        /* No model on the phone: fetch it once, from the publisher, and keep it.
-                           The screen shows the bytes as they land, so nothing is silent. */
-                        install = InstallState(0, ModelDownloader.BYTES, null)
-                        val failure = withContext(Dispatchers.IO) {
-                            downloader.download { done, total ->
-                                runOnUiThread { install = InstallState(done, total, null) }
+                        /* First run: the model is inside the APK. Copy it out, so the phone answers
+                           with no network and nobody is asked to download anything. */
+                        install = InstallState(0, ModelDownloader.BYTES, null, copying = true)
+                        val copied = withContext(Dispatchers.IO) {
+                            downloader.installFromAssets(assets) { done ->
+                                runOnUiThread {
+                                    install = InstallState(done, ModelDownloader.BYTES, null, copying = true)
+                                }
                             }
                         }
-                        if (failure == null) {
+                        if (copied != null) {
                             install = null
-                            prefs.edit().putString("model", ModelDownloader.NAME).apply()
-                            chosenModel = ModelDownloader.NAME
-                            controller.start(modelDir, ModelDownloader.NAME)
+                            prefs.edit().putString("model", copied.name).apply()
+                            chosenModel = copied.name
+                            controller.start(modelDir, copied.name)
                         } else {
-                            install = install?.copy(error = failure)
-                            DiagLog.error("model", "download failed: $failure")
+                            /* A build that shipped without the asset: the download is the last
+                               resort, and it waits for a yes, because it is half a gigabyte. */
+                            install = InstallState(
+                                0, ModelDownloader.BYTES,
+                                "الموديل مش جوّه النسخة دي. تنزيله ٤٩١ ميجا من النت.",
+                                copying = false, canDownload = true,
+                            )
                         }
+                    }
+                }
+
+                /* The yes from the screen above. Nothing moves until it is given. */
+                LaunchedEffect(downloadRequested) {
+                    if (!downloadRequested) return@LaunchedEffect
+                    install = InstallState(0, ModelDownloader.BYTES, null, copying = false)
+                    val failure = withContext(Dispatchers.IO) {
+                        downloader.download { done, total ->
+                            runOnUiThread { install = InstallState(done, total, null, copying = false) }
+                        }
+                    }
+                    if (failure == null) {
+                        install = null
+                        prefs.edit().putString("model", ModelDownloader.NAME).apply()
+                        chosenModel = ModelDownloader.NAME
+                        controller.start(modelDir, ModelDownloader.NAME)
+                    } else {
+                        install = InstallState(
+                            0, ModelDownloader.BYTES, failure,
+                            copying = false, canDownload = true,
+                        )
+                        DiagLog.error("model", "download failed: $failure")
                     }
                 }
                 LaunchedEffect(Unit) {
@@ -287,10 +325,11 @@ class MainActivity : ComponentActivity() {
                         done = waiting.done,
                         total = waiting.total,
                         error = waiting.error,
-                        onRetry = {
-                            install = null
-                            attempt++
-                        },
+                        copying = waiting.copying,
+                        canDownload = waiting.canDownload,
+                        onRetry = { downloadRequested = true },
+                        onPickFile = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
+                        onOpenSettings = { openAppSettings() },
                     )
                 } else {
                 NovaShell(current = destination, onPick = { destination = it }) { screen ->
@@ -473,6 +512,15 @@ class MainActivity : ComponentActivity() {
      * into the app's own storage is picked instead, largest first, so swapping in a bigger model needs
      * no rebuild and no screen. A remembered choice wins over both.
      */
+    /** The way out of a failed install: the phone's own settings for this app. */
+    private fun openAppSettings() {
+        runCatching {
+            startActivity(
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+            )
+        }
+    }
+
     private fun chooseModel(saved: String?): String? {
         val files = modelDir.listFiles()?.filter { it.isFile && it.name.endsWith(".gguf", true) }.orEmpty()
         files.find { it.name == saved }?.let { return it.name }
