@@ -2,15 +2,15 @@
 
 - APK: app-release.apk
 - size: 98177340 bytes
-- sha256: 470773d6fb37c0ebe2c86c5d007dfb6cfb62949bce6fc901d7f78c71276b29c5
-- versionCode: 1104110429
-- run: 429
-- commit: 7e1990f3e78c699cc14f124b04996644afd86479
-- draft: build-429
+- sha256: e5db07bfdf26df2af5d82fa1beea2349f7610ee13450f707e54551319524f6d8
+- versionCode: 1104110430
+- run: 430
+- commit: f779dac81b981f6fb726b07c620d660baf810656
+- draft: build-430
 
 #### package
 ```text
-package: name='com.builder.htmlapp.nova2' versionCode='1104110429' versionName='2.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+package: name='com.builder.htmlapp.nova2' versionCode='1104110430' versionName='2.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
 ```
 #### files in the APK
 ```text
@@ -83,4 +83,4 @@ PASS identity         one identity source, and the prompt is built from it
 PASS gate-only        the gate is the only place a tool runs
 
 PASS the network, the keys and the identity hold
-https://github.com/fathy8111995555/nova-factory/releases/tag/build-429
+https://github.com/fathy8111995555/nova-factory/releases/tag/build-430
