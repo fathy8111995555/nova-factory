@@ -79,6 +79,8 @@ android {
 dependencies {
     implementation(project(":ui"))
     implementation(project(":core"))
+    /* The action gate and the tool loop: the app shows the approval the gate asks for. */
+    implementation(project(":agent"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)

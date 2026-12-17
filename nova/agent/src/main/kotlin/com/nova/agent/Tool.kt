@@ -10,7 +10,10 @@ enum class Risk {
     /** Writing a file: allowed only after the person says yes. */
     NEEDS_OK,
 
-    /** Money, sending, deleting for good. Refused in code, never asked about. */
+    /** Deleting, sending, buying: it stops in review until the person confirms with their own hand. */
+    REVIEW,
+
+    /** No path at all: refused in code, never asked about, never run. */
     REFUSED,
 }
 

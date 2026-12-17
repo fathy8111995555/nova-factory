@@ -248,14 +248,26 @@ class ChatController(
         return true
     }
 
-    /** One blocking model call for the loop: the engine's events, collected into the whole reply. */
-    internal fun askOnce(prompt: String): String {
+    /**
+     * One blocking model call for the loop: the engine's events, collected into the whole reply.
+     *
+     * [onBlock] runs the moment a fenced block closes, before the rest of the reply exists, so a
+     * safe action can start while the model is still writing instead of after it stops.
+     */
+    internal fun askOnce(prompt: String, onBlock: (com.nova.agent.Parsed, Long) -> Unit = { _, _ -> }): String {
         val out = StringBuilder()
         val done = java.util.concurrent.CountDownLatch(1)
         var failure: String? = null
+        val stream = com.nova.agent.StreamingParse()
+        val started = System.currentTimeMillis()
         engine.generate(GenerateRequest(prompt, PromptBudget.REPLY_TOKENS)) { event ->
             when (event) {
-                is TokenEvent.Delta -> out.append(event.text)
+                is TokenEvent.Delta -> {
+                    out.append(event.text)
+                    if (!stream.done()) {
+                        stream.feed(event.text)?.let { parsed -> onBlock(parsed, System.currentTimeMillis() - started) }
+                    }
+                }
                 is TokenEvent.Done -> {
                     if (out.isEmpty()) out.append(event.text)
                     done.countDown()

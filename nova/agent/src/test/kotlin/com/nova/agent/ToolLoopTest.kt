@@ -26,7 +26,7 @@ class ToolLoopTest {
             budget = budget(),
             ask = { index++; replies.getOrElse(index - 1) { "```done\n{\"summary\": \"خلصت\"}\n```" } },
             maxTurns = maxTurns,
-            allowWrites = allowWrites,
+            gate = Gate({ if (allowWrites) Answer.YES else Answer.NO }),
             onEvent = { events.add(it); onEvent(it) },
         )
         return toolLoop.run("اقرا الملف") to events
@@ -81,7 +81,7 @@ class ToolLoopTest {
                 "```tool\n{\"tool\": \"write_file\", \"args\": {\"path\": \"a.txt\", \"content\": \"مرحبا\"}}\n```",
                 "```done\n{\"summary\": \"كتبت الملف\"}\n```",
             ),
-            allowWrites = true,
+            gate = Gate({ Answer.YES }),
         )
         assertTrue(result.ok)
         assertEquals("مرحبا", root.resolve("a.txt").readText())

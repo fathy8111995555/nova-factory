@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             NovaTheme {
+                pendingApproval.value?.let { waiting -> ApprovalDialog(waiting, ::answerApproval) }
                 /* Both permissions are asked for when they are used, never at first open. */
                 val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                     accessState.send(
@@ -545,10 +546,37 @@ class MainActivity : ComponentActivity() {
                 countTokens = { text -> router.countTokens(text) ?: com.nova.engine.PromptBudget.ceiling(text) },
                 room = 3072,
             ),
-            ask = { prompt -> controller.askOnce(prompt) },
-            allowWrites = false,
+            ask = { prompt ->
+                controller.askOnce(prompt) { parsed, ms ->
+                    /* The block is readable this early: the number goes in the log so the claim can
+                       be checked instead of believed. */
+                    DiagLog.add("agent", "first block ${parsed::class.simpleName} after ${ms}ms")
+                }
+            },
+            /* Nothing that changes the phone runs without this answer. The gate asks here, the
+               screen shows the line, and a person taps yes; no answer in two minutes is a no. */
+            gate = com.nova.agent.Gate({ approval -> askApproval(approval) }),
         )
         DiagLog.add("agent", "loop on, tools=${workspace.tools.size}")
+    }
+
+    /** The action waiting for an answer, drawn over the chat while it waits. */
+    private val pendingApproval = mutableStateOf<com.nova.agent.Approval?>(null)
+    private val approvalAnswer = java.util.concurrent.ArrayBlockingQueue<com.nova.agent.Answer>(1)
+
+    private fun askApproval(approval: com.nova.agent.Approval): com.nova.agent.Answer {
+        approvalAnswer.clear()
+        runOnUiThread { pendingApproval.value = approval }
+        DiagLog.add("agent", "approval asked: ${approval.tool}")
+        val answer = approvalAnswer.poll(120, java.util.concurrent.TimeUnit.SECONDS)
+            ?: com.nova.agent.Answer.NO
+        runOnUiThread { pendingApproval.value = null }
+        DiagLog.add("agent", "approval ${approval.tool}: $answer")
+        return answer
+    }
+
+    private fun answerApproval(answer: com.nova.agent.Answer) {
+        approvalAnswer.offer(answer)
     }
 
     private fun applyBooks(on: Boolean) {

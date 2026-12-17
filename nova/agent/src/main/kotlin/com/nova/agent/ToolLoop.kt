@@ -25,7 +25,9 @@ class ToolLoop(
     private val ask: (String) -> String,
     private val guard: Guard = Guard(),
     private val maxTurns: Int = 6,
-    private val allowWrites: Boolean = false,
+    /* The one place an action happens. Without an approval path the gate answers no, so a write is
+       refused instead of quietly running. */
+    private val gate: Gate = Gate({ Answer.NO }),
     private val onEvent: (LoopEvent) -> Unit = {},
 ) {
     private val byName = tools.associateBy { it.spec.name }
@@ -76,13 +78,14 @@ class ToolLoop(
                         onEvent(LoopEvent.Stopped(reason))
                         return LoopResult(false, "", turn, reason)
                     }
-                    if (tool.spec.risk == Risk.NEEDS_OK && !allowWrites) {
-                        val reason = "محتاج موافقة قبل ${tool.spec.name}."
+                    guard.check(parsed.name, parsed.args)?.let { return stop(it, turn) }
+                    val outcome = gate.run(tool, parsed.args)
+                    if (outcome.refused) {
+                        val reason = outcome.result.output
                         onEvent(LoopEvent.Stopped(reason))
                         return LoopResult(false, "", turn, reason)
                     }
-                    guard.check(parsed.name, parsed.args)?.let { return stop(it, turn) }
-                    val result = tool.run(parsed.args)
+                    val result = outcome.result
                     onEvent(LoopEvent.ToolRan(turn, parsed.name, result.ok, result.output))
                     observations.add(
                         if (result.ok) "نتيجة أداة: ${parsed.name}\n${result.output}" else "خطأ من ${parsed.name}: ${result.output}",
