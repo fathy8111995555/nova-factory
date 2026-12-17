@@ -107,9 +107,19 @@ jobs:
       - name: Gates - generated files, plan, tests, layout, lint
         run: |
           set -euo pipefail
-          gradle -p nova index plan checkPlan checkBatch \
+          # A red gate has to be readable by someone who cannot open an authenticated log, so the
+          # failure itself goes into the step summary instead of only into the log stream.
+          if ! gradle -p nova index plan checkPlan checkBatch \
             :core:test :engine:test :ui:testDebugUnitTest checkDeps checkNoErrorFields \
-            :ui:lintRelease :app:lintRelease
+            :ui:lintRelease :app:lintRelease > /tmp/gates.log 2>&1; then
+            echo "#### the gates failed" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -150 /tmp/gates.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -150 /tmp/gates.log
+            exit 1
+          fi
+          tail -8 /tmp/gates.log
           # A unit-test task with no sources still reports success, which is a dead gate. Every module
           # that has tests proves it ran them and none of them failed, and the budget class proves its
           # own count, because that is the one that carries the fix.
@@ -384,7 +394,9 @@ jobs:
   # model and qemu, and while it sat inside the build job a failure there stopped the APK from being
   # built at all. Now it reports on the same commit and the APK ships whatever it says.
   qemu:
-    runs-on: ubuntu-latest
+    # Pinned on purpose: qemu-user-static is a package on 22.04 and has no installation candidate on
+    # the 24.04 image, and the gate must not depend on a download from a third-party host.
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
