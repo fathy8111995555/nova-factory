@@ -11,6 +11,8 @@ import java.nio.file.Files
 import org.junit.Assert.*
 import org.junit.Test
 
+/* The budget tests below measure the prompt the model actually receives, including the identity
+   block, so a change to Identity shows up here as a test failure rather than on the phone. */
 class ChatControllerTest {
     private class Engine(private val loadResult: LoadResult = LoadResult.Loaded("test.gguf", "fake")) : InferenceEngine {
         val prompts = mutableListOf<String>()
