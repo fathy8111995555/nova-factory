@@ -16,7 +16,9 @@ on:
 # One run per branch: a new push cancels the superseded run instead of queueing behind it.
 concurrency:
   group: nova-${{ github.ref }}
-  cancel-in-progress: true
+  # A push must not kill the build already running: today went to builds cancelled mid-assemble by
+  # the next small commit. A new run waits its turn instead.
+  cancel-in-progress: false
 
 permissions:
   contents: write
