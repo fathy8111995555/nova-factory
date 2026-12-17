@@ -61,7 +61,7 @@ data class InstallState(
     val done: Long,
     val total: Long,
     val error: String?,
-    val copying: Boolean = true,
+    val ask: Boolean = false,
     val canDownload: Boolean = false,
 )
 
@@ -201,40 +201,22 @@ class MainActivity : ComponentActivity() {
                         install = null
                         controller.start(modelDir, ready)
                     } else {
-                        /* First run: the model is inside the APK. Copy it out, so the phone answers
-                           with no network and nobody is asked to download anything. */
-                        install = InstallState(0, ModelDownloader.BYTES, null, copying = true)
-                        val copied = withContext(Dispatchers.IO) {
-                            downloader.installFromAssets(assets) { done ->
-                                runOnUiThread {
-                                    install = InstallState(done, ModelDownloader.BYTES, null, copying = true)
-                                }
-                            }
-                        }
-                        if (copied != null) {
-                            install = null
-                            prefs.edit().putString("model", copied.name).apply()
-                            chosenModel = copied.name
-                            controller.start(modelDir, copied.name)
-                        } else {
-                            /* A build that shipped without the asset: the download is the last
-                               resort, and it waits for a yes, because it is half a gigabyte. */
-                            install = InstallState(
-                                0, ModelDownloader.BYTES,
-                                "الموديل مش جوّه النسخة دي. تنزيله ٤٩١ ميجا من النت.",
-                                copying = false, canDownload = true,
-                            )
-                        }
+                        /* First run: the APK carries no model. It is downloaded once, and the screen
+                           says how big it is before a single byte moves. */
+                        install = InstallState(
+                            0, ModelDownloader.BYTES, null,
+                            ask = true, canDownload = true,
+                        )
                     }
                 }
 
                 /* The yes from the screen above. Nothing moves until it is given. */
                 LaunchedEffect(downloadRequested) {
                     if (!downloadRequested) return@LaunchedEffect
-                    install = InstallState(0, ModelDownloader.BYTES, null, copying = false)
+                    install = InstallState(0, ModelDownloader.BYTES, null)
                     val failure = withContext(Dispatchers.IO) {
                         downloader.download { done, total ->
-                            runOnUiThread { install = InstallState(done, total, null, copying = false) }
+                            runOnUiThread { install = InstallState(done, total, null) }
                         }
                     }
                     if (failure == null) {
@@ -245,7 +227,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         install = InstallState(
                             0, ModelDownloader.BYTES, failure,
-                            copying = false, canDownload = true,
+                            canDownload = true,
                         )
                         DiagLog.error("model", "download failed: $failure")
                     }
@@ -325,7 +307,7 @@ class MainActivity : ComponentActivity() {
                         done = waiting.done,
                         total = waiting.total,
                         error = waiting.error,
-                        copying = waiting.copying,
+                        ask = waiting.ask,
                         canDownload = waiting.canDownload,
                         onRetry = { downloadRequested = true },
                         onPickFile = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
