@@ -336,7 +336,14 @@ jobs:
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           TAG="build-${GITHUB_RUN_NUMBER}"
           printf 'version: 2.1.0\nfile: %s\nsize: %s\nsha256: %s\nlicences: see the notices inside the APK\n' "$(basename "$APK")" "$SIZE" "$SHA" > notes.txt
-          gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --draft --title "$TAG" --notes-file notes.txt
+          # A tag that already exists is not a failure: put the APK on it and move on, instead of
+          # dying on "release already exists" and leaving the delivery without a link.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "draft $TAG already exists, replacing its asset"
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --draft --title "$TAG" --notes-file notes.txt
+          fi
           echo "draft $TAG created" >> "$GITHUB_STEP_SUMMARY"
           echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> /tmp/nova-evidence.txt
 
@@ -368,4 +375,21 @@ jobs:
           cp /tmp/nova-evidence.txt evidence/latest-nova-build.txt
           git add evidence
           git commit -q -m "evidence: nova-build $GITHUB_RUN_NUMBER" || exit 0
-          git push -f -q origin evidence
+          # Never force-push the evidence branch: a force-push from one run erases what another run
+          # wrote. Fetch, rebase keeping this run's files, and push; a rejected push is retried.
+          for i in 1 2 3; do
+            git fetch -q origin evidence 2>/dev/null || true
+            if git rev-parse --verify -q origin/evidence > /dev/null; then
+              git rebase -q -X ours origin/evidence > /dev/null 2>&1 || git rebase --abort > /dev/null 2>&1 || true
+            fi
+            if git push -q origin evidence; then echo "evidence pushed on try $i"; break; fi
+            echo "evidence push rejected on try $i, retrying"
+            sleep 5
+          done
+          git fetch -q origin evidence || true
+          if git show origin/evidence:"evidence/nova-build-$GITHUB_RUN_NUMBER.txt" > /dev/null 2>&1; then
+            echo "evidence for this run is on the branch"
+          else
+            echo "::error::the evidence for this run did not reach the evidence branch"
+            exit 1
+          fi
