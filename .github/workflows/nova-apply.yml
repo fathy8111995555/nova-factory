@@ -21,6 +21,10 @@ jobs:
         with:
           fetch-depth: 0
       - name: Unpack the request over the tree and commit it
+        env:
+          # gh needs this to call the API; without it the dispatch below silently did nothing and
+          # the commit that carried the code was never built.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           test -f nova-apply-request.tgz
