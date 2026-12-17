@@ -1,4 +1,4 @@
-### nova-emulator run 60
+### nova-emulator run 63
 
 - gradle exit: 1
 - the XML results carry a failure: 1
@@ -6,7 +6,7 @@
 - no reply line in any source: 0
 - a result file was written: yes
 - testcases recorded: 11
-- commit: e69e0562e3d5f540a8fde29f612be6ad9a53c35e
+- commit: 121aefd8eaed8b9404ee6cc3d7e0fcf9dfaf44ef
 
 #### the test's own notes
 ```text
@@ -14,88 +14,92 @@ no notes file
 ```
 #### logcat: the engine and the test
 ```text
---------- beginning of main
 --------- beginning of kernel
+--------- beginning of main
 --------- beginning of system
-12-17 23:27:48.723  2343  2363 I NovaMic : frames=41 samples=13120 peak=8 rms=4.572827053191658E-5
-12-17 23:28:05.807  2343  2363 I NovaInference: NAWAH|model=nawah-asr-60m-int8 clips=3 source=synthesised-tinyvoca
-12-17 23:28:06.369  2343  2363 I NovaInference: NAWAH|tts-01 threw: length=5; index=1025
-12-17 23:28:06.376  2343  2363 I NovaInference: NAWAH|tts-01 kept=3.1/3.1s ms=561 no words wer=100.0%
-12-17 23:28:06.376  2343  2363 I NovaInference: NAWAH|  hyp: 
-12-17 23:28:06.376  2343  2363 I NovaInference: NAWAH|  ref: أنا رايح المكتبة بعد الشغل عشان أراجع الورق
-12-17 23:28:06.483  2343  2363 I NovaInference: NAWAH|tts-03 threw: length=5; index=1025
-12-17 23:28:06.484  2343  2363 I NovaInference: NAWAH|tts-03 kept=2.6/2.6s ms=106 no words wer=100.0%
-12-17 23:28:06.484  2343  2363 I NovaInference: NAWAH|  hyp: 
-12-17 23:28:06.484  2343  2363 I NovaInference: NAWAH|  ref: المشروع محتاج وقت أكتر من اللي اتوقعناه
-12-17 23:28:06.605  2343  2363 I NovaInference: NAWAH|tts-04 threw: length=5; index=1025
-12-17 23:28:06.606  2343  2363 I NovaInference: NAWAH|tts-04 kept=2.9/2.9s ms=120 no words wer=100.0%
-12-17 23:28:06.606  2343  2363 I NovaInference: NAWAH|  hyp: 
-12-17 23:28:06.606  2343  2363 I NovaInference: NAWAH|  ref: الأرقام دي محتاجة مراجعة قبل ما نبعتها
-12-17 23:28:06.607  2343  2363 I NovaInference: NAWAH|---- summary ----
-12-17 23:28:06.607  2343  2363 I NovaInference: NAWAH|clips=3 source=synthesised-tinyvoca audio_seconds=8.6
-12-17 23:28:06.607  2343  2363 I NovaInference: NAWAH|decode_seconds=0.79 rtf=0.092
-12-17 23:28:06.607  2343  2363 I NovaInference: NAWAH|clips_with_words=0 cut_by_turn_rule=0 threw=3
-12-17 23:28:06.607  2343  2363 I NovaInference: NAWAH|words=22 wer=100.0%
-12-17 23:28:06.607  2343  2363 I NovaInference: NAWAH|peak_rss_mb=415 (was 341) sdk=30 abi=x86_64,x86
-12-17 23:28:19.475  2343  2363 I NovaInference: start, models dir /data/user/0/com.builder.htmlapp.nova2/files/models
-12-17 23:28:22.024  2343  2363 I NovaInference: model ready bytes=491400032
-12-17 23:28:23.035  2343  2363 I NOVA_LLAMA: model loaded n_ctx=4096 threads=4
-12-17 23:28:23.036  2343  2363 I NovaInference: load status=Ready(model=nova-model.gguf, engine=llama.cpp) ready=true
-12-17 23:28:23.041  2343  2363 I NovaInference: asked; prompt_tokens=76 max_tokens=512 context=4096
-12-17 23:28:23.542  2343  2363 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
-12-17 23:28:38.547  2343  2363 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
-12-17 23:28:53.553  2343  2363 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
-12-17 23:29:08.559  2343  2363 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
-12-17 23:29:23.564  2343  2363 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
-12-17 23:29:38.569  2343  2363 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
-12-17 23:29:51.049  2343  2510 I NOVA_LLAMA: generated 80 bytes from 76 prompt tokens (ctx=4096, max_tokens=512)
-12-17 23:29:52.074  2343  2363 I NovaInference: after wait status=Ready(model=nova-model.gguf, engine=llama.cpp) msgs=2 answerLen=43
-12-17 23:29:52.075  2343  2363 I NovaInference: diag model: loading picked.gguf (7 bytes)
-12-17 23:29:52.075  2343  2363 I NovaInference: diag engine: loaded picked.gguf
-12-17 23:29:52.075  2343  2363 I NovaInference: diag ask: قولي حاجة · 313 tokens, max 512, room 3456
-12-17 23:29:52.076  2343  2363 I NovaInference: diag reply: 20 chars in 20 ms
-12-17 23:29:52.076  2343  2363 I NovaInference: diag model: loading picked.gguf (7 bytes)
-12-17 23:29:52.076  2343  2363 I NovaInference: diag engine: loaded picked.gguf
-12-17 23:29:52.076  2343  2363 I NovaInference: diag model: download start, 15356251 of 491400032 bytes already on disk
-12-17 23:29:52.076  2343  2363 I NovaInference: diag model: attempt 1 of 3
-12-17 23:29:52.077  2343  2363 I NovaInference: diag model: downloaded 17468819 of 491400032
-12-17 23:29:52.077  2343  2363 I NovaInference: diag model: downloaded 34251411 of 491400032
-12-17 23:29:52.077  2343  2363 I NovaInference: diag model: downloaded 51028627 of 491400032
-12-17 23:29:52.078  2343  2363 I NovaInference: diag model: downloaded 67805843 of 491400032
-12-17 23:29:52.078  2343  2363 I NovaInference: diag model: downloaded 84583059 of 491400032
-12-17 23:29:52.079  2343  2363 I NovaInference: diag model: downloaded 101360275 of 491400032
-12-17 23:29:52.079  2343  2363 I NovaInference: diag model: downloaded 118137491 of 491400032
-12-17 23:29:52.080  2343  2363 I NovaInference: diag model: downloaded 134914707 of 491400032
-12-17 23:29:52.080  2343  2363 I NovaInference: diag model: downloaded 151691923 of 491400032
-12-17 23:29:52.080  2343  2363 I NovaInference: diag model: downloaded 168469139 of 491400032
-12-17 23:29:52.080  2343  2363 I NovaInference: diag model: downloaded 185246355 of 491400032
-12-17 23:29:52.080  2343  2363 I NovaInference: diag model: downloaded 202023571 of 491400032
-12-17 23:29:52.081  2343  2363 I NovaInference: diag model: downloaded 218800787 of 491400032
-12-17 23:29:52.081  2343  2363 I NovaInference: diag model: downloaded 235578003 of 491400032
-12-17 23:29:52.081  2343  2363 I NovaInference: diag model: downloaded 252355219 of 491400032
-12-17 23:29:52.081  2343  2363 I NovaInference: diag model: downloaded 269132435 of 491400032
-12-17 23:29:52.082  2343  2363 I NovaInference: diag model: downloaded 285909651 of 491400032
-12-17 23:29:52.082  2343  2363 I NovaInference: diag model: downloaded 302686867 of 491400032
-12-17 23:29:52.082  2343  2363 I NovaInference: diag model: downloaded 319464083 of 491400032
-12-17 23:29:52.082  2343  2363 I NovaInference: diag model: downloaded 336241299 of 491400032
-12-17 23:29:52.083  2343  2363 I NovaInference: diag model: downloaded 353018515 of 491400032
-12-17 23:29:52.083  2343  2363 I NovaInference: diag model: downloaded 369795731 of 491400032
-12-17 23:29:52.083  2343  2363 I NovaInference: diag model: downloaded 386572947 of 491400032
-12-17 23:29:52.083  2343  2363 I NovaInference: diag model: downloaded 403350163 of 491400032
-12-17 23:29:52.084  2343  2363 I NovaInference: diag model: downloaded 420127379 of 491400032
-12-17 23:29:52.084  2343  2363 I NovaInference: diag model: downloaded 436904595 of 491400032
-12-17 23:29:52.084  2343  2363 I NovaInference: diag model: downloaded 453681811 of 491400032
-12-17 23:29:52.084  2343  2363 I NovaInference: diag model: downloaded 470459027 of 491400032
-12-17 23:29:52.084  2343  2363 I NovaInference: diag model: downloaded 487236243 of 491400032
-12-17 23:29:52.085  2343  2363 I NovaInference: diag model: installed 491400032 bytes, sha256 ok
-12-17 23:29:52.085  2343  2363 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
-12-17 23:29:52.085  2343  2363 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
-12-17 23:29:52.085  2343  2363 I NovaInference: diag corpus: books=0 passages=0
-12-17 23:29:52.086  2343  2363 I NovaInference: diag model: loading nova-model.gguf (491400032 bytes)
-12-17 23:29:52.088  2343  2363 I NovaInference: diag engine: loaded nova-model.gguf
-12-17 23:29:52.088  2343  2363 I NovaInference: diag ask: اكتب جملة واحدة قصيرة عن البحر. · 76 tokens, max 512, room 3456
-12-17 23:29:52.088  2343  2363 I NovaInference: diag reply: 43 chars in 88006 ms
-12-17 23:29:52.089  2343  2363 I NovaInference: REPLY: البحر يحمل السعادة والسلام والأمان للبشرات.
+12-17 23:36:41.998  2410  2430 I NovaMic : frames=41 samples=13120 peak=8 rms=4.571196825603932E-5
+12-17 23:36:55.521  2410  2430 I NovaInference: NAWAH|model=nawah-asr-60m-int8 clips=3 source=synthesised-tinyvoca
+12-17 23:36:55.878  2410  2430 I NovaInference: NAWAH|tts-01 threw: length=5; index=1025
+12-17 23:36:55.885  2410  2430 I NovaInference: NAWAH|tts-01 kept=3.1/3.1s ms=356 no words wer=100.0%
+12-17 23:36:55.885  2410  2430 I NovaInference: NAWAH|  hyp: 
+12-17 23:36:55.885  2410  2430 I NovaInference: NAWAH|  ref: أنا رايح المكتبة بعد الشغل عشان أراجع الورق
+12-17 23:36:55.969  2410  2430 I NovaInference: NAWAH|tts-03 threw: length=5; index=1025
+12-17 23:36:55.970  2410  2430 I NovaInference: NAWAH|tts-03 kept=2.6/2.6s ms=84 no words wer=100.0%
+12-17 23:36:55.970  2410  2430 I NovaInference: NAWAH|  hyp: 
+12-17 23:36:55.970  2410  2430 I NovaInference: NAWAH|  ref: المشروع محتاج وقت أكتر من اللي اتوقعناه
+12-17 23:36:56.045  2410  2430 I NovaInference: NAWAH|tts-04 threw: length=5; index=1025
+12-17 23:36:56.046  2410  2430 I NovaInference: NAWAH|tts-04 kept=2.9/2.9s ms=76 no words wer=100.0%
+12-17 23:36:56.046  2410  2430 I NovaInference: NAWAH|  hyp: 
+12-17 23:36:56.046  2410  2430 I NovaInference: NAWAH|  ref: الأرقام دي محتاجة مراجعة قبل ما نبعتها
+12-17 23:36:56.047  2410  2430 I NovaInference: NAWAH|---- summary ----
+12-17 23:36:56.047  2410  2430 I NovaInference: NAWAH|clips=3 source=synthesised-tinyvoca audio_seconds=8.6
+12-17 23:36:56.047  2410  2430 I NovaInference: NAWAH|decode_seconds=0.52 rtf=0.060
+12-17 23:36:56.047  2410  2430 I NovaInference: NAWAH|clips_with_words=0 cut_by_turn_rule=0 threw=3
+12-17 23:36:56.047  2410  2430 I NovaInference: NAWAH|words=22 wer=100.0%
+12-17 23:36:56.047  2410  2430 I NovaInference: NAWAH|peak_rss_mb=413 (was 340) sdk=30 abi=x86_64,x86
+12-17 23:37:08.503  2410  2430 I NovaInference: start, models dir /data/user/0/com.builder.htmlapp.nova2/files/models
+12-17 23:37:10.517  2410  2430 I NovaInference: model ready bytes=491400032
+12-17 23:37:11.257  2410  2430 I NOVA_LLAMA: model loaded n_ctx=4096 threads=4
+12-17 23:37:11.257  2410  2430 I NovaInference: load status=Ready(model=nova-model.gguf, engine=llama.cpp) ready=true
+12-17 23:37:11.260  2410  2430 I NovaInference: asked; prompt_tokens=76 max_tokens=512 context=4096
+12-17 23:37:11.760  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:37:26.765  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:37:41.770  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:37:56.775  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:38:11.780  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:38:26.785  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:38:41.790  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:38:56.795  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:39:11.800  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:39:26.804  2410  2430 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-17 23:39:33.169  2410  2576 I NOVA_LLAMA: generated 105 bytes from 76 prompt tokens (ctx=4096, max_tokens=512)
+12-17 23:39:34.307  2410  2430 I NovaInference: after wait status=Ready(model=nova-model.gguf, engine=llama.cpp) msgs=2 answerLen=57
+12-17 23:39:34.307  2410  2430 I NovaInference: diag model: loading picked.gguf (7 bytes)
+12-17 23:39:34.308  2410  2430 I NovaInference: diag engine: loaded picked.gguf
+12-17 23:39:34.308  2410  2430 I NovaInference: diag ask: قولي حاجة · 313 tokens, max 512, room 3456
+12-17 23:39:34.308  2410  2430 I NovaInference: diag reply: 20 chars in 20 ms
+12-17 23:39:34.308  2410  2430 I NovaInference: diag model: loading picked.gguf (7 bytes)
+12-17 23:39:34.308  2410  2430 I NovaInference: diag engine: loaded picked.gguf
+12-17 23:39:34.308  2410  2430 I NovaInference: diag model: download start, 15356251 of 491400032 bytes already on disk
+12-17 23:39:34.309  2410  2430 I NovaInference: diag model: attempt 1 of 3
+12-17 23:39:34.309  2410  2430 I NovaInference: diag model: downloaded 17464535 of 491400032
+12-17 23:39:34.309  2410  2430 I NovaInference: diag model: downloaded 34241751 of 491400032
+12-17 23:39:34.310  2410  2430 I NovaInference: diag model: downloaded 51018967 of 491400032
+12-17 23:39:34.310  2410  2430 I NovaInference: diag model: downloaded 67796183 of 491400032
+12-17 23:39:34.310  2410  2430 I NovaInference: diag model: downloaded 84573399 of 491400032
+12-17 23:39:34.310  2410  2430 I NovaInference: diag model: downloaded 101350615 of 491400032
+12-17 23:39:34.310  2410  2430 I NovaInference: diag model: downloaded 118127831 of 491400032
+12-17 23:39:34.311  2410  2430 I NovaInference: diag model: downloaded 134905047 of 491400032
+12-17 23:39:34.311  2410  2430 I NovaInference: diag model: downloaded 151682263 of 491400032
+12-17 23:39:34.311  2410  2430 I NovaInference: diag model: downloaded 168459479 of 491400032
+12-17 23:39:34.311  2410  2430 I NovaInference: diag model: downloaded 185236695 of 491400032
+12-17 23:39:34.311  2410  2430 I NovaInference: diag model: downloaded 202013911 of 491400032
+12-17 23:39:34.312  2410  2430 I NovaInference: diag model: downloaded 218791127 of 491400032
+12-17 23:39:34.312  2410  2430 I NovaInference: diag model: downloaded 235568343 of 491400032
+12-17 23:39:34.312  2410  2430 I NovaInference: diag model: downloaded 252345559 of 491400032
+12-17 23:39:34.312  2410  2430 I NovaInference: diag model: downloaded 269122775 of 491400032
+12-17 23:39:34.312  2410  2430 I NovaInference: diag model: downloaded 285899991 of 491400032
+12-17 23:39:34.312  2410  2430 I NovaInference: diag model: downloaded 302677207 of 491400032
+12-17 23:39:34.313  2410  2430 I NovaInference: diag model: downloaded 319454423 of 491400032
+12-17 23:39:34.313  2410  2430 I NovaInference: diag model: downloaded 336231639 of 491400032
+12-17 23:39:34.313  2410  2430 I NovaInference: diag model: downloaded 353008855 of 491400032
+12-17 23:39:34.313  2410  2430 I NovaInference: diag model: downloaded 369786071 of 491400032
+12-17 23:39:34.313  2410  2430 I NovaInference: diag model: downloaded 386563287 of 491400032
+12-17 23:39:34.313  2410  2430 I NovaInference: diag model: downloaded 403340503 of 491400032
+12-17 23:39:34.314  2410  2430 I NovaInference: diag model: downloaded 420117719 of 491400032
+12-17 23:39:34.314  2410  2430 I NovaInference: diag model: downloaded 436894935 of 491400032
+12-17 23:39:34.314  2410  2430 I NovaInference: diag model: downloaded 453672151 of 491400032
+12-17 23:39:34.315  2410  2430 I NovaInference: diag model: downloaded 470449367 of 491400032
+12-17 23:39:34.315  2410  2430 I NovaInference: diag model: downloaded 487226583 of 491400032
+12-17 23:39:34.315  2410  2430 I NovaInference: diag model: installed 491400032 bytes, sha256 ok
+12-17 23:39:34.315  2410  2430 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-17 23:39:34.316  2410  2430 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-17 23:39:34.316  2410  2430 I NovaInference: diag corpus: books=0 passages=0
+12-17 23:39:34.317  2410  2430 I NovaInference: diag model: loading nova-model.gguf (491400032 bytes)
+12-17 23:39:34.317  2410  2430 I NovaInference: diag engine: loaded nova-model.gguf
+12-17 23:39:34.317  2410  2430 I NovaInference: diag ask: اكتب جملة واحدة قصيرة عن البحر. · 76 tokens, max 512, room 3456
+12-17 23:39:34.317  2410  2430 I NovaInference: diag reply: 57 chars in 141910 ms
+12-17 23:39:34.317  2410  2430 I NovaInference: REPLY: البحر يمر عبر الجبال والصخر، واللؤلؤ تزداد باللون العفيف.
 ```
 #### the crash buffer
 ```text
@@ -136,6 +140,12 @@ w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kot
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:stripDebugDebugSymbols
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:generateDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
 
 > Task :app:compileDebugAndroidTestKotlin
 w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:43:29 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
@@ -144,15 +154,9 @@ w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidT
 w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/NawahHarnessTest.kt:347:9 Unused return value of 'runCatching'.
 w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/RealInferenceTest.kt:36:39 Unused return value of 'runCatching'.
 
-> Task :app:stripDebugDebugSymbols
-> Task :app:mergeDebugAndroidTestAssets
-> Task :app:compressDebugAndroidTestAssets
-> Task :app:generateDebugAndroidTestGlobalSynthetics FROM-CACHE
-> Task :app:checkDebugAndroidTestDuplicateClasses
 > Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
 > Task :app:compressDebugAndroidTestJavaRes
 > Task :app:mergeDebugAndroidTestJavaResource
-> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
 > Task :app:mergeLibDexDebugAndroidTest
 > Task :app:checkDebugAndroidTestAarMetadata
 > Task :app:mapDebugAndroidTestSourceSetPaths
@@ -164,21 +168,21 @@ w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidT
 > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
 > Task :app:validateSigningDebugAndroidTest
 > Task :app:writeDebugAndroidTestSigningConfigVersions
-> Task :app:mergeDebugAndroidTestResources
 > Task :app:mergeExtDexDebugAndroidTest
+> Task :app:mergeDebugAndroidTestResources
 > Task :app:processDebugAndroidTestResources
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
 > Task :app:dexBuilderDebugAndroidTest
 > Task :app:mergeProjectDexDebugAndroidTest
 > Task :app:packageDebugAndroidTest
 > Task :app:createDebugAndroidTestApkListingFileRedirect
-> Task :app:packageDebug
-> Task :app:createDebugApkListingFileRedirect
 
 > Task :app:connectedDebugAndroidTest
 Running tests on devices: test(AVD) - 11
 
 > Task :app:connectedDebugAndroidTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797549949225.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797550507345.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/nova-factory/nova-factory/nova/build/reports/problems/problems-report.html
 
@@ -194,6 +198,6 @@ Execution failed for task ':app:connectedDebugAndroidTest'.
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 4m 12s
-92 actionable tasks: 66 executed, 26 from cache
+BUILD FAILED in 4m 32s
+94 actionable tasks: 67 executed, 27 from cache
 ```
