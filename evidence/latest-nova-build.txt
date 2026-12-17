@@ -1,16 +1,16 @@
 ### nova build
 
 - APK: app-release.apk
-- size: 98177340 bytes
-- sha256: e5db07bfdf26df2af5d82fa1beea2349f7610ee13450f707e54551319524f6d8
-- versionCode: 1104110430
-- run: 430
-- commit: f779dac81b981f6fb726b07c620d660baf810656
-- draft: build-430
+- size: 98211609 bytes
+- sha256: d2d256ee24f800670d2c42335f031213ac4015701042f3a19607890f564af3f3
+- versionCode: 1104110431
+- run: 431
+- commit: f905b75969882742aef9934a634c4d3d2b44f0e9
+- draft: build-431
 
 #### package
 ```text
-package: name='com.builder.htmlapp.nova2' versionCode='1104110430' versionName='2.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+package: name='com.builder.htmlapp.nova2' versionCode='1104110431' versionName='2.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
 ```
 #### files in the APK
 ```text
@@ -32,6 +32,7 @@ assets/arz-data/phondata
 assets/arz-data/phonindex
 assets/arz-data/phontab
 assets/arz-data/revision
+assets/licenses/THIRD-PARTY-NOTICES.txt
 assets/licenses/TINY-VOCA-LICENSE.txt
 assets/licenses/VOICE-NOTICE.txt
 assets/sufi_corpus.db
@@ -68,7 +69,7 @@ Packaged SQLite corpus: 19 books, 20568 passages; no preview fixture titles in c
 PASS language               Kotlin only, 5 files with @Composable screens
 PASS model-not-in-apk       no model inside the package
 PASS one-model-copy         one location (files/models) and no copy out of the assets
-PASS apk-size               the package is 98177340 bytes, under 150,000,000
+PASS apk-size               the package is 98211609 bytes, under 150,000,000
 PASS nothing-deleted        the old app and the old page are still in the tree
 PASS repo-silent            no description and no topics
 PASS agent-module           four tools, an explicit completion block, and a token-measured budget
@@ -83,4 +84,4 @@ PASS identity         one identity source, and the prompt is built from it
 PASS gate-only        the gate is the only place a tool runs
 
 PASS the network, the keys and the identity hold
-https://github.com/fathy8111995555/nova-factory/releases/tag/build-430
+https://github.com/fathy8111995555/nova-factory/releases/tag/build-431
