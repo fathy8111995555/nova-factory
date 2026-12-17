@@ -449,7 +449,7 @@ jobs:
           # A red gate has to be readable by someone who cannot open an authenticated log, so the
           # failure itself goes into the step summary instead of only into the log stream.
           if ! gradle -p nova index plan checkPlan checkBatch \
-            :core:test :engine:test :agent:test :ui:testDebugUnitTest checkDeps checkNoErrorFields \
+            :core:test :engine:test :agent:test :memory:test :ui:testDebugUnitTest checkDeps checkNoErrorFields \
             :ui:lintRelease :app:lintRelease > /tmp/gates.log 2>&1; then
             echo "#### the gates failed" >> "$GITHUB_STEP_SUMMARY"
             echo '```text' >> "$GITHUB_STEP_SUMMARY"
@@ -463,7 +463,8 @@ jobs:
           # that has tests proves it ran them and none of them failed, and the budget class proves its
           # own count, because that is the one that carries the fix.
           for dir in nova/core/build/test-results/test nova/engine/build/test-results/test \
-            nova/agent/build/test-results/test nova/ui/build/test-results/testDebugUnitTest; do
+            nova/agent/build/test-results/test nova/memory/build/test-results/test \
+            nova/ui/build/test-results/testDebugUnitTest; do
             test -d "$dir" || { echo "::error::no test results at $dir"; exit 1; }
             n=$(cat "$dir"/*.xml | grep -o 'tests="[0-9]*"' | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
             f=$(cat "$dir"/*.xml | grep -o 'failures="[0-9]*"' | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
