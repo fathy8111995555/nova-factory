@@ -39,6 +39,8 @@ import com.nova.ui.books.CorpusStore
 import com.nova.ui.llamaEngine
 import com.nova.ui.model.ModelDownloader
 import com.nova.ui.providers.GeminiEngine
+import com.nova.ui.providers.OpenAiCompatibleEngine
+import com.nova.ui.providers.Provider
 import com.nova.ui.providers.ProviderMode
 import com.nova.ui.providers.RouterEngine
 import com.nova.ui.screens.AccessScreen
@@ -124,14 +126,29 @@ class MainActivity : ComponentActivity() {
 
         corpus = CorpusStore(this)
         phonemizer = ArzProcessPhonemizer(this)
-        router = RouterEngine(
-            local = llamaEngine(),
-            online = GeminiEngine(
-                keyProvider = { prefs.getString("api_key", null) },
-                modelProvider = { prefs.getString("online_model", GeminiEngine.DEFAULT_MODEL).orEmpty() },
-            ),
+        /* Every provider the settings list offers gets its own engine, and each reads its own key and
+           model from the phone's storage at call time. Nothing here is baked into the build. */
+        val engines = HashMap<Provider, com.nova.engine.InferenceEngine>()
+        engines[Provider.GEMINI] = GeminiEngine(
+            keyProvider = { prefs.getString("key_gemini", prefs.getString("api_key", null)) },
+            modelProvider = { prefs.getString("model_gemini", prefs.getString("online_model", GeminiEngine.DEFAULT_MODEL)).orEmpty() },
         )
-        router.mode = if (prefs.getString("provider", "local") == "online") ProviderMode.ONLINE else ProviderMode.LOCAL
+        Provider.online.filter { it != Provider.GEMINI }.forEach { entry ->
+            engines[entry] = OpenAiCompatibleEngine(
+                label = entry.id,
+                baseUrl = {
+                    val saved = prefs.getString("base_${entry.id}", "").orEmpty()
+                    if (saved.isNotBlank()) saved else entry.baseUrl
+                },
+                keyProvider = { prefs.getString("key_${entry.id}", null) },
+                modelProvider = {
+                    val saved = prefs.getString("model_${entry.id}", "").orEmpty()
+                    if (saved.isNotBlank()) saved else entry.defaultModel
+                },
+            )
+        }
+        router = RouterEngine(local = llamaEngine(), engines = engines)
+        router.provider = Provider.byId(prefs.getString("provider", "local"))
 
         controller = ChatController(
             engine = router,
@@ -180,8 +197,14 @@ class MainActivity : ComponentActivity() {
 
                 var destination by remember { mutableStateOf(NovaDestination.HOME) }
                 var mode by remember { mutableStateOf(router.mode) }
-                var apiKey by remember { mutableStateOf(prefs.getString("api_key", "").orEmpty()) }
-                var onlineModel by remember { mutableStateOf(prefs.getString("online_model", GeminiEngine.DEFAULT_MODEL).orEmpty()) }
+                var picked by remember { mutableStateOf(Provider.byId(prefs.getString("provider", "local"))) }
+                var apiKey by remember { mutableStateOf(prefs.getString("key_${picked.id}", "").orEmpty()) }
+                var onlineModel by remember {
+                    mutableStateOf(
+                        prefs.getString("model_${picked.id}", picked.defaultModel).orEmpty(),
+                    )
+                }
+                var baseUrl by remember { mutableStateOf(prefs.getString("base_${picked.id}", picked.baseUrl).orEmpty()) }
                 var chosenModel by remember { mutableStateOf(prefs.getString("model", null)) }
                 var voiceId by remember { mutableStateOf(prefs.getString("voice", null) ?: voices.firstOrNull()?.id) }
                 var booksOn by remember { mutableStateOf(prefs.getBoolean("books", true)) }
@@ -319,7 +342,7 @@ class MainActivity : ComponentActivity() {
                         NovaDestination.HOME -> HomeScreen(
                             headline = statusLine(controller.status),
                             modelLine = controller.modelName ?: "بيتحمّل",
-                            providerLine = if (mode == ProviderMode.LOCAL) "الموديل المحلي · llama.cpp" else "Gemini · $onlineModel",
+                            providerLine = if (picked == Provider.LOCAL) "الموديل المحلي · llama.cpp" else "${picked.label} · $onlineModel",
                             facts = facts,
                             onChat = { destination = NovaDestination.CHAT },
                             onBooks = { destination = NovaDestination.BOOKS },
@@ -387,25 +410,39 @@ class MainActivity : ComponentActivity() {
                         )
 
                         NovaDestination.SETTINGS -> SettingsScreen(
-                            mode = mode,
-                            onMode = { picked ->
-                                mode = picked
-                                prefs.edit().putString("provider", if (picked == ProviderMode.ONLINE) "online" else "local").apply()
-                                router.mode = picked
-                                DiagLog.add("settings", "provider=${picked.name}")
+                            provider = picked,
+                            onProvider = { entry ->
+                                picked = entry
+                                mode = if (entry == Provider.LOCAL) ProviderMode.LOCAL else ProviderMode.ONLINE
+                                prefs.edit().putString("provider", entry.id).apply()
+                                router.provider = entry
+                                apiKey = prefs.getString("key_${entry.id}", "").orEmpty()
+                                onlineModel = prefs.getString("model_${entry.id}", entry.defaultModel).orEmpty()
+                                baseUrl = prefs.getString("base_${entry.id}", entry.baseUrl).orEmpty()
+                                DiagLog.add("settings", "provider=${entry.id}")
                                 controller.start(modelDir, chosenModel)
+                            },
+                            hasKey = { entry ->
+                                entry == Provider.LOCAL || !prefs.getString("key_${entry.id}", "").orEmpty().isBlank()
                             },
                             apiKey = apiKey,
                             onApiKey = { apiKey = it },
                             onSaveKey = {
-                                prefs.edit().putString("api_key", apiKey.trim()).putString("online_model", onlineModel.trim()).apply()
+                                prefs.edit()
+                                    .putString("key_${picked.id}", apiKey.trim())
+                                    .putString("model_${picked.id}", onlineModel.trim())
+                                    .putString("base_${picked.id}", baseUrl.trim())
+                                    .putString("provider", picked.id)
+                                    .apply()
                                 mode = ProviderMode.ONLINE
-                                router.mode = ProviderMode.ONLINE
-                                DiagLog.add("settings", "online key saved, ${onlineModel.trim()}")
+                                router.provider = picked
+                                DiagLog.add("settings", "saved ${picked.id}, model ${onlineModel.trim()}")
                                 controller.start(modelDir, chosenModel)
                             },
                             onlineModel = onlineModel,
                             onOnlineModel = { onlineModel = it },
+                            baseUrl = baseUrl,
+                            onBaseUrl = { baseUrl = it },
                             localModels = localModels,
                             chosenModel = chosenModel,
                             onChooseModel = { name ->
@@ -435,8 +472,8 @@ class MainActivity : ComponentActivity() {
 
                         NovaDestination.DIAG -> DiagnosticsScreen(
                             model = controller.modelName ?: "مفيش موديل محمّل",
-                            engine = if (mode == ProviderMode.LOCAL) "llama.cpp (على الجهاز)" else "gemini (أونلاين)",
-                            provider = if (mode == ProviderMode.LOCAL) "محلي" else "أونلاين",
+                            engine = if (picked == Provider.LOCAL) "llama.cpp (على الجهاز)" else picked.id,
+                            provider = if (picked == Provider.LOCAL) "محلي" else picked.label,
                             ram = ram,
                             facts = facts,
                             lastError = DiagLog.lastError(),
