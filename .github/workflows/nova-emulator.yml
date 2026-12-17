@@ -23,6 +23,11 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v6
+        with:
+          # The evidence step rewrites the evidence branch and force-pushes it. On a shallow clone
+          # that push carries a truncated history and drops the files the build already wrote there,
+          # so the whole history has to be present.
+          fetch-depth: 0
 
       # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
       # no network at all. Its digest is checked here, so a changed or truncated download fails the
