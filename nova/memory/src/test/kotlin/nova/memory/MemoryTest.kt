@@ -1,3 +1,5 @@
+package nova.memory
+
 import nova.memory.*
 import java.io.File
 import org.junit.Assert.assertEquals

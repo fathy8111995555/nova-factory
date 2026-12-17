@@ -1,3 +1,5 @@
+package nova.presence
+
 import nova.presence.*
 import org.junit.Assert.assertEquals
 import org.junit.Test
