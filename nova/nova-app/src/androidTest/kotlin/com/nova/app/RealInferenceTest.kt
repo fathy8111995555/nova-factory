@@ -53,36 +53,25 @@ class RealInferenceTest {
         val models = File(context.filesDir, "models").apply { mkdirs() }
         note("start, models dir " + models.absolutePath)
 
-        /* The shipped path first: the model is inside the APK, so a fresh install needs nothing. */
-        val bundled = File(models, "nova-model.gguf")
-        if (!bundled.isFile || bundled.length() < 1_000_000L) {
-            val staged = runCatching {
-                context.assets.open("model.gguf").use { input ->
-                    bundled.outputStream().use { out -> input.copyTo(out, 1 shl 16) }
-                }
-                bundled.length()
-            }.getOrElse { -1L }
-            note("bundled copy bytes=" + staged)
-        } else {
-            note("bundled model already present bytes=" + bundled.length())
-        }
-
-        /* The CI host stages the pinned public model in the shell-owned staging directory.
-           Stream it through the instrumentation shell descriptor; do not depend on scoped storage. */
-        if (bundled.length() != com.nova.ui.model.ModelDownloader.BYTES) {
+        /* The APK carries no model: on the phone it is downloaded once. In CI the pinned model is
+           staged in the shell-owned directory, so this test streams it into the one place the app
+           keeps a model (files/models) and loads it from there, which is exactly the file a
+           finished download leaves behind. */
+        val model = File(models, com.nova.ui.model.ModelDownloader.NAME)
+        if (model.length() != com.nova.ui.model.ModelDownloader.BYTES) {
             val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
             automation.executeShellCommand("cat /data/local/tmp/nova-model.gguf").use { pfd ->
                 FileInputStream(pfd.fileDescriptor).use { input ->
-                    bundled.outputStream().use { out -> input.copyTo(out, 64 * 1024) }
+                    model.outputStream().use { out -> input.copyTo(out, 64 * 1024) }
                 }
             }
         }
 
         assertTrue(
-            "expected the pinned model after CI staging; actual bytes=${bundled.length()}",
-            bundled.isFile && bundled.length() == com.nova.ui.model.ModelDownloader.BYTES,
+            "expected the pinned model after CI staging; actual bytes=${model.length()}",
+            model.isFile && model.length() == com.nova.ui.model.ModelDownloader.BYTES,
         )
-        note("model ready bytes=" + bundled.length())
+        note("model ready bytes=" + model.length())
 
         val engine = llamaEngine()
         val controller = ChatController(engine, modelIo = { it() }, dispatch = { it() })
