@@ -72,5 +72,39 @@ class PersonalMemoryTest {
         val t = enc.copyOf(); t[t.size - 1] = (t[t.size - 1] + 1).toByte()
         assertNull(MemoryCrypto.decrypt(k, t))
     }
-}
 
+    /* Two holes the owner asked to close: a key or a long hash walked past the secret filter, and a
+       single fact longer than the prompt budget produced an empty block. */
+    @Test fun refusesKeysAndLongHashes() {
+        val m = PersonalMemory()
+        for (s in listOf(
+            "المفتاح sk-abcdef1234567890abcdef",
+            "sk-proj_ABCDEFGHIJKLMNOP1234",
+            "الهاش 0123456789abcdef0123456789abcdef",
+            "DEADBEEFDEADBEEFDEADBEEFDEADBEEF01",
+        )) {
+            assertTrue(s, m.add(Kind.PREFERENCE, s) is PersonalMemory.Add.Refused)
+        }
+        assertEquals(0, m.list().size)
+    }
+
+    @Test fun ordinaryTextWithNumbersIsStillAccepted() {
+        val m = PersonalMemory()
+        assertTrue(m.add(Kind.PREFERENCE, "بحب القهوة السادة بعد 11 الصبح") is PersonalMemory.Add.Ok)
+        assertTrue(m.add(Kind.TASK, "الطلب رقم 12345 وصل") is PersonalMemory.Add.Ok)
+        assertEquals(2, m.list().size)
+    }
+
+    @Test fun oneLongFactStillGivesABoundedBlockThatEndsOnAWholeWord() {
+        val m = PersonalMemory()
+        val words = (1..80).map { "w%03d".format(it) }
+        m.add(Kind.PREFERENCE, words.joinToString(" "))
+        val block = m.promptContext(maxChars = 400)
+        assertTrue("the block came out empty", block.isNotBlank())
+        assertTrue("the block is ${block.length} chars, over 400", block.length <= 400)
+        val tokens = block.split(Regex("\\s+")).filter { it.isNotEmpty() }
+        assertTrue("no fact text reached the block", tokens.any { it.matches(Regex("w\\d{3}")) })
+        val cut = tokens.filter { it.startsWith("w") && !it.matches(Regex("w\\d{3}")) }
+        assertTrue("a word was cut in half: $cut", cut.isEmpty())
+    }
+}
