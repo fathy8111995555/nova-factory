@@ -3,12 +3,10 @@ name: release
 # A push touching .github/release-request remains the separately approved release path.
 # The signing key is NOT in the tree: it is restored from the KEYSTORE_B64 repository secret
 # and the certificate digest is pinned in "Sign and verify", so a wrong key fails the build.
+# Disabled as a shipping path on purpose: nova/ is the one delivery, and this workflow builds the
+# old app/ tree with 29 dangerous permissions. It stays for a manual look and never runs on a push.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/release-request'
 permissions:
   contents: write
 concurrency:
