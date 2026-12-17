@@ -12,9 +12,9 @@ on:
 permissions:
   contents: write
   actions: write
-  # A push that carries a workflow file is refused without this, and the request it carries is
-  # then lost behind a bare exit 1. That is what happened on the first request that touched nova.yml.
-  workflows: write
+  # No "workflows" key: it is not a permission GitHub accepts here ("Unexpected value 'workflows'",
+  # run 50086678295), and GITHUB_TOKEN cannot push a commit that edits .github/workflows at all.
+  # So a request tarball must never carry a workflow file; those go in through the web session.
 
 jobs:
   apply:
