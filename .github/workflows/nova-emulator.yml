@@ -110,7 +110,9 @@ jobs:
             adb push /tmp/model.gguf /data/local/tmp/nova-model.gguf || exit 1
             # A failing test must not abort this script: the summary below is the only place the
             # runner's log is readable afterwards, so the run always reaches it.
-            gradle -p nova :app:connectedDebugAndroidTest > /tmp/test.log 2>&1; echo $? > /tmp/test.status
+            # The configuration cache failed to store on run 41 and killed the run before a single
+            # test started, so this gate runs without it: a cache bug must never hide the device.
+            gradle -p nova --no-configuration-cache :app:connectedDebugAndroidTest > /tmp/test.log 2>&1; echo $? > /tmp/test.status
             STATUS=$(cat /tmp/test.status)
             mkdir -p shots
             adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/shots/. shots/ || true
