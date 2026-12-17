@@ -40,14 +40,14 @@ class SpokenTurnTest {
         return ShortArray(samples) { amplitude }
     }
 
-    /** Runs every job at once: what the app's single background thread does, without the thread. */
-    private fun inline(jobs: MutableList<() -> Unit> = ArrayList()): (() -> Unit) -> Unit = { job -> jobs.add(job) }
+    /** Collects the jobs the decode would run on the app's single background thread. */
+    private fun queued(jobs: MutableList<() -> Unit> = ArrayList()): (() -> Unit) -> Unit = { job -> jobs.add(job) }
 
     @Test
     fun whatTheModelHeardIsTheLine() {
         val line = arrayOfNulls<SpokenLine>(1)
         val jobs = ArrayList<() -> Unit>()
-        val turn = SpokenTurn(FakeModel(), inline(jobs)) { line[0] = it }
+        val turn = SpokenTurn(FakeModel(), queued(jobs)) { line[0] = it }
         turn.heard(audio(1_000))
         assertEquals("the decode must wait for the worker, not run on the caller", 1, jobs.size)
         assertNull(line[0])
@@ -59,7 +59,7 @@ class SpokenTurnTest {
     fun theModelIsAskedForTheMicrophonesOwnRate() {
         val model = FakeModel()
         val jobs = ArrayList<() -> Unit>()
-        SpokenTurn(model, inline(jobs)) { }.heard(audio(500))
+        SpokenTurn(model, queued(jobs)) { }.heard(audio(500))
         jobs.single().invoke()
         assertEquals(16_000, model.askedRate)
     }
@@ -68,7 +68,7 @@ class SpokenTurnTest {
     fun aModelThatIsNotOnThePhoneSaysSoAndNeverDecodes() {
         val line = arrayOfNulls<SpokenLine>(1)
         val jobs = ArrayList<() -> Unit>()
-        SpokenTurn(null, inline(jobs)) { line[0] = it }.heard(audio(500))
+        SpokenTurn(null, queued(jobs)) { line[0] = it }.heard(audio(500))
         assertTrue(jobs.isEmpty())
         assertEquals(SpokenLine.NoModel(SpokenTurn.NOT_INSTALLED), line[0])
     }
@@ -78,7 +78,7 @@ class SpokenTurnTest {
         val model = FakeModel(ready = false)
         val line = arrayOfNulls<SpokenLine>(1)
         val jobs = ArrayList<() -> Unit>()
-        SpokenTurn(model, inline(jobs)) { line[0] = it }.heard(audio(500))
+        SpokenTurn(model, queued(jobs)) { line[0] = it }.heard(audio(500))
         assertEquals(0, model.calls)
         assertTrue(line[0] is SpokenLine.NoModel)
     }
@@ -87,7 +87,7 @@ class SpokenTurnTest {
     fun aTurnWithNoWordsIsNotShownAsWords() {
         val line = arrayOfNulls<SpokenLine>(1)
         val jobs = ArrayList<() -> Unit>()
-        SpokenTurn(FakeModel(answer = null), inline(jobs)) { line[0] = it }.heard(audio(500))
+        SpokenTurn(FakeModel(answer = null), queued(jobs)) { line[0] = it }.heard(audio(500))
         jobs.single().invoke()
         assertEquals(SpokenLine.NothingHeard, line[0])
     }
@@ -96,7 +96,7 @@ class SpokenTurnTest {
     fun aBlankTranscriptIsNothingHeard() {
         val line = arrayOfNulls<SpokenLine>(1)
         val jobs = ArrayList<() -> Unit>()
-        SpokenTurn(FakeModel(answer = Transcript("   ", 0.9)), inline(jobs)) { line[0] = it }.heard(audio(500))
+        SpokenTurn(FakeModel(answer = Transcript("   ", 0.9)), queued(jobs)) { line[0] = it }.heard(audio(500))
         jobs.single().invoke()
         assertEquals(SpokenLine.NothingHeard, line[0])
     }
@@ -105,7 +105,7 @@ class SpokenTurnTest {
     fun anEmptyTurnNeverOpensTheModel() {
         val model = FakeModel()
         val line = arrayOfNulls<SpokenLine>(1)
-        SpokenTurn(model, inline()) { line[0] = it }.heard(ShortArray(0))
+        SpokenTurn(model, queued()) { line[0] = it }.heard(ShortArray(0))
         assertEquals(0, model.calls)
         assertEquals(SpokenLine.NothingHeard, line[0])
     }
@@ -115,7 +115,7 @@ class SpokenTurnTest {
         val line = arrayOfNulls<SpokenLine>(1)
         val jobs = ArrayList<() -> Unit>()
         val logs = ArrayList<String>()
-        SpokenTurn(FakeModel(throws = true), inline(jobs), { line[0] = it }, log = { logs.add(it) })
+        SpokenTurn(FakeModel(throws = true), queued(jobs), log = { logs.add(it) }, done = { line[0] = it })
             .heard(audio(500))
         jobs.single().invoke()
         assertEquals(SpokenLine.Failed(SpokenTurn.BROKE), line[0])
@@ -127,7 +127,7 @@ class SpokenTurnTest {
         val line = arrayOfNulls<SpokenLine>(1)
         val jobs = ArrayList<() -> Unit>()
         val weak = Transcript("كلام مش واضح", 0.31)
-        SpokenTurn(FakeModel(answer = weak), inline(jobs)) { line[0] = it }.heard(audio(500))
+        SpokenTurn(FakeModel(answer = weak), queued(jobs)) { line[0] = it }.heard(audio(500))
         jobs.single().invoke()
         assertEquals(SpokenLine.Words("كلام مش واضح", unsure = true), line[0])
     }
@@ -136,7 +136,7 @@ class SpokenTurnTest {
     fun theDecodeIsWrittenDownWithItsOwnTiming() {
         val logs = ArrayList<String>()
         val jobs = ArrayList<() -> Unit>()
-        SpokenTurn(FakeModel(), inline(jobs), {}, log = { logs.add(it) }).heard(audio(1_000))
+        SpokenTurn(FakeModel(), queued(jobs), log = { logs.add(it) }, done = {}).heard(audio(1_000))
         jobs.single().invoke()
         val line = logs.last()
         assertTrue(line, line.contains("16000 samples"))
@@ -160,7 +160,7 @@ class SpokenTurnTest {
         }
         val jobs = ArrayList<() -> Unit>()
         val line = arrayOfNulls<SpokenLine>(1)
-        val speech = SpokenTurn(FakeModel(), inline(jobs)) { line[0] = it }
+        val speech = SpokenTurn(FakeModel(), queued(jobs)) { line[0] = it }
         val voice = VoiceInput(source = source, onAudio = { samples -> speech.heard(samples) })
 
         voice.start()
@@ -187,7 +187,7 @@ class SpokenTurnTest {
         }
         val jobs = ArrayList<() -> Unit>()
         val lines = ArrayList<SpokenLine>()
-        val turn = SpokenTurn(model, inline(jobs)) { lines.add(it) }
+        val turn = SpokenTurn(model, queued(jobs)) { lines.add(it) }
         turn.heard(audio(500))
         jobs[0].invoke()
         turn.heard(audio(500))

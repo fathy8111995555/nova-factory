@@ -34,9 +34,11 @@ sealed interface SpokenLine {
 class SpokenTurn(
     private val recognizer: AsrRecognizer?,
     private val work: (() -> Unit) -> Unit,
-    private val done: (SpokenLine) -> Unit,
     private val sampleRate: Int = 16_000,
     private val log: (String) -> Unit = {},
+    /* Last on purpose: a caller writes the sentence handler as a trailing lambda, and the log is
+       the one argument it normally leaves out. */
+    private val done: (SpokenLine) -> Unit,
 ) {
     /**
      * Turn the finished audio into words. A model that is not on the phone says so at once and
