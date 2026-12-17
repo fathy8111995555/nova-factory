@@ -8,6 +8,11 @@
 # Every step prints "TOUR-STEP n: ..." to the log and to the run summary, so a failure names the step
 # it died in instead of leaving a bare exit code. Screenshots land in $OUT and are uploaded as an
 # artifact; any crash or error text is quoted verbatim in the summary.
+#
+# The instrumented tests in the same run include MicCaptureTest, which records from the
+# emulator's own microphone and logs "NovaMic frames=... samples=... peak=... rms=...": that line
+# is the evidence that AudioRecord delivers whole 20 ms frames at 16 kHz, which no unit test can
+# show.
 set -uo pipefail
 
 PKG=${PKG:-com.builder.htmlapp.nova2}
