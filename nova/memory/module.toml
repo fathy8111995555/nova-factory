@@ -1,0 +1,5 @@
+name = "memory"
+owns = "ذاكرة الحقائق والحضور: مخزن مشفّر، فلتر أسرار، وقواعد الحضور"
+owner = "nova-memory"
+surface = "MemoryStore, NovaMemoryStore, FactKey, PresenceRules, PresenceTracker, PresenceLine"
+status = "ready"

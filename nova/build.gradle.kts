@@ -64,7 +64,10 @@ val allowedEdges = mapOf(
     ":ui" to setOf(":core", ":engine", ":agent"),
     ":agent" to setOf(":core", ":engine"),
     ":engine" to setOf(":core"),
-    ":core" to emptySet<String>()
+    ":core" to emptySet<String>(),
+    /* The memory is a leaf on purpose: it must not know the app or the screens. What it needs from
+       the phone (a Keystore key, a file path) arrives as an interface implemented outside. */
+    ":memory" to emptySet<String>()
 )
 
 tasks.register("checkDeps") {
