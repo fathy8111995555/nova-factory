@@ -15,6 +15,8 @@
 # show. ChatScreenTest is the one that draws all five screens and screenshots them; it stopped
 # compiling when SettingsScreen grew its key field, and that alone blocked every instrumented test
 # from running, so this run only proves something once the androidTest source set compiles.
+# MicCaptureTest asks for the microphone permission itself before it records, because a shell
+# `pm grant` left the app still refusing with "محتاج إذن الميكروفون".
 set -uo pipefail
 
 PKG=${PKG:-com.builder.htmlapp.nova2}
