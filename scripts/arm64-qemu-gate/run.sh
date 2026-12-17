@@ -11,7 +11,8 @@
 # devices, or anything the rest of the APK does. It narrows the arm64 gap to
 # "Android runtime", it does not close it. Fa's phone stays the real arm64 gate.
 #
-# Usage, from the repo root, on an x86_64 Linux host with curl + tar:
+# Wired into nova.yml as the step "The arm64 library loads and generates (qemu, arm64 Linux, not
+# Android)", and usable by hand from the repo root on an x86_64 Linux host with curl + tar:
 #   bash scripts/arm64-qemu-gate/run.sh [path/to/libnova_llama.so]
 #
 # Exit codes: 0 pass, 1 harness/setup failure, 2 dlopen/relocation failure,
