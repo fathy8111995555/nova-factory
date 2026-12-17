@@ -44,6 +44,11 @@ PY
 size_of_app() { adb shell "du -sk /data/user/0/$PKG 2>/dev/null | cut -f1"; }
 model_bytes() { adb shell "run-as $PKG ls -l files/models/nova-model.gguf 2>/dev/null | awk '{print \$5}'"; }
 
+say 0 "this tour runs on the x86_64 emulator: it proves the screens and the flow, not the arm64 code path. Fa's phone stays the Android gate for arm64-v8a."
+echo "runner uname -m: $(uname -m)" >> "$SUM"
+adb shell getprop ro.product.cpu.abi >> "$SUM" 2>/dev/null || true
+adb shell getprop ro.build.version.release >> "$SUM" 2>/dev/null || true
+
 say 1 "install and open the app"
 adb install -r nova/nova-app/build/outputs/apk/debug/*.apk || fail 1 "adb install failed"
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
