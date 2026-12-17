@@ -44,18 +44,8 @@ jobs:
           echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
           ls -l "$ASSET"
 
-      # The model ships inside the APK. A phone with no network answers on the first launch, and
-      # nobody is asked to download half a gigabyte. The digest is pinned here, so a changed or
-      # truncated download fails the build instead of shipping a model that cannot answer.
-      - name: The model that ships in the app
-        run: |
-          set -euo pipefail
-          mkdir -p nova/nova-app/src/main/assets
-          MODEL=nova/nova-app/src/main/assets/model.gguf
-          curl -fsSL "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf" -o "$MODEL"
-          test "$(stat -c%s "$MODEL")" = 491400032
-          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  $MODEL" | sha256sum -c -
-          ls -l "$MODEL"
+      # No model step on purpose. Fa's decision (17 Dec 11:43 AM): the app is about 100 MB and the
+      # model is downloaded once on the first launch, so the package carries no model at all.
 
       # The books are his own corpus, so they are not in this public repository. They sit on a draft
       # release only the owner can read, and the build fetches them with the run's own token. The
@@ -104,6 +94,23 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           bash scripts/build-llama-android.sh
           ls -l app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+
+      - name: Cache the arm64 gate tools and model
+        uses: actions/cache@v4
+        with:
+          path: /tmp/arm64-gate
+          key: arm64-gate-${{ runner.os }}-qemu7.2.0-musl11.2.1-qwen05bq4km
+
+      # The x86_64 emulator can never run the arm64 library, so this runs the same arm64 bytes in an
+      # arm64 process under qemu-user: dlopen, nativeInit, nativeGenerate, on the pinned model.
+      # It covers arm64 Linux, NOT Android: no bionic, no app sandbox, no 16 KB pages. The arm64-v8a
+      # emulator job in nova-emulator.yml is the layer that covers Android.
+      - name: The arm64 library loads and generates (qemu, arm64 Linux, not Android)
+        run: |
+          set -euo pipefail
+          echo "arm64 gate: this covers arm64 Linux under qemu-user, NOT Android (no bionic, no app sandbox, no 16 KB pages)" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash scripts/arm64-qemu-gate/run.sh app/src/main/jniLibs/arm64-v8a/libnova_llama.so | tee /tmp/nova-arm64-qemu.txt
+          grep -E '^(GATE_|DLOPEN_OK|SYMBOLS_OK|NATIVE_INIT|NATIVE_GENERATE|NATIVE_STATS|reply:)' /tmp/nova-arm64-qemu.txt >> "$GITHUB_STEP_SUMMARY" || true
 
       - uses: gradle/actions/setup-gradle@v6
         with:
@@ -214,13 +221,14 @@ jobs:
           for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/sufi_corpus.db assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
             grep -Fx "$entry" apk-files.txt
           done
-          # The model, with its size read from the package itself: the file has to be there and it
-          # has to be the pinned 491,400,032 bytes, or the first launch has nothing to copy out.
-          echo "----- the model inside the APK -----"
-          unzip -l "$APK" assets/model.gguf
-          MODEL_BYTES=$(unzip -l "$APK" assets/model.gguf | awk '$4 == "assets/model.gguf" {print $1}')
-          echo "model bytes in the APK: $MODEL_BYTES"
-          test "$MODEL_BYTES" = "491400032"
+          # The package carries no model: it is downloaded once on the phone, so a model inside the
+          # APK would be a second copy on the device. This is read from the package itself.
+          echo "----- the model must not be in the APK -----"
+          if grep -Fxq "assets/model.gguf" apk-files.txt; then
+            echo "::error::assets/model.gguf is in the APK; the model is downloaded once on the phone"
+            exit 1
+          fi
+          echo "no model in the package: the app is $(stat -c%s "$APK") bytes and the model arrives once"
           # The engine the app loads, and the symbols it calls, checked in the packaged library and
           # not in the source tree: a shim without its library is a dead app.
           echo "----- native libraries in the APK -----"
@@ -285,6 +293,24 @@ jobs:
             cat /tmp/nova-corpus-summary.txt
             echo '```'
           } | tee /tmp/nova-evidence.txt >> "$GITHUB_STEP_SUMMARY"
+
+      # Every decision Fa made has a code check in nova/scripts/check-decisions.py: a decision with
+      # no check, a check with no decision, or a decision the code contradicts fails the build.
+      - name: The decisions and the code
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=$(find nova/nova-app/build/outputs/apk/release -name '*.apk' | head -1)
+          test -f apk-files.txt || : > apk-files.txt
+          python3 nova/scripts/check-decisions.py --apk "$APK" --files-list apk-files.txt | tee /tmp/nova-decisions.txt
+          {
+            echo "### decisions"
+            echo '```text'
+            cat /tmp/nova-decisions.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/nova-decisions.txt >> /tmp/nova-evidence.txt
 
       - name: Keep the evidence when a gate fails
         if: failure()
