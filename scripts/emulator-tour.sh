@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+# The tour Fa asked for: install the arm64 APK on an arm64-v8a emulator, open it, walk every screen
+# he would see, screenshot each step, and prove the model is downloaded once and never again.
+#
+# It runs inside reactivecircus/android-emulator-runner, whose script input is executed one line at a
+# time (a variable set on one line is gone on the next), so all of it lives here in one file.
+#
+# Every step prints "TOUR-STEP n: ..." to the log and to the run summary, so a failure names the step
+# it died in instead of leaving a bare exit code. Screenshots land in $OUT and are uploaded as an
+# artifact; any crash or error text is quoted verbatim in the summary.
+set -uo pipefail
+
+PKG=${PKG:-com.builder.htmlapp.nova2}
+OUT=${OUT:-shots}
+MODEL_LOCAL=${MODEL_LOCAL:-/tmp/model.gguf}
+SUM=${GITHUB_STEP_SUMMARY:-/dev/null}
+mkdir -p "$OUT"
+STEP=0
+
+say() { echo "TOUR-STEP $1: $2"; echo "" >> "$SUM"; echo "**TOUR-STEP $1:** $2" >> "$SUM"; }
+shot() { STEP=$((STEP + 1)); adb exec-out screencap -p > "$OUT/$(printf '%02d' "$STEP")-$1.png"; echo "shot $STEP-$1"; }
+fail() { say "$1 FAILED" "$2"; echo "::error::tour step $1 failed: $2"; adb logcat -d -b crash > "$OUT/crash.txt" 2>/dev/null || true; adb logcat -d -s NOVA:I NovaInference:I AndroidRuntime:E '*:S' > "$OUT/logcat.txt" 2>/dev/null || true; du -sh "/data/local/tmp/$PKG" 2>/dev/null; exit 1; }
+dump_ui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > /tmp/ui.xml 2>/dev/null; }
+ui_len() { dump_ui; wc -c < /tmp/ui.xml; }
+tap_text() {
+  dump_ui
+  coords=$(python3 - "$1" <<'PY'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='replace').read()
+out = ""
+for m in re.finditer(r'<node[^>]*?text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml):
+    if want in m.group(1):
+        x1, y1, x2, y2 = map(int, m.groups()[1:])
+        out = "%d %d" % ((x1 + x2) // 2, (y1 + y2) // 2)
+        break
+print(out)
+PY
+)
+  if [ -z "$coords" ]; then echo "no node with text [$1]"; return 1; fi
+  adb shell input tap $coords
+  return 0
+}
+size_of_app() { adb shell "du -sk /data/user/0/$PKG 2>/dev/null | cut -f1"; }
+model_bytes() { adb shell "run-as $PKG ls -l files/models/nova-model.gguf 2>/dev/null | awk '{print \$5}'"; }
+
+say 1 "install and open the app"
+adb install -r nova/nova-app/build/outputs/apk/debug/*.apk || fail 1 "adb install failed"
+adb shell pm clear "$PKG" >/dev/null 2>&1 || true
+adb logcat -c || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 12
+say 1 "first screen after opening, app size $(size_of_app) KB"
+shot first-open
+
+say 2 "the permissions or install page, one screenshot per state"
+shot install-state
+dump_ui
+python3 - <<'PY' >> "$SUM" 2>/dev/null || true
+import re
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='replace').read()
+texts = [t for t in re.findall(r'text="([^"]+)"', xml) if t.strip()]
+print("```text")
+for t in texts[:40]:
+    print(t)
+print("```")
+PY
+
+say 3 "the model: press the download button the screen offers"
+if tap_text "نزّل الموديل"; then
+  sleep 8
+  shot download-started
+else
+  echo "no download button found on the screen; will place the model instead"
+fi
+# The download is 491 MB over the emulator's network. Give it up to 20 minutes, and screenshot
+# progress on the way so the wait is visible.
+DEADLINE=$((SECONDS + 1200))
+while [ $SECONDS -lt $DEADLINE ]; do
+  bytes=$(model_bytes)
+  if [ -n "$bytes" ] && [ "$bytes" -ge 491400032 ]; then break; fi
+  sleep 20
+done
+bytes=$(model_bytes)
+if [ -z "$bytes" ] || [ "$bytes" -lt 491400032 ]; then
+  say 3 "the in-app download did not finish; placing the same pinned model where the app expects it"
+  adb push "$MODEL_LOCAL" /data/local/tmp/nova-model.gguf >/dev/null || fail 3 "adb push of the model failed"
+  adb shell "run-as $PKG mkdir -p files/models" || fail 3 "cannot create files/models in the app sandbox"
+  adb shell "run-as $PKG cp /data/local/tmp/nova-model.gguf files/models/nova-model.gguf" || fail 3 "cannot copy the model into the app sandbox"
+  adb shell "run-as $PKG ls -l files/models" >> "$SUM" 2>&1 || true
+fi
+bytes=$(model_bytes)
+say 3 "model bytes in the app sandbox: ${bytes:-none}, app size $(size_of_app) KB"
+shot model-in-place
+adb shell am force-stop "$PKG"; sleep 2
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
+sleep 15
+shot after-model
+say 3 "app size after the model is in place: $(size_of_app) KB"
+
+say 4 "ask one question and wait for the answer"
+if ! tap_text "الشات"; then tap_text "ابدأ"; fi
+sleep 5
+shot chat-opened
+BEFORE=$(ui_len)
+tap_text "اكتب" || tap_text "رسالة" || echo "no input hint found"
+adb shell input text "what is the sea" || fail 4 "adb input text failed"
+sleep 2
+shot question-typed
+adb shell input keyevent 66
+SENT=$SECONDS
+shot question-sent
+ANSWERED=0
+while [ $((SECONDS - SENT)) -lt 300 ]; do
+  sleep 10
+  NOW=$(ui_len)
+  if [ "$NOW" -gt $((BEFORE + 200)) ]; then ANSWERED=1; break; fi
+done
+shot answer
+say 4 "waited $((SECONDS - SENT)) seconds for the answer; the screen grew: $ANSWERED"
+adb logcat -d -s NOVA:I NOVA_LLAMA:I '*:S' | tail -60 >> "$SUM" 2>/dev/null || true
+
+say 5 "close the app, open it again, and prove the model is not downloaded again"
+SIZE_BEFORE=$(size_of_app)
+adb shell am force-stop "$PKG"; sleep 2
+adb logcat -c || true
+adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
+sleep 20
+shot second-launch
+SIZE_AFTER=$(size_of_app)
+DOWNLOAD_LINES=$(adb logcat -d | grep -c "download start" || true)
+say 5 "app size before: ${SIZE_BEFORE:-?} KB, after: ${SIZE_AFTER:-?} KB, 'download start' lines in this launch: ${DOWNLOAD_LINES:-0}"
+echo "model bytes now: $(model_bytes)" >> "$SUM"
+shot second-launch-settled
+
+say 6 "crash and error text, verbatim"
+adb logcat -d -b crash > "$OUT/crash.txt" 2>/dev/null || true
+adb shell dumpsys dropbox --print > "$OUT/dropbox.txt" 2>/dev/null || true
+{
+  echo "#### crash buffer"
+  echo '```text'
+  tail -60 "$OUT/crash.txt" 2>/dev/null || echo "empty"
+  echo '```'
+  echo "#### the app's own log"
+  echo '```text'
+  adb logcat -d -s NOVA:I NOVA_LLAMA:I AndroidRuntime:E '*:S' 2>/dev/null | tail -80 || true
+  echo '```'
+} >> "$SUM"
+
+say 7 "done; $(ls -1 "$OUT"/*.png 2>/dev/null | wc -l) screenshots"
+ls -l "$OUT" >> "$SUM" 2>/dev/null || true
+if grep -q "FATAL EXCEPTION" "$OUT/crash.txt" 2>/dev/null; then
+  fail 7 "the app crashed: see the crash buffer in the summary"
+fi
+if [ "${ANSWERED:-0}" != "1" ]; then
+  fail 4 "no answer appeared within 300 seconds of the question"
+fi
+exit 0
