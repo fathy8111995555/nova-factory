@@ -1,8 +1,8 @@
 package com.nova.app
 
 import android.content.Context
-import com.nova.memory.MemoryFile
-import com.nova.memory.NovaMemoryStore
+import nova.memory.MemoryFile
+import nova.memory.NovaMemoryStore
 import java.io.File
 
 /**
