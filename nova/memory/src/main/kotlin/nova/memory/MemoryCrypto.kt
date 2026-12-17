@@ -49,6 +49,25 @@ object MemoryCrypto {
 }
 
 /**
+ * ختم بمفتاح خام ٣٢ بايت. ده اللي بيتستخدم في الاختبارات وعلى أي سطح مفيش فيه Keystore،
+ * ونفس مسار [MemoryCrypto] بالحرف — مفيش خوارزمية تانية.
+ */
+class RawKeySealer(private val key: ByteArray?) : Sealer {
+
+    override fun ready(): Boolean = key != null && key.size == 32
+
+    override fun seal(plain: ByteArray): ByteArray? {
+        val k = key ?: return null
+        return if (k.size == 32) runCatching { MemoryCrypto.encrypt(plain, k) }.getOrNull() else null
+    }
+
+    override fun open(blob: ByteArray): ByteArray? {
+        val k = key ?: return null
+        return MemoryCrypto.decrypt(blob, k)
+    }
+}
+
+/**
  * ملف المخزن. الكتابة بتبدأ في ملف مؤقت وبتتنقل في الآخر، عشان انقطاع في النص ما يسيبه
  * ملف نص-نص. القراءة بترجّع null لو الملف مش موجود.
  */

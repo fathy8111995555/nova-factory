@@ -81,6 +81,9 @@ dependencies {
     implementation(project(":core"))
     /* The action gate and the tool loop: the app shows the approval the gate asks for. */
     implementation(project(":agent"))
+    /* The memory and its Sealer: the store lives in :memory, the Keystore key is implemented here
+       because the key is the phone's, and :memory must not know the phone. */
+    implementation(project(":memory"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)

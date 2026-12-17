@@ -13,8 +13,19 @@ fun check(name: String, ok: Boolean, detail: String = "") {
 }
 fun eq(name: String, expected: Any?, actual: Any?) = check(name, expected == actual, "expected=$expected actual=$actual")
 
-class FixedKey(private val k: ByteArray?) : KeyProvider { override fun key() = k }
-class NoKey : KeyProvider { override fun key(): ByteArray? = null }
+/* المخزن بياخد Sealer مش بايتات: مفتاح Keystore مش قابل للاستخراج، فالواجهة هي اللي بتختم وتفتح.
+   الاختبار بيستخدم المفتاح الخام بنفس مسار التشفير. */
+class FixedKey(k: ByteArray?) : Sealer {
+    private val inner = RawKeySealer(k)
+    override fun ready(): Boolean = inner.ready()
+    override fun seal(plain: ByteArray): ByteArray? = inner.seal(plain)
+    override fun open(blob: ByteArray): ByteArray? = inner.open(blob)
+}
+class NoKey : Sealer {
+    override fun ready(): Boolean = false
+    override fun seal(plain: ByteArray): ByteArray? = null
+    override fun open(blob: ByteArray): ByteArray? = null
+}
 class RecordingProjection : FactProjection {
     var writes = 0
     override fun upsert(key: String, value: String, updatedAt: Long) { writes++ }
@@ -170,6 +181,24 @@ class MemoryTest {
     check("فشل مقفول: الكتابة بترفض",
         s4.remember("محاولة كتابة") is RememberResult.Refused)
     check("فشل مقفول: الملف ما اتغيّرش", MemoryFile(ff).read()?.contentEquals(before!!) == true)
+
+    // ملف متلعب فيه: بايت واحد اتغيّر في البلوب
+    val cf = tmpFile("corrupt")
+    NovaMemoryStore(FixedKey(key), MemoryFile(cf)) { now }.remember("حقيقة قبل التلف")
+    val good = MemoryFile(cf).read()!!
+    val bad = good.copyOf().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 0xFF).toByte() }
+    MemoryFile(cf).write(bad)
+    val s6 = NovaMemoryStore(FixedKey(key), MemoryFile(cf)) { now }
+    eq("بلوب تالف: ما بيفتحش", 0, s6.all().size)
+    check("بلوب تالف: السبب مكتوب", s6.disabledReason != null, "${s6.disabledReason}")
+    check("بلوب تالف: الكتابة مرفوضة", s6.remember("محاولة كتابة") is RememberResult.Refused)
+    check("بلوب تالف: الملف ما اتغيّرش", MemoryFile(cf).read()?.contentEquals(bad) == true)
+
+    // الـSealer نفسه: مفتاح فاضي ما بيختمش وما بيفتحش
+    eq("Sealer: مفيش مفتاح = ما بيختمش", null, RawKeySealer(null).seal(plain))
+    eq("Sealer: مفيش مفتاح = ما بيفتحش", null, RawKeySealer(null).open(blob))
+    check("Sealer: المفتاح الغلط ما بيفتحش", RawKeySealer(keyOf(9)).open(blob) == null)
+    check("Sealer: المفتاح الصح بيفتح", RawKeySealer(key).open(blob)?.contentEquals(plain) == true)
 
     val s5 = NovaMemoryStore(NoKey(), MemoryFile(tmpFile("nokey"))) { now }
     check("مفيش مفتاح: الكتابة مرفوضة", s5.remember("حاجة") is RememberResult.Refused)

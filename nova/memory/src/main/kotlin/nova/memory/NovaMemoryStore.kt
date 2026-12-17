@@ -7,7 +7,7 @@ package nova.memory
  * لـ`nova-app`)، فأي حاجة جواه مش بتوصل للـAPK.
  *
  * القواعد:
- * - التشفير إجباري: المفتاح من [KeyProvider] (Keystore على الجهاز). لو مفيش مفتاح، المخزن
+ * - التشفير إجباري: [Sealer] هو الحد (Keystore على الجهاز، مفتاح خام في الاختبار). لو مفيش مفتاح، المخزن
  *   بيتقفل وما بيكتبش حاجة — ما فيش نص مكشوف على القرص.
  * - فشل مقفول: ملف تالف أو مفتاح مختلف = المخزن بيتقفل، والملف ما بيتمسحش ولا بيتبدّل.
  * - فلتر أسرار واحد، وفيه أشكال المفاتيح (`sk-…`) والهاشات الطويلة، مش الكلمات بس.
@@ -15,7 +15,7 @@ package nova.memory
  * - إسقاط المزامنة ([FactProjection]) متمرر للاختبار بس، وما بيتلمسش.
  */
 class NovaMemoryStore(
-    private val keys: KeyProvider,
+    private val sealer: Sealer,
     private val file: MemoryFile? = null,
     private val projection: FactProjection? = null,
     private val clock: () -> Long = { System.currentTimeMillis() }
@@ -51,11 +51,10 @@ class NovaMemoryStore(
         loaded = true
         val f = file ?: return
         if (!f.exists()) return
-        val key = keys.key()
-        if (key == null) { disabledReason = "مفيش مفتاح تشفير"; return }
+        if (!sealer.ready()) { disabledReason = "مفيش مفتاح تشفير"; return }
         val blob = f.read()
         if (blob == null) { disabledReason = "الملف مش مقروء"; return }
-        val plain = MemoryCrypto.decrypt(blob, key)
+        val plain = sealer.open(blob)
         if (plain == null) { disabledReason = "ملف الذاكرة تالف أو المفتاح مختلف"; return }
         deserialize(String(plain, Charsets.UTF_8))
     }
@@ -63,8 +62,10 @@ class NovaMemoryStore(
     private fun persist() {
         val f = file ?: return
         if (disabledReason != null) return
-        val key = keys.key() ?: run { disabledReason = "مفيش مفتاح تشفير"; return }
-        f.write(MemoryCrypto.encrypt(serialize().toByteArray(Charsets.UTF_8), key))
+        if (!sealer.ready()) { disabledReason = "مفيش مفتاح تشفير"; return }
+        val blob = sealer.seal(serialize().toByteArray(Charsets.UTF_8))
+            ?: run { disabledReason = "مفيش مفتاح تشفير"; return }
+        f.write(blob)
     }
 
     fun serialize(): String = items.joinToString("\n") { e ->
@@ -104,7 +105,7 @@ class NovaMemoryStore(
         ensureLoaded()
         disabledReason?.let { return RememberResult.Refused(it) }
         /* مفيش مفتاح = مفيش تخزين: ما بنحفظش في الرام ونقول نجحت، لأن ده بيضيع في أول إغلاق. */
-        if (file != null && keys.key() == null) {
+        if (file != null && !sealer.ready()) {
             disabledReason = "مفيش مفتاح تشفير"
             return RememberResult.Refused("مفيش مفتاح تشفير")
         }

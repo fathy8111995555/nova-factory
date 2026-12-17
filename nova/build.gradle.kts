@@ -60,7 +60,7 @@ tasks.register("index") {
 
 /* Only these dependency edges are allowed. Anything else fails the build. */
 val allowedEdges = mapOf(
-    ":app" to setOf(":ui", ":core", ":agent"),
+    ":app" to setOf(":ui", ":core", ":agent", ":memory"),
     ":ui" to setOf(":core", ":engine", ":agent"),
     ":agent" to setOf(":core", ":engine"),
     ":engine" to setOf(":core"),
