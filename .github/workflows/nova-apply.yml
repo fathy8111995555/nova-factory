@@ -12,6 +12,9 @@ on:
 permissions:
   contents: write
   actions: write
+  # A push that carries a workflow file is refused without this, and the request it carries is
+  # then lost behind a bare exit 1. That is what happened on the first request that touched nova.yml.
+  workflows: write
 
 jobs:
   apply:

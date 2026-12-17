@@ -443,7 +443,7 @@ jobs:
           # A red gate has to be readable by someone who cannot open an authenticated log, so the
           # failure itself goes into the step summary instead of only into the log stream.
           if ! gradle -p nova index plan checkPlan checkBatch \
-            :core:test :engine:test :ui:testDebugUnitTest checkDeps checkNoErrorFields \
+            :core:test :engine:test :agent:test :ui:testDebugUnitTest checkDeps checkNoErrorFields \
             :ui:lintRelease :app:lintRelease > /tmp/gates.log 2>&1; then
             echo "#### the gates failed" >> "$GITHUB_STEP_SUMMARY"
             echo '```text' >> "$GITHUB_STEP_SUMMARY"
@@ -456,7 +456,8 @@ jobs:
           # A unit-test task with no sources still reports success, which is a dead gate. Every module
           # that has tests proves it ran them and none of them failed, and the budget class proves its
           # own count, because that is the one that carries the fix.
-          for dir in nova/core/build/test-results/test nova/engine/build/test-results/test nova/ui/build/test-results/testDebugUnitTest; do
+          for dir in nova/core/build/test-results/test nova/engine/build/test-results/test \
+            nova/agent/build/test-results/test nova/ui/build/test-results/testDebugUnitTest; do
             test -d "$dir" || { echo "::error::no test results at $dir"; exit 1; }
             n=$(cat "$dir"/*.xml | grep -o 'tests="[0-9]*"' | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
             f=$(cat "$dir"/*.xml | grep -o 'failures="[0-9]*"' | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
@@ -464,7 +465,8 @@ jobs:
             test "$n" -gt 0 || { echo "::error::no tests ran in $dir"; exit 1; }
             test "$f" -eq 0 || { echo "::error::$f failures in $dir"; exit 1; }
           done
-          grep -q 'tests="12"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
+          ct=$(cat nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml | grep -o 'tests="[0-9]*"' | head -1 | grep -o '[0-9]*')
+          test "${ct:-0}" -ge 12 || { echo "::error::ChatControllerTest ran ${ct:-0} tests, the gate needs at least 12"; exit 1; }
           grep -q 'failures="0"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
           echo "----- generated files -----"
           git --no-pager diff --stat -- nova/INDEX.md nova/PLAN.md || true
