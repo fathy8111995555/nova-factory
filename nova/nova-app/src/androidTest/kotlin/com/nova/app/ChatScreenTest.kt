@@ -22,7 +22,7 @@ import com.nova.core.Passage
 import com.nova.core.VoiceEntry
 import com.nova.ui.ChatMessage
 import com.nova.ui.StatusScreen
-import com.nova.ui.providers.ProviderMode
+import com.nova.ui.providers.Provider
 import com.nova.ui.screens.BooksScreen
 import com.nova.ui.screens.DiagnosticsScreen
 import com.nova.ui.screens.HomeScreen
@@ -84,7 +84,7 @@ class ChatScreenTest {
         compose.setContent {
             NovaTheme {
                 var where by remember { mutableStateOf(NovaDestination.HOME) }
-                var mode by remember { mutableStateOf(ProviderMode.LOCAL) }
+                var mode by remember { mutableStateOf(Provider.LOCAL) }
                 var key by remember { mutableStateOf("") }
                 var onlineModel by remember { mutableStateOf("gemini-2.0-flash") }
                 var localModel by remember { mutableStateOf(selectedModel) }
@@ -108,11 +108,33 @@ class ChatScreenTest {
                         )
                         NovaDestination.BOOKS -> BooksScreen(facts, listOf("كتاب تجريبي", "مرجع للعرض"),
                             { searched = it; listOf(sample) }, { where = NovaDestination.CHAT })
-                        NovaDestination.SETTINGS -> SettingsScreen(mode, { mode = it }, key, { key = it },
-                            { saved = onlineModel }, onlineModel, { onlineModel = it },
-                            listOf("nova-model.gguf", "qwen.gguf"), localModel, { localModel = it; selectedModel = it },
-                            voices, voice, { voice = it; selectedVoice = it }, fromBooks, { fromBooks = it; sourcesOn = it },
-                            facts, { where = NovaDestination.DIAG }, {})
+                        /* Named, not positional: the settings screen grew a key field, a base URL and
+                           an agent switch, and a positional call silently pointed every argument at the
+                           wrong parameter - the androidTest source set stopped compiling, so no
+                           instrumented test could run at all. */
+                        NovaDestination.SETTINGS -> SettingsScreen(
+                            provider = mode,
+                            onProvider = { mode = it },
+                            hasKey = { true },
+                            apiKey = key,
+                            onApiKey = { key = it },
+                            onSaveKey = { saved = "اتحفظ" },
+                            onlineModel = onlineModel,
+                            onOnlineModel = { onlineModel = it },
+                            baseUrl = "",
+                            onBaseUrl = {},
+                            localModels = listOf("nova-model.gguf", "qwen.gguf"),
+                            chosenModel = localModel,
+                            onChooseModel = { localModel = it; selectedModel = it },
+                            voices = voices,
+                            selectedVoice = voice,
+                            onChooseVoice = { voice = it; selectedVoice = it },
+                            booksOn = fromBooks,
+                            onBooksOn = { fromBooks = it; sourcesOn = it },
+                            facts = facts,
+                            onDiagnostics = { where = NovaDestination.DIAG },
+                            onLicenses = {},
+                        )
                         NovaDestination.DIAG -> DiagnosticsScreen(localModel, "llama.cpp", "محلي", "١٢٨ / ٢٠٤٨ ميجا",
                             facts, null, events, { events = emptyList(); cleared = true })
                     }
