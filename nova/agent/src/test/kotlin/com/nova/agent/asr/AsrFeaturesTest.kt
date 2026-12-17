@@ -1,0 +1,92 @@
+package com.nova.agent.asr
+
+import kotlin.math.ln
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The front end that feeds the Nawah encoder, checked on properties that a mis-ported copy breaks.
+ *
+ * The old app's comments record the two mistakes that made this produce zero tokens on real Arabic
+ * speech: normalising per feature, and scaling int16 by 32768 a second time. Both are shape or scale
+ * errors, so both are catchable here without the model or a recording:
+ * a mel bin is a log power, so doubling every sample must add exactly ln(4) to it, and the frame
+ * count must be the kaldi one the graphs were trained with.
+ */
+class AsrFeaturesTest {
+
+    private val features = AsrFeatures()
+
+    /** A tone plus its second harmonic: enough structure that every mel bin is above the floor. */
+    private fun tone(samples: Int, amplitude: Double = 4_000.0): ShortArray = ShortArray(samples) { i ->
+        val t = i / 16_000.0
+        (amplitude * kotlin.math.sin(2.0 * Math.PI * 440.0 * t) +
+            amplitude / 3.0 * kotlin.math.sin(2.0 * Math.PI * 880.0 * t)).toInt().toShort()
+    }
+
+    @Test
+    fun theFrameCountIsTheKaldiOneForOneSecondOfAudio() {
+        /* 16 kHz, 25 ms window, 10 ms hop, snip_edges=false: 101 frames for one second. */
+        assertEquals(101, features.frameCount(16_000))
+        assertEquals(101, features.compute(tone(16_000)).size)
+    }
+
+    @Test
+    fun everyFrameCarriesOneHundredAndTwentyEightMelBins() {
+        val frames = features.compute(tone(1_600))
+        assertEquals(128, features.melBins)
+        assertEquals(features.frameCount(1_600), frames.size)
+        assertTrue("a tenth of a second must still produce frames", frames.isNotEmpty())
+        frames.forEach { assertEquals(128, it.size) }
+    }
+
+    @Test
+    fun doublingEverySampleAddsExactlyTheLogOfFourToEveryBin() {
+        val quiet = features.compute(tone(1_600, amplitude = 2_000.0))
+        val loud = features.compute(tone(1_600, amplitude = 4_000.0))
+        assertEquals(quiet.size, loud.size)
+        val expected = ln(4.0)
+        for (t in quiet.indices) {
+            for (m in 0 until features.melBins) {
+                assertEquals("frame $t bin $m", expected, loud[t][m] - quiet[t][m], 1e-6)
+            }
+        }
+    }
+
+    @Test
+    fun theFlatLayoutIsMelFirstAndAgreesWithTheFrames() {
+        val samples = tone(3_200)
+        val frames = features.compute(samples)
+        val flat = features.flatMelFirst(samples)
+        assertEquals(features.melBins * frames.size, flat.size)
+        for (t in frames.indices) {
+            for (m in 0 until features.melBins) {
+                assertEquals(frames[t][m].toFloat(), flat[m * frames.size + t], 0f)
+            }
+        }
+    }
+
+    @Test
+    fun silenceIsFiniteAndNotNegativeInfinity() {
+        val frames = features.compute(ShortArray(1_600))
+        assertTrue(frames.isNotEmpty())
+        frames.forEach { row ->
+            row.forEach { v ->
+                assertFalse("a bin came out as $v", v.isNaN() || v.isInfinite())
+            }
+        }
+    }
+
+    @Test
+    fun theSameAudioGivesTheSameNumbersTwice() {
+        val samples = tone(4_000)
+        val a = features.compute(samples)
+        val b = features.compute(samples)
+        assertEquals(a.size, b.size)
+        for (t in a.indices) {
+            for (m in 0 until features.melBins) assertEquals(a[t][m], b[t][m], 0.0)
+        }
+    }
+}
