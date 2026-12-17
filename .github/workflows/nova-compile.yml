@@ -50,10 +50,12 @@ jobs:
       - name: Compile and test every module, and keep going after the first error
         run: |
           set -uo pipefail
+          # GitHub runs this step with `bash -e`, so a failing gradle would abort the step before
+          # anything below it ran - that is why the first two compile runs left no log behind.
+          rc=0
           gradle -p nova --continue \
             :agent:test :core:test :engine:test :ui:testDebugUnitTest \
-            :ui:compileDebugKotlin :app:compileReleaseKotlin > /tmp/compile.log 2>&1
-          rc=$?
+            :ui:compileDebugKotlin :app:compileReleaseKotlin > /tmp/compile.log 2>&1 || rc=$?
           echo "----- every error line -----"
           grep -E "^e: |error:|FAILED|What went wrong" /tmp/compile.log || echo "no error line"
           # One annotation per error line, so the list can be read without an authenticated log.
