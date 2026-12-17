@@ -66,7 +66,7 @@ import com.nova.core.CorpusFacts
 import com.nova.core.DiagEvent
 import com.nova.core.Passage
 import com.nova.core.VoiceEntry
-import com.nova.ui.providers.ProviderMode
+import com.nova.ui.providers.Provider
 import com.nova.ui.model.ModelDownloader
 
 private val cardShape = RoundedCornerShape(21.dp)
@@ -221,39 +221,62 @@ fun BooksScreen(facts: CorpusFacts, titles: List<String>, onSearch: (String) -> 
 
 @Composable
 fun SettingsScreen(
-    mode: ProviderMode, onMode: (ProviderMode) -> Unit,
+    provider: Provider, onProvider: (Provider) -> Unit, hasKey: (Provider) -> Boolean,
     apiKey: String, onApiKey: (String) -> Unit, onSaveKey: () -> Unit,
     onlineModel: String, onOnlineModel: (String) -> Unit,
+    baseUrl: String, onBaseUrl: (String) -> Unit,
     localModels: List<String>, chosenModel: String?, onChooseModel: (String) -> Unit,
     voices: List<VoiceEntry>, selectedVoice: String?, onChooseVoice: (String) -> Unit,
     booksOn: Boolean, onBooksOn: (Boolean) -> Unit, facts: CorpusFacts,
     onDiagnostics: () -> Unit, onLicenses: () -> Unit,
     onAccess: () -> Unit = {},
 ) {
-    val online = mode == ProviderMode.ONLINE
+    val online = provider != Provider.LOCAL
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("nova_settings_scroll")) {
         NovaHeader("تخصيص نوفا", "الإعدادات", "اختار نوفا بترد إزاي، وبأي صوت.") { NovaOrbit(Modifier.size(72.dp)) }
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
-            Section("٠١", "المزوّد", "اختار مكان تشغيل الرد.") {
+            Section("٠١", "المزوّد", "كل المزوّدين هنا. اللي من غير مفتاح بيبان معطّل ومكتوب جنبه «محتاج مفتاح».") {
                 Column(Modifier.fillMaxWidth().selectableGroup(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Option("الموديل المحلي (على الجهاز)", "الرسائل بتفضل على جهازك", !online) { onMode(ProviderMode.LOCAL) }
-                    Option("أونلاين (Gemini)", "الرسائل بتتبعت لـ Gemini", online) { onMode(ProviderMode.ONLINE) }
+                    Option(
+                        Provider.LOCAL.label, Provider.LOCAL.note,
+                        selected = provider == Provider.LOCAL,
+                    ) { onProvider(Provider.LOCAL) }
+                    Provider.online.forEach { entry ->
+                        val ready = hasKey(entry)
+                        Option(
+                            entry.label,
+                            if (ready) entry.note else "محتاج مفتاح",
+                            selected = provider == entry,
+                            enabled = ready,
+                        ) { onProvider(entry) }
+                    }
                 }
                 if (online) {
                     Spacer(Modifier.height(10.dp))
                     Hairline()
                     Spacer(Modifier.height(8.dp))
+                    Text(provider.note, color = NovaPalette.dim, fontSize = 12.sp)
+                    Spacer(Modifier.height(7.dp))
                     OutlinedTextField(apiKey, onApiKey, modifier = Modifier.fillMaxWidth(), singleLine = true,
                         textStyle = TextStyle(textDirection = TextDirection.Ltr), shape = optionShape,
-                        label = { Text("مفتاح API") }, visualTransformation = PasswordVisualTransformation(),
+                        label = { Text("مفتاح ${provider.label}") },
+                        placeholder = { Text(provider.keyHint) },
+                        visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                     Spacer(Modifier.height(7.dp))
                     OutlinedTextField(onlineModel, onOnlineModel, modifier = Modifier.fillMaxWidth(), singleLine = true,
                         textStyle = TextStyle(textDirection = TextDirection.Ltr), shape = optionShape,
-                        label = { Text("اسم الموديل") })
+                        label = { Text("اسم الموديل") },
+                        placeholder = { Text(provider.defaultModel) })
+                    if (provider == Provider.CUSTOM || provider == Provider.CLOUDFLARE) {
+                        Spacer(Modifier.height(7.dp))
+                        OutlinedTextField(baseUrl, onBaseUrl, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                            textStyle = TextStyle(textDirection = TextDirection.Ltr), shape = optionShape,
+                            label = { Text("عنوان المزوّد (Base URL)") })
+                    }
                     Spacer(Modifier.height(10.dp))
-                    Button(onClick = onSaveKey, enabled = apiKey.isNotBlank() && onlineModel.isNotBlank(),
-                        modifier = Modifier.fillMaxWidth()) { Text("احفظ إعدادات Gemini") }
+                    Button(onClick = onSaveKey, enabled = apiKey.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth()) { Text("احفظ إعدادات ${provider.label}") }
                 }
             }
             Section("٠٢", "الموديلات المحلية") {
@@ -299,11 +322,12 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun Option(label: String, detail: String?, selected: Boolean, technical: Boolean = false, onClick: () -> Unit) {
+private fun Option(label: String, detail: String?, selected: Boolean, technical: Boolean = false,
+                   enabled: Boolean = true, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clip(optionShape)
         .background(if (selected) NovaPalette.goldWash else NovaPalette.ink)
         .border(1.dp, if (selected) NovaPalette.goldDim else NovaPalette.line, optionShape)
-        .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+        .selectable(selected = selected, role = Role.RadioButton, enabled = enabled, onClick = onClick)
         .heightIn(min = 48.dp).padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.size(17.dp).border(1.dp, if (selected) NovaPalette.gold else NovaPalette.dim, CircleShape),
@@ -311,7 +335,11 @@ private fun Option(label: String, detail: String?, selected: Boolean, technical:
             if (selected) Box(Modifier.size(7.dp).clip(CircleShape).background(NovaPalette.gold))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, color = if (selected) NovaPalette.gold else NovaPalette.text, fontSize = 14.sp, lineHeight = 19.sp,
+            Text(label, color = when {
+                    selected -> NovaPalette.gold
+                    enabled -> NovaPalette.text
+                    else -> NovaPalette.dim
+                }, fontSize = 14.sp, lineHeight = 19.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 style = TextStyle(textDirection = if (technical) TextDirection.Ltr else TextDirection.Content))
             if (detail != null) Text(detail, color = NovaPalette.dim, fontSize = 11.sp, lineHeight = 16.sp)
