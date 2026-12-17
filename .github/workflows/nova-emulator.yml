@@ -91,12 +91,8 @@ jobs:
           echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/model.gguf" | sha256sum -c -
           ls -l /tmp/model.gguf
           echo "model sha256: $(sha256sum /tmp/model.gguf | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
-          # The model ships inside the APK, so the gate has to prove the copy out of assets, not a
-          # file pushed to the device: the asset goes into the same debug build the test installs.
-          mkdir -p nova/nova-app/src/main/assets
-          cp /tmp/model.gguf nova/nova-app/src/main/assets/model.gguf
-          ls -l nova/nova-app/src/main/assets/model.gguf
-          echo "model in assets: $(stat -c%s nova/nova-app/src/main/assets/model.gguf) bytes" >> "$GITHUB_STEP_SUMMARY"
+          # The APK carries no model, so nothing is staged into the build. The test streams this file
+          # from the device's shell directory into files/models, the one place the app keeps a model.
 
       - name: Enable KVM
         run: |
@@ -278,6 +274,137 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: nova-emulator-reports
+          path: |
+            nova/**/build/reports/**
+            nova/**/build/outputs/androidTest-results/**
+          if-no-files-found: ignore
+
+
+  # The shipped APK is arm64-v8a only, and the x86_64 emulator can never load that library. This job
+  # boots an arm64-v8a Android emulator on an arm64 Linux runner, so the architecture Fa installs is
+  # the one that answers, with bionic and the Android linker in the way. A runner without KVM, or an
+  # emulator that never boots, fails here loudly; nothing in this job passes on an empty result.
+  opens-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Prove this runner is arm64 with KVM
+        run: |
+          set -euo pipefail
+          echo "uname -m: $(uname -m)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$(uname -m)" = "aarch64" || { echo "::error::this runner is not arm64: $(uname -m)"; exit 1; }
+          test -r /dev/kvm && test -w /dev/kvm || { echo "::error::/dev/kvm is missing or not writable here, so an arm64 emulator cannot boot"; exit 1; }
+          echo "/dev/kvm is present and writable"
+
+      - name: Voice model
+        run: |
+          set -euo pipefail
+          mkdir -p nova/nova-app/src/main/assets
+          ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+          test -s "$ASSET"
+          echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          test -n "$SDKMAN" || { echo "sdkmanager not found under ANDROID_HOME"; exit 1; }
+          export PATH="$SDKMAN:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358" "system-images;android-30;google_apis;arm64-v8a" "emulator" "platform-tools"
+
+      - name: App icon from main
+        run: |
+          set -euo pipefail
+          mkdir -p nova/nova-app/src/main/res/mipmap-xxxhdpi
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" -o nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          test -s nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Compile the separate offline phonemizer
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh arm64-v8a
+
+      - name: Build the native engine for arm64
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash scripts/build-llama-android.sh
+          ls -l app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+
+      - name: A small model for real inference
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/model.gguf "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          test "$(stat -c%s /tmp/model.gguf)" = 491400032
+          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/model.gguf" | sha256sum -c -
+          echo "model sha256: $(sha256sum /tmp/model.gguf | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The app opens and speaks on an arm64-v8a Android runtime
+        env:
+          NOVA_VOICE_TEST_ABI: arm64-v8a
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: arm64-v8a
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set +e
+            uname -m > /tmp/arch.txt
+            adb shell getprop ro.product.cpu.abi >> /tmp/arch.txt
+            adb shell getprop ro.product.cpu.abilist >> /tmp/arch.txt
+            adb push /tmp/model.gguf /data/local/tmp/nova-model.gguf || exit 1
+            mkdir -p /tmp/notes
+            gradle -p nova --no-configuration-cache :app:connectedDebugAndroidTest > /tmp/test.log 2>&1; echo $? > /tmp/test.status
+            adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/notes/. /tmp/notes/ 2>/dev/null || true
+            adb logcat -d -s NovaInference:I NOVA_LLAMA:I '*:S' > /tmp/nova-inference.log 2>&1 || true
+            grep -rqE "<failure|<error" nova/nova-app/build/outputs/androidTest-results 2>/dev/null && echo 1 > /tmp/xml.failed || echo 0 > /tmp/xml.failed
+            find nova/nova-app/build/outputs/androidTest-results -name "*.xml" 2>/dev/null | head -1 > /tmp/xml.file
+            test -s /tmp/xml.file && echo 0 > /tmp/xml.missing || echo 1 > /tmp/xml.missing
+            test -s /tmp/xml.file && grep -o 'tests="[0-9]*"' $(cat /tmp/xml.file) | head -1 | grep -o '[0-9]*' > /tmp/xml.cases || echo 0 > /tmp/xml.cases
+            test -s /tmp/xml.file && grep -o 'time="[0-9.]*"' $(cat /tmp/xml.file) | head -1 > /tmp/xml.time || echo 'time="?"' > /tmp/xml.time
+            grep -q "REPLY:" /tmp/notes/nova-inference.txt 2>/dev/null && echo 0 > /tmp/no.reply || echo 1 > /tmp/no.reply
+            grep -q "prompt_tokens" /tmp/notes/nova-inference.txt 2>/dev/null && echo 0 > /tmp/no.tokens || echo 1 > /tmp/no.tokens
+            echo "### arm64-v8a device test" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            cat /tmp/arch.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
+            echo "gradle exit: $(cat /tmp/test.status 2>/dev/null || echo unknown)" >> "$GITHUB_STEP_SUMMARY"
+            echo "xml failures: $(cat /tmp/xml.failed) | result file missing: $(cat /tmp/xml.missing) | testcases: $(cat /tmp/xml.cases)" >> "$GITHUB_STEP_SUMMARY"
+            echo "testcase $(cat /tmp/xml.time 2>/dev/null)" >> "$GITHUB_STEP_SUMMARY"
+            echo "reply line missing: $(cat /tmp/no.reply) | prompt_tokens missing: $(cat /tmp/no.tokens)" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "#### the test's own notes" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            cat /tmp/notes/nova-inference.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "no notes file" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "#### the device test log, last 40 lines" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -40 /tmp/test.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            if [ "$(cat /tmp/xml.failed)" = "1" ] || [ "$(cat /tmp/xml.missing)" = "1" ] || [ "$(cat /tmp/xml.cases)" -lt 1 ] || [ "$(cat /tmp/no.reply)" = "1" ] || [ "$(cat /tmp/no.tokens)" = "1" ]; then echo "::error::the arm64-v8a device test recorded nothing or failed: read the notes and the log above"; exit 1; fi
+            exit $(cat /tmp/test.status 2>/dev/null || echo 1)
+
+      - name: Keep the evidence when it fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-emulator-arm64-reports
           path: |
             nova/**/build/reports/**
             nova/**/build/outputs/androidTest-results/**
