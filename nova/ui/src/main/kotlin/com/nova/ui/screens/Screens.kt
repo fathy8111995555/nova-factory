@@ -389,7 +389,7 @@ fun ModelInstallScreen(
     done: Long,
     total: Long,
     error: String?,
-    copying: Boolean,
+    ask: Boolean,
     canDownload: Boolean,
     onRetry: () -> Unit,
     onPickFile: () -> Unit,
@@ -402,19 +402,20 @@ fun ModelInstallScreen(
         NovaStateCard(
             "الموديل المحلي",
             when {
-                error == null && copying -> "بنسخ الموديل من النسخة"
+                error == null && ask -> "الموديل بينزّل مرة واحدة"
                 error == null -> "بنزّل الموديل مرة واحدة"
                 offline -> "مفيش إنترنت"
                 else -> "التنزيل وقف"
             },
             when {
-                error == null && copying -> "الموديل جوّه التطبيق، والسخرة دي مرة واحدة بس."
+                error == null && ask ->
+                    "التطبيق مش شايل الموديل. حجمه ٤٩١ ميجا، وبينزّل مرة واحدة وبيفضل على الجهاز، ومش هينزّل تاني."
                 error == null -> "التنزيل بيكمّل من مكانه لو قفلت التطبيق."
                 offline -> "اتصل بالإنترنت وجرّب تاني، أو اختار ملف الموديل من الجهاز."
                 else -> error
             },
             alert = error != null, motion = error == null) {
-            if (error == null) {
+            if (error == null && !ask) {
                 Spacer(Modifier.height(5.dp))
                 Box(Modifier.fillMaxWidth().height(7.dp).clip(CircleShape).background(NovaPalette.ink)) {
                     Box(Modifier.fillMaxWidth(percent / 100f).height(7.dp).background(
@@ -424,7 +425,9 @@ fun ModelInstallScreen(
                     color = NovaPalette.gold, style = NovaType.overline, textAlign = TextAlign.Center)
             } else {
                 if (canDownload) {
-                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("نزّل الموديل من النت") }
+                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (ask) "نزّل الموديل (٤٩١ ميجا)" else "جرّب التنزيل تاني")
+                    }
                     Spacer(Modifier.height(6.dp))
                 }
                 Button(onClick = onPickFile, modifier = Modifier.fillMaxWidth()) { Text("اختار ملف من الجهاز") }
