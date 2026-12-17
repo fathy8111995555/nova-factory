@@ -85,11 +85,32 @@ def check_identity():
     return True, "one identity source, and the prompt is built from it"
 
 
+def check_gate_only():
+    """No code path runs a tool except the gate: not a tool, not an MCP, not an internal call."""
+    offenders = []
+    for root, _, files in os.walk(os.path.join(ROOT, "nova")):
+        for name in files:
+            if not name.endswith(".kt") or name == "Gate.kt":
+                continue
+            path = os.path.join(root, name)
+            # A test may call a tool directly: it is proving the tool's own refusal, and the gate
+            # is not the thing under test there. Production code has no such excuse.
+            if os.sep + "src" + os.sep + "test" + os.sep in path:
+                continue
+            text = read(path)
+            if re.search(r"\btool\.run\(", text) or ".run(parsed.args)" in text:
+                offenders.append(os.path.relpath(path, ROOT))
+    if offenders:
+        return False, "a tool is run outside the gate: %s" % ", ".join(sorted(set(offenders)))
+    return True, "the gate is the only place a tool runs"
+
+
 RULES = {
     "internet": check_internet,
     "network-policy": check_network_policy,
     "encrypted-keys": check_encrypted_keys,
     "identity": check_identity,
+    "gate-only": check_gate_only,
 }
 
 
