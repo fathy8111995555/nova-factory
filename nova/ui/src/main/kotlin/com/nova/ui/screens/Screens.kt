@@ -242,12 +242,15 @@ fun SettingsScreen(
                         selected = provider == Provider.LOCAL,
                     ) { onProvider(Provider.LOCAL) }
                     Provider.online.forEach { entry ->
+                        /* A provider without a key stays tappable: tapping it is how the key field
+                           appears, so dimming it into a dead row would make the first key
+                           impossible to enter. It says «محتاج مفتاح» and the chat refuses with the
+                           same sentence until the key is saved. */
                         val ready = hasKey(entry)
                         Option(
                             entry.label,
                             if (ready) entry.note else "محتاج مفتاح",
                             selected = provider == entry,
-                            enabled = ready,
                         ) { onProvider(entry) }
                     }
                 }
