@@ -1,5 +1,6 @@
 package com.nova.ui.model
 
+import android.content.res.AssetManager
 import com.nova.core.DiagLog
 import java.io.File
 import java.net.HttpURLConnection
@@ -7,16 +8,66 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * The model is not in the APK. It is fetched once, from the publisher, and kept.
+ * The model ships inside the APK, and this class is how it gets out.
  *
- * A 400 MB model inside every update is a 400 MB download for every update. This fetches it the
- * first time the app runs and never again, and it resumes: the bytes land in a .part file and a
- * restart continues from where it stopped instead of starting over. Nothing is loaded until the
- * whole file matches the digest pinned here.
+ * First run copies `assets/model.gguf` into the app's own storage, so a phone with no network
+ * answers on the first launch and nobody is asked to download half a gigabyte. The download below
+ * is the last resort: it only runs for a build that shipped without the asset, and the screen asks
+ * before it moves a byte. It resumes from a .part file, and nothing is loaded until the whole file
+ * matches the digest pinned here.
  */
 class ModelDownloader(private val dir: File) {
 
     fun installed(): File? = File(dir, NAME).takeIf { it.isFile && it.length() == BYTES }
+
+    /**
+     * Copies the model out of the APK. Returns the installed file, or null when this build carries
+     * no asset - which is the only case the download is for.
+     */
+    fun installFromAssets(assets: AssetManager, onProgress: (Long) -> Unit = {}): File? {
+        dir.mkdirs()
+        val target = File(dir, NAME)
+        installed()?.let { return it }
+        val part = File(dir, "$NAME.part")
+        part.delete()
+        var lastReport = 0L
+        val copied = runCatching {
+            assets.open(ASSET).use { input ->
+                part.outputStream().use { out ->
+                    val buffer = ByteArray(1 shl 16)
+                    var done = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        out.write(buffer, 0, read)
+                        done += read
+                        if (done - lastReport >= 4L * 1024 * 1024) {
+                            lastReport = done
+                            onProgress(done)
+                        }
+                    }
+                    done
+                }
+            }
+        }.getOrElse { t ->
+            DiagLog.error("model", "asset copy failed: " + (t.message ?: t.toString()))
+            part.delete()
+            return null
+        }
+        if (copied != BYTES) {
+            DiagLog.error("model", "asset copy wrong size: $copied")
+            part.delete()
+            return null
+        }
+        if (target.exists()) target.delete()
+        if (!part.renameTo(target)) {
+            DiagLog.error("model", "cannot move the asset copy into place")
+            part.delete()
+            return null
+        }
+        DiagLog.add("model", "installed from assets ${target.length()} bytes")
+        return target
+    }
 
     /**
      * Downloads to [NAME]. Returns null on success, or a message to show the user.
@@ -134,6 +185,7 @@ class ModelDownloader(private val dir: File) {
 
     companion object {
         const val NAME = "nova-model.gguf"
+        const val ASSET = "model.gguf"
         const val BYTES = 491_400_032L
         const val SHA256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
         const val URL_TEXT =
