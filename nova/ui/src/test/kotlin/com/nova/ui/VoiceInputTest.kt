@@ -32,6 +32,22 @@ class VoiceInputTest {
         }
     }
 
+    /* A microphone that answers later, the way the real one does: the frames arrive on its own
+       thread after start() has already returned. */
+    private class Later : FrameSource {
+        private var onFrame: ((ShortArray) -> Unit)? = null
+        var stopped = 0
+        override fun start(onFrame: (ShortArray) -> Unit, onError: (String) -> Unit) {
+            this.onFrame = onFrame
+        }
+
+        override fun stop() {
+            stopped++
+        }
+
+        fun deliver(frames: List<ShortArray>) = frames.forEach { onFrame?.invoke(it) }
+    }
+
     private fun frame(loud: Boolean) = ShortArray(MicFormat.FRAME_SAMPLES) { if (loud) 8_000 else 0 }
 
     @Test
@@ -92,5 +108,44 @@ class VoiceInputTest {
         assertEquals(VoiceInput.State.Listening, input.state)
         input.stop()
         assertTrue(input.state is VoiceInput.State.Heard)
+    }
+
+    @Test
+    fun aTurnThatEndsOnTheMicrophonesOwnThreadIsReadBySync() {
+        val handed = mutableListOf<ShortArray>()
+        val source = Later()
+        val input = VoiceInput(source = source, onAudio = { handed += it })
+        input.start()
+        assertEquals(VoiceInput.State.Listening, input.state)
+
+        /* Nothing has happened yet: sync must not invent a turn. */
+        assertEquals(VoiceInput.State.Listening, input.sync())
+        assertEquals(0, handed.size)
+
+        source.deliver(List(20) { frame(true) } + List(40) { frame(false) })
+        val heard = input.sync() as VoiceInput.State.Heard
+        assertEquals(50 * MicFormat.FRAME_SAMPLES, heard.samples)
+        assertEquals(1, handed.size)
+        /* The screen polls; a second read must not look like a second turn. */
+        assertEquals(heard, input.sync())
+        assertEquals(1, handed.size)
+    }
+
+    @Test
+    fun aSecondTurnAfterAFinishedOneStartsClean() {
+        val handed = mutableListOf<ShortArray>()
+        val source = Later()
+        val input = VoiceInput(source = source, onAudio = { handed += it })
+        input.start()
+        source.deliver(List(20) { frame(true) } + List(40) { frame(false) })
+        input.sync()
+        assertEquals(1, handed.size)
+
+        assertTrue(input.start())
+        assertEquals(VoiceInput.State.Listening, input.state)
+        assertEquals(0, input.captured().size)
+        source.deliver(List(20) { frame(true) } + List(40) { frame(false) })
+        assertEquals(1_000, (input.sync() as VoiceInput.State.Heard).ms)
+        assertEquals(2, handed.size)
     }
 }

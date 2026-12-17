@@ -31,9 +31,14 @@ class VoiceInput(
     var state: State = State.Idle
         private set
 
+    /* The audio of one turn is handed on once. sync() can be called any number of times after the
+       turn ended, and a second call must not look like a second turn. */
+    private var handed = false
+
     /** True when this call is what started the microphone. */
     fun start(): Boolean {
         if (state == State.Listening) return false
+        handed = false
         state = State.Listening
         session.start()
         /* A source that fails or finishes inside start() has already moved the session on; read it
@@ -50,6 +55,16 @@ class VoiceInput(
         return state
     }
 
+    /**
+     * Read the session again. The real microphone delivers frames on its own thread, so the turn can
+     * end while the screen is still showing "listening"; the screen calls this to catch up. It never
+     * starts or stops anything, and it hands the audio on at most once.
+     */
+    fun sync(): State {
+        settle()
+        return state
+    }
+
     fun captured(): ShortArray = session.captured()
 
     private fun settle() {
@@ -63,6 +78,8 @@ class VoiceInput(
 
     private fun finish(samples: ShortArray) {
         state = State.Heard(samples.size, samples.size / (MicFormat.SAMPLE_RATE / 1000))
-        if (samples.isNotEmpty()) onAudio(samples)
+        if (handed || samples.isEmpty()) return
+        handed = true
+        onAudio(samples)
     }
 }

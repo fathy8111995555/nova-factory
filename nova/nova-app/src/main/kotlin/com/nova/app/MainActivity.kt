@@ -34,6 +34,7 @@ import com.nova.ui.access.next
 import com.nova.ui.access.showsPermissions
 import com.nova.ui.StatusScreen
 import com.nova.ui.TinyVocaVoice
+import com.nova.ui.VoiceInput
 import com.nova.ui.VoiceResult
 import com.nova.ui.books.CorpusStore
 import com.nova.ui.llamaEngine
@@ -167,6 +168,10 @@ class MainActivity : ComponentActivity() {
             NovaTheme {
                 pendingApproval.value?.let { waiting -> ApprovalDialog(waiting, ::answerApproval) }
                 /* Both permissions are asked for when they are used, never at first open. */
+                /* Set when the microphone button is pressed without the permission: the grant is what
+                   starts the turn, so the person does not have to press twice. */
+                var micWanted by remember { mutableStateOf(false) }
+                var micState by remember { mutableStateOf<VoiceInput.State>(VoiceInput.State.Idle) }
                 val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
                     accessState.send(
                         AccessEvent.MicLanded(
@@ -174,6 +179,11 @@ class MainActivity : ComponentActivity() {
                             permanent = !granted && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO),
                         ),
                     )
+                    if (granted && micWanted) {
+                        micWanted = false
+                        micTurn().start()
+                        micState = micTurn().state
+                    }
                 }
                 val noticePermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
                 val askNotifications: () -> Unit = {
@@ -280,6 +290,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 LaunchedEffect(controller.status) { appState.set(controller.status) }
+                /* The turn ends on the microphone's own thread, so the screen reads the session until
+                   it says the turn is over. Nothing here decides the end; the rule in :agent does. */
+                LaunchedEffect(micState is VoiceInput.State.Listening) {
+                    while (micState is VoiceInput.State.Listening) {
+                        delay(120)
+                        micState = micTurn().sync()
+                    }
+                }
 
                 val waiting = install
                 val onPage = reopen || access.showsPermissions(accessDone)
@@ -396,6 +414,30 @@ class MainActivity : ComponentActivity() {
                             },
                             voiceBusy = voiceBusy,
                             onVoiceNotice = { showVoiceNotice() },
+                            micLine = when (val turn = micState) {
+                                VoiceInput.State.Idle -> null
+                                VoiceInput.State.Listening -> "بسمع… اتكلم وبعدها اسكت."
+                                is VoiceInput.State.Heard -> {
+                                    val seconds = turn.ms / 1000
+                                    if (seconds <= 1) "سمعت ثانية واحدة. التفريغ لسه مش موصول."
+                                    else "سمعت $seconds ثواني. التفريغ لسه مش موصول."
+                                }
+                                is VoiceInput.State.Failed -> turn.reason
+                            },
+                            micListening = micState is VoiceInput.State.Listening,
+                            onMic = mic@{
+                                if (micState is VoiceInput.State.Listening) {
+                                    micState = micTurn().stop()
+                                    return@mic
+                                }
+                                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                                    micWanted = true
+                                    micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                                    return@mic
+                                }
+                                micTurn().start()
+                                micState = micTurn().state
+                            },
                             logo = painterResource(R.mipmap.ic_launcher),
                             modelName = controller.modelName,
                             onOpenSettings = { destination = NovaDestination.SETTINGS },
@@ -518,7 +560,17 @@ class MainActivity : ComponentActivity() {
         accessState.send(AccessEvent.MicObserved(granted, permanent))
     }
 
+    /* One spoken turn, the same object the unit tests drive. Built on first use, so a phone that
+       never speaks never opens a microphone. */
+    private var spokenTurn: VoiceInput? = null
+
+    private fun micTurn(): VoiceInput = spokenTurn ?: VoiceInput(
+        source = com.nova.app.mic.MicSource(this),
+        onAudio = { samples -> DiagLog.add("mic", "a turn ended with ${samples.size} samples") },
+    ).also { spokenTurn = it }
+
     override fun onDestroy() {
+        spokenTurn?.stop()
         if (::controller.isInitialized) controller.close()
         if (::shizuku.isInitialized) shizuku.close()
         if (::micProbe.isInitialized) micProbe.close()

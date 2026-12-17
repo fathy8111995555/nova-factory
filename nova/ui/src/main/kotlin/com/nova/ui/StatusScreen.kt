@@ -65,6 +65,11 @@ fun StatusScreen(
     logo: Painter? = null,
     modelName: String? = null,
     onOpenSettings: (() -> Unit)? = null,
+    /* The microphone row. It says what the microphone is doing and nothing about what was said:
+       the turn rule decides when to stop, and turning sound into words is the recognizer's job. */
+    micLine: String? = null,
+    micListening: Boolean = false,
+    onMic: (() -> Unit)? = null,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val textLimit = 1200
@@ -118,10 +123,19 @@ fun StatusScreen(
                     if (onOpenSettings != null) TextButton(onClick = onOpenSettings) { Text("الإعدادات", fontSize = 11.sp) }
                 }
                 line.cause?.let { Text(it, color = NovaPalette.danger, fontSize = 11.sp, lineHeight = 15.sp, maxLines = 2) }
+                micLine?.let {
+                    Text(it, modifier = Modifier.testTag("chat_mic_line"),
+                        color = if (micListening) NovaPalette.gold else NovaPalette.text, fontSize = 11.sp,
+                        lineHeight = 15.sp, maxLines = 2)
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(draft, { draft = it }, modifier = Modifier.weight(1f).testTag("chat_input"),
                         placeholder = { Text("اكتب رسالتك") }, maxLines = 3, isError = draft.length > textLimit,
                         shape = RoundedCornerShape(17.dp))
+                    if (onMic != null) TextButton(onClick = onMic, modifier = Modifier.heightIn(min = 48.dp).testTag("chat_mic")) {
+                        Text(if (micListening) "سيب" else "اتكلم", fontSize = 13.sp,
+                            color = if (micListening) NovaPalette.danger else NovaPalette.gold)
+                    }
                     Button(enabled = sendEnabled, modifier = Modifier.heightIn(min = 48.dp), onClick = {
                         if (onSend(draft)) { draft = ""; focus.clearFocus() }
                     }) { Text("إرسال") }
