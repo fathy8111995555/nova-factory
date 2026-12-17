@@ -24,3 +24,16 @@ instrumentation records no reply, and it names this failure directly through
 
 With that fix the gate recorded a real reply from the shipped model on the emulator: 60 prompt
 tokens, a 512-token reply budget, a 4096-token context.
+
+## The model ships inside the APK
+
+The previous build downloaded the 491,400,032-byte model from Hugging Face on the first launch. Fa's
+decision on 16 Dec was the opposite: the model belongs inside the APK, chosen automatically, with
+nothing for the user to set up. This build does that. First run copies `assets/model.gguf` into the
+app's own storage, so a phone with no network answers on the first launch. The download stays only
+as the last resort for a build that shipped without the asset, and the screen asks before it starts,
+because it is half a gigabyte of someone's data. The install screen also offers the phone's own file
+picker and the system settings, so a failed install is never a dead end.
+
+The build prints the model's entry and size from the APK itself, and refuses the build when that
+size is not 491,400,032.
