@@ -45,8 +45,10 @@ class MicTest {
         session.start()
         assertEquals(ListenStop.END_OF_TURN, session.stop)
         assertTrue("the microphone must be released", source.stopped > 0)
-        assertEquals(60, session.frames)
-        assertEquals(60 * MicFormat.FRAME_SAMPLES, session.captured().size)
+        /* Fifty frames, not sixty: the turn ends on the thirtieth quiet frame, and the ten frames
+           left in the script are never delivered because the microphone was already stopped. */
+        assertEquals(50, session.frames)
+        assertEquals(50 * MicFormat.FRAME_SAMPLES, session.captured().size)
     }
 
     @Test
