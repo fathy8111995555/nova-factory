@@ -385,15 +385,34 @@ internal fun NovaStateCard(
 }
 
 @Composable
-fun ModelInstallScreen(done: Long, total: Long, error: String?, onRetry: () -> Unit) {
+fun ModelInstallScreen(
+    done: Long,
+    total: Long,
+    error: String?,
+    copying: Boolean,
+    canDownload: Boolean,
+    onRetry: () -> Unit,
+    onPickFile: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     val percent = if (total > 0) ((done * 100) / total).toInt().coerceIn(0, 100) else 0
     val offline = error == ModelDownloader.OFFLINE
     Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(NovaPalette.goldWash, NovaPalette.ink)))
         .padding(22.dp), contentAlignment = Alignment.Center) {
-        NovaStateCard("الموديل المحلي", if (error == null) "بنزّل الموديل مرة واحدة"
-            else if (offline) "مفيش إنترنت" else "التنزيل وقف",
-            if (error == null) "التنزيل بيكمّل من مكانه لو قفلت التطبيق."
-            else if (offline) "اتصل بالإنترنت وجرّب تاني. التنزيل بيكمّل من مكانه." else error,
+        NovaStateCard(
+            "الموديل المحلي",
+            when {
+                error == null && copying -> "بنسخ الموديل من النسخة"
+                error == null -> "بنزّل الموديل مرة واحدة"
+                offline -> "مفيش إنترنت"
+                else -> "التنزيل وقف"
+            },
+            when {
+                error == null && copying -> "الموديل جوّه التطبيق، والسخرة دي مرة واحدة بس."
+                error == null -> "التنزيل بيكمّل من مكانه لو قفلت التطبيق."
+                offline -> "اتصل بالإنترنت وجرّب تاني، أو اختار ملف الموديل من الجهاز."
+                else -> error
+            },
             alert = error != null, motion = error == null) {
             if (error == null) {
                 Spacer(Modifier.height(5.dp))
@@ -404,7 +423,13 @@ fun ModelInstallScreen(done: Long, total: Long, error: String?, onRetry: () -> U
                 Text("${done / (1024 * 1024)} من ${total / (1024 * 1024)} ميجا · $percent%",
                     color = NovaPalette.gold, style = NovaType.overline, textAlign = TextAlign.Center)
             } else {
-                Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("جرّب تاني") }
+                if (canDownload) {
+                    Button(onClick = onRetry, modifier = Modifier.fillMaxWidth()) { Text("نزّل الموديل من النت") }
+                    Spacer(Modifier.height(6.dp))
+                }
+                Button(onClick = onPickFile, modifier = Modifier.fillMaxWidth()) { Text("اختار ملف من الجهاز") }
+                Spacer(Modifier.height(6.dp))
+                Button(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) { Text("إعدادات النظام") }
             }
         }
     }
