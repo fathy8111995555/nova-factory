@@ -148,7 +148,11 @@ class NawahAsr(private val dir: File) : AsrRecognizer {
 
         val sb = StringBuilder()
         var probSum = 0.0
-        var emitted = 0
+        /* [run] counts tokens since the last blank, which is what the MAX_SYMBOLS rule needs. [total]
+           counts every token the clip produced: deciding "nothing was heard" from [run] meant any clip
+           whose last frame was a blank came back empty, and on real speech that is almost every clip. */
+        var run = 0
+        var total = 0
         var t = 0
         // The joiner returns 1024 token logits followed by 5 duration logits, and decoding takes
         // both argmaxes: on blank advance by max(duration, 1), on a token emit it, step the
@@ -159,18 +163,19 @@ class NawahAsr(private val dir: File) : AsrRecognizer {
             val tok = argmax(logits, 0, VOCAB)
             val dur = DURATIONS[argmax(logits, VOCAB, logits.size)]
             if (tok == 0) {
-                t += maxOf(dur, 1); emitted = 0; continue
+                t += maxOf(dur, 1); run = 0; continue
             }
             sb.append(vocab.getOrElse(tok) { "" })
             probSum += ln(softmax(logits, tok))
-            emitted++
+            run++
+            total++
             val next = decoderStep(e, dec, tok.toLong(), h, c) ?: return null
             pred = next.pred; h = next.h; c = next.c
             t += dur
-            if (emitted >= MAX_SYMBOLS) emitted = 0
+            if (run >= MAX_SYMBOLS) run = 0
         }
-        if (emitted == 0) return Piece("", 0.0, 0)
-        return Piece(clean(sb.toString()), exp(probSum / emitted), emitted)
+        if (total == 0) return Piece("", 0.0, 0)
+        return Piece(clean(sb.toString()), exp(probSum / total), total)
     }
 
     private class Step(val pred: FloatArray, val h: FloatArray, val c: FloatArray)
