@@ -1,0 +1,116 @@
+### nova-emulator run 53
+
+- gradle exit: 1
+- the XML results carry a failure: 0
+- the test wrote no notes file: 1
+- no reply line in any source: 1
+- a result file was written: no
+- testcases recorded: 0
+- commit: 4789c08cc9665bdb9c10f57950fb345cd09da1ec
+
+#### the test's own notes
+```text
+no notes file
+```
+#### logcat: the engine and the test
+```text
+--------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+```
+#### the crash buffer
+```text
+```
+#### the dropbox crash entries
+```text
+```
+#### the XML failures
+```text
+```
+#### failing tests
+```text
+> Task :ui:compileDebugKotlin FAILED
+```
+#### the device test log, last 80 lines
+```text
+> Task :app:processDebugManifest
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResources FROM-CACHE
+> Task :app:packageDebugAndroidTestResources
+> Task :app:processDebugAndroidTestNavigationResources FROM-CACHE
+> Task :app:parseDebugAndroidTestLocalResources FROM-CACHE
+> Task :app:processDebugManifestForPackage
+> Task :app:generateDebugAndroidTestRFile
+> Task :app:javaPreCompileDebugAndroidTest FROM-CACHE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugResources
+> Task :app:mergeDebugAssets
+> Task :app:processDebugResources
+> Task :app:generateDebugGlobalSynthetics
+> Task :app:compressDebugAssets
+> Task :app:desugarDebugFileDependencies
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
+> Task :core:compileKotlin
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar
+> Task :app:mergeExtDexDebug
+> Task :engine:compileKotlin
+> Task :engine:compileJava NO-SOURCE
+> Task :engine:classes UP-TO-DATE
+> Task :engine:jar
+> Task :app:mergeDebugNativeLibs
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:stripDebugDebugSymbols
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:generateDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:checkDebugAndroidTestAarMetadata
+
+> Task :ui:compileDebugKotlin
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:181:28 Unresolved reference 'agent'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:186:19 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:186:19 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:186:19 Candidate 'fun <T, R> T.let(block: (T) -> R): R' is inapplicable because of a receiver type mismatch. Actual receiver type is '??? (Unresolved qualified name: com.nova.agent.ToolLoop)'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:186:25 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:228:45 Unresolved reference 'agent'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:234:31 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:234:31 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:234:31 Candidate 'fun <T, R> T.run(block: T.() -> R): R' is inapplicable because of a receiver type mismatch. Actual receiver type is '??? (Unresolved qualified name: com.nova.agent.ToolLoop)'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:235:35 Unresolved reference 'ok'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:235:46 Unresolved reference 'summary'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:235:67 Unresolved reference 'reason'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:245:54 Unresolved reference 'turns'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:245:73 Unresolved reference 'ok'.
+
+> Task :ui:compileDebugKotlin FAILED
+> Task :app:mergeExtDexDebugAndroidTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797510085461.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/nova-factory/nova-factory/nova/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':ui:compileDebugKotlin' (registered by plugin 'com.android.internal.library').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_REFERENCE
+       Kotlin compiler error
+         Unresolved reference 'agent'.
+         Location: /home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:181
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 48s
+60 actionable tasks: 44 executed, 16 from cache
+```
