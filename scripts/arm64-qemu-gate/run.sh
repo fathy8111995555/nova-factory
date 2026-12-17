@@ -57,9 +57,13 @@ echo "== tools =="
 # five attempts, curl exit 28, zero bytes, 725 s gone and the whole build red for a download that
 # has nothing to do with the library. The runner's own Ubuntu archive carries an aarch64 cross
 # compiler and qemu, so nothing here comes from a single third-party host any more.
-if ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1 || ! command -v qemu-aarch64-static >/dev/null 2>&1; then
+if ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1 || ! { command -v qemu-aarch64-static >/dev/null 2>&1 || command -v qemu-aarch64 >/dev/null 2>&1; }; then
   sudo apt-get update -qq
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user-static
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+  # The static qemu is not in every Ubuntu release ("Package 'qemu-user-static' has no
+  # installation candidate" on the 24.04 runner), and the dynamic one is the same emulator.
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-user-static \
+    || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq qemu-user
 fi
 CC=aarch64-linux-gnu-gcc
 QEMU=$(command -v qemu-aarch64-static || command -v qemu-aarch64)
