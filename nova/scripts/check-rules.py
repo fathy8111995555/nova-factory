@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """The phone rules that are not a promise to anyone: they are what makes the app work at all.
 
+Run beside check-decisions.py in the same step: one file guards what Fa asked for, this one guards
+what the code has to be true for the app to work.
+
 Three of them, each found by reading the tree rather than by trusting a report:
 
   internet        every online provider is an HTTPS call, and without the permission it throws
