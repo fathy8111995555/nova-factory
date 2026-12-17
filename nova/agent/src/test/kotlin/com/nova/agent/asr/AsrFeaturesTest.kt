@@ -44,13 +44,17 @@ class AsrFeaturesTest {
 
     @Test
     fun doublingEverySampleAddsExactlyTheLogOfFourToEveryBin() {
-        val quiet = features.compute(tone(1_600, amplitude = 2_000.0))
-        val loud = features.compute(tone(1_600, amplitude = 4_000.0))
-        assertEquals(quiet.size, loud.size)
+        val quiet = tone(1_600, amplitude = 2_000.0)
+        /* Doubled in the integers, not regenerated: a second rounding to Short would move a bin by
+           an LSB-sized amount and the assertion would be measuring rounding, not the front end. */
+        val loud = ShortArray(quiet.size) { i -> (quiet[i].toInt() * 2).toShort() }
+        val a = features.compute(quiet)
+        val b = features.compute(loud)
+        assertEquals(a.size, b.size)
         val expected = ln(4.0)
-        for (t in quiet.indices) {
+        for (t in a.indices) {
             for (m in 0 until features.melBins) {
-                assertEquals("frame $t bin $m", expected, loud[t][m] - quiet[t][m], 1e-6)
+                assertEquals("frame $t bin $m", expected, b[t][m] - a[t][m], 1e-6)
             }
         }
     }
