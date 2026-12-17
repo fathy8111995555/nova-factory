@@ -9,7 +9,7 @@ import java.io.File
  * another way to fail. Reading, writing, one line replaced, and the shape of the tree are enough for
  * the first honest agent loop; anything else waits for evidence that it is needed.
  */
-class Workspace(private val root: File, private val maxBytes: Int = 24_000) {
+class Workspace(val root: File, private val maxBytes: Int = 24_000) {
 
     val readFile = object : Tool {
         override val spec = ToolSpec(

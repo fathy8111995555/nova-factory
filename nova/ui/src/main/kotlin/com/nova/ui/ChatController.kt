@@ -258,11 +258,15 @@ class ChatController(
        is module-scoped in Kotlin - it was the compile error that stopped the APK in build 383. */
     fun askOnce(prompt: String, onBlock: (com.nova.agent.Parsed, Long) -> Unit = { _, _ -> }): String {
         val out = StringBuilder()
+        /* The loop hands over the body of one turn, not a finished prompt. It goes through the same
+           template and the same identity line as a plain question: sent raw, the model gets text with
+           no role boundaries and no idea who it is, and the answer reads like a broken model. */
+        val input = assemble(null, "", prompt)
         val done = java.util.concurrent.CountDownLatch(1)
         var failure: String? = null
         val stream = com.nova.agent.StreamingParse()
         val started = System.currentTimeMillis()
-        engine.generate(GenerateRequest(prompt, PromptBudget.REPLY_TOKENS)) { event ->
+        engine.generate(GenerateRequest(input, PromptBudget.REPLY_TOKENS)) { event ->
             when (event) {
                 is TokenEvent.Delta -> {
                     out.append(event.text)
@@ -283,6 +287,17 @@ class ChatController(
         done.await(300, java.util.concurrent.TimeUnit.SECONDS)
         failure?.let { throw IllegalStateException(it) }
         return out.toString()
+    }
+
+    /**
+     * What the wrapper costs before any text goes in.
+     *
+     * The loop's budget measures the body it builds, and the wrapper is spent before that body
+     * starts: without this number the loop plans a prompt that is already too big when it is sent.
+     */
+    fun turnOverheadTokens(): Int {
+        val empty = assemble(null, "", "")
+        return engine.countTokens(empty) ?: PromptBudget.ceiling(empty)
     }
 
     /**

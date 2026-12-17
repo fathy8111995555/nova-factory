@@ -1,5 +1,7 @@
 package com.nova.agent
 
+import java.io.File
+
 /** What happens during a run, in order. The screen reads this; nothing else invents a state. */
 sealed interface LoopEvent {
     data class ModelSaid(val turn: Int, val text: String) : LoopEvent
@@ -25,6 +27,10 @@ class ToolLoop(
     private val ask: (String) -> String,
     private val guard: Guard = Guard(),
     private val maxTurns: Int = 6,
+    /* Where the actions land. The gate digests the files an action names, and a gate that is not
+       told where the workspace is has nothing to digest: every action would be recorded as having
+       changed nothing. */
+    private val workspace: File? = null,
     /* The one place an action happens. Without an approval path the gate answers no, so a write is
        refused instead of quietly running. */
     private val gate: Gate = Gate({ Answer.NO }),
@@ -79,7 +85,7 @@ class ToolLoop(
                         return LoopResult(false, "", turn, reason)
                     }
                     guard.check(parsed.name, parsed.args)?.let { return stop(it, turn) }
-                    val outcome = gate.run(tool, parsed.args)
+                    val outcome = gate.run(tool, parsed.args, workspace)
                     if (outcome.refused) {
                         val reason = outcome.result.output
                         onEvent(LoopEvent.Stopped(reason))

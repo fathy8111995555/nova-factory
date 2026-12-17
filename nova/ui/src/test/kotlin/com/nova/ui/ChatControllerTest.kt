@@ -89,6 +89,37 @@ class ChatControllerTest {
         names.forEach { File(this, it).writeText("fixture") }
     }
 
+    /**
+     * The tool path sends the same turn shape as a plain question.
+     *
+     * The loop hands over the body of a turn, not a prompt. Sent raw, the model gets text with no
+     * role boundaries and no identity line, and it answers like a model that broke - which is what
+     * the audit found at ToolLoop:42 and askOnce:259.
+     */
+    @Test fun theToolPathSendsTheTemplateAndTheIdentityLine() {
+        val dir = Files.createTempDirectory("nova-agent-workspace-").toFile()
+        File(dir, "notes.txt").writeText("سطر واحد\n")
+        val engine = ScriptedEngine(
+            listOf(
+                "```tool\n{\"tool\": \"read_file\", \"args\": {\"path\": \"notes.txt\"}}\n```",
+                "```done\n{\"summary\": \"قريت\"}\n```",
+            ),
+        )
+        val chat = ChatController(engine, modelIo = { it() }, dispatch = { it() })
+        chat.start(directory("test.gguf"))
+        chat.toolLoop = com.nova.agent.ToolLoop(
+            tools = com.nova.agent.Workspace(dir).tools,
+            budget = com.nova.agent.ContextBudget({ it.length }, 4000),
+            ask = { prompt -> chat.askOnce(prompt) },
+        )
+        assertTrue(chat.ask("اقرا notes.txt"))
+        val sent = engine.prompts.first()
+        assertTrue("the system turn must be there", sent.contains("<|im_start|>system"))
+        assertTrue("the identity line must be there", sent.contains(com.nova.core.Identity.block()))
+        assertTrue("the assistant marker must be there", sent.contains("<|im_start|>assistant"))
+        assertTrue("the wrapper costs something", chat.turnOverheadTokens() > 0)
+    }
+
     @Test fun loadingDoesNotSendAnUnsolicitedQuestion() {
         val engine = Engine(); val chat = ChatController(engine)
         chat.start(directory("test.gguf"))

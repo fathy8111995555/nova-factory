@@ -3,6 +3,7 @@ package com.nova.agent
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -111,5 +112,36 @@ class ToolLoopTest {
         val result = tool.run(mapOf("path" to "../../etc/passwd"))
         assertFalse(result.ok)
         assertTrue(result.output.contains("جوه مساحة العمل"))
+    }
+
+    /**
+     * The witness is a fact about the disk, and it is measured through the loop.
+     *
+     * Handing the gate a workspace of its own proves a path nothing runs: the loop is the only
+     * caller, so the loop is what has to carry the root. Before this test the gate was called
+     * without one and every action was recorded as having changed nothing.
+     */
+    @Test
+    fun theWitnessSeesTheFileChangeThroughTheLoop() {
+        val seen = mutableListOf<Witness>()
+        var index = 0
+        val replies = listOf(
+            "```tool\n{\"tool\": \"write_file\", \"args\": {\"path\": \"a.txt\", \"content\": \"مرحبا\"}}\n```",
+            "```done\n{\"summary\": \"كتبت الملف\"}\n```",
+        )
+        val toolLoop = ToolLoop(
+            tools = Workspace(root).all,
+            budget = budget(),
+            ask = { index++; replies.getOrElse(index - 1) { "" } },
+            workspace = root,
+            gate = Gate({ Answer.YES }, record = { seen.add(it) }),
+        )
+        val result = toolLoop.run("اكتب ملف")
+        assertTrue("the run must finish", result.ok)
+        val witness = seen.last()
+        assertTrue("the write must be recorded as run", witness.ran)
+        assertEquals("absent", witness.before["a.txt"])
+        assertNotEquals("absent", witness.after["a.txt"])
+        assertTrue("the witness must see the change", witness.changed)
     }
 }

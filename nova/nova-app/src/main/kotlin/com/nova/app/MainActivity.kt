@@ -542,9 +542,16 @@ class MainActivity : ComponentActivity() {
         val workspace = com.nova.agent.Workspace(java.io.File(filesDir, "workspace").apply { mkdirs() })
         controller.toolLoop = com.nova.agent.ToolLoop(
             tools = workspace.tools,
+            /* The gate digests the files an action names, so it has to be told where they live; the
+               same root the tools already write through, not a second one. */
+            workspace = workspace.root,
             budget = com.nova.agent.ContextBudget(
                 countTokens = { text -> router.countTokens(text) ?: com.nova.engine.PromptBudget.ceiling(text) },
-                room = 3072,
+                /* The whole window, less the reply's room, less what the loop's own turn costs, less
+                   the template wrapper it is sent inside: the budget measures the body, and the rest
+                   is already spent before the body starts. */
+                room = (com.nova.engine.PromptBudget.room(router.contextSize()) - controller.turnOverheadTokens())
+                    .coerceAtLeast(512),
             ),
             ask = { prompt ->
                 controller.askOnce(prompt) { parsed, ms ->
@@ -566,16 +573,40 @@ class MainActivity : ComponentActivity() {
 
     private fun askApproval(approval: com.nova.agent.Approval): com.nova.agent.Answer {
         approvalAnswer.clear()
-        runOnUiThread { pendingApproval.value = approval }
+        /* Shown, then decided, then gone - each step waited on before the next. A dialog left on
+           screen after the decision is a tap that cannot count, which reads as a lost approval. */
+        val shown = java.util.concurrent.CountDownLatch(1)
+        runOnUiThread {
+            pendingApproval.value = approval
+            shown.countDown()
+        }
+        shown.await(2, java.util.concurrent.TimeUnit.SECONDS)
         DiagLog.add("agent", "approval asked: ${approval.tool}")
         val answer = approvalAnswer.poll(120, java.util.concurrent.TimeUnit.SECONDS)
+            ?: approvalAnswer.poll()
             ?: com.nova.agent.Answer.NO
-        runOnUiThread { pendingApproval.value = null }
+        val gone = java.util.concurrent.CountDownLatch(1)
+        runOnUiThread {
+            if (pendingApproval.value === approval) pendingApproval.value = null
+            gone.countDown()
+        }
+        gone.await(2, java.util.concurrent.TimeUnit.SECONDS)
         DiagLog.add("agent", "approval ${approval.tool}: $answer")
         return answer
     }
 
+    /**
+     * One tap, and the question closes in the same frame.
+     *
+     * A tap that arrives when nothing is on screen is not an answer to anything, so it is logged and
+     * dropped: a press that lands after the window closed can never look like a yes.
+     */
     private fun answerApproval(answer: com.nova.agent.Answer) {
+        if (pendingApproval.value == null) {
+            DiagLog.add("agent", "a tap came after the question closed, ignored")
+            return
+        }
+        pendingApproval.value = null
         approvalAnswer.offer(answer)
     }
 
