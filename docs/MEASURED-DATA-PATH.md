@@ -119,9 +119,9 @@ q34 q35 q37 q42، منهم ٣ في نفس الباب ومقطع تاني):**
 
 ## ٧) إعادة التشغيل
 
+ملفا `sufi_corpus.db.gz` و`brain_graph.db.gz` غير موجودين في الريبو. لو محتاجهم، جيبهم من مصدر محلي مصرّح لك باستخدامه، وفكّ ضغطهما إلى `sufi_corpus.db` و`brain_graph.db` في مجلد العمل قبل تشغيل الأوامر التالية.
+
 ```
-gunzip -k app/src/main/assets/sufi/sufi_corpus.db.gz
-gunzip -k app/src/main/assets/brain/brain_graph.db.gz
 python3 qa/nova-ruler/nova_eval.py --questions qa/nova-ruler/questions.json \
     --db sufi_corpus.db --graph brain_graph.db --path a            # الكتب الأول
 python3 qa/nova-ruler/nova_eval.py --questions qa/nova-ruler/questions.json \
