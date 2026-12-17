@@ -47,6 +47,16 @@ size_of_app() { adb shell "run-as $PKG du -sk /data/data/$PKG 2>/dev/null | cut 
 model_bytes() { adb shell "run-as $PKG ls -l files/models/nova-model.gguf 2>/dev/null | awk '{print \$5}'"; }
 # Which app owns the screen. Step 8 once dumped a WebView browser on google.com instead of the app,
 # so the tour now names the foreground app before it trusts anything on the screen.
+front_activity() { adb shell "dumpsys activity activities 2>/dev/null" | sed -n "s/.*mResumedActivity: ActivityRecord{[^ ]* [^ ]* \\([^ ]*\\) .*/\\1/p" | head -1; }
+# Reading text off whatever app happens to be in front is how a step once reported a browser as the
+# app. Every step that reads the screen proves the screen is Nova's first, or it fails there.
+require_app() {
+  front=$(front_activity)
+  case "$front" in
+    "$PKG"/*) echo "foreground: $front"; return 0;;
+  esac
+  fail "$1" "the app is not in front: [${front:-none}] owns the screen, so nothing on it was read"
+}
 focus_pkg() { adb shell "dumpsys window 2>/dev/null" | sed -n "s/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^\/]*\)\/.*/\1/p" | head -1; }
 
 # The two python helpers the settings step needs, written next to this script so the tour is one file.
@@ -74,10 +84,12 @@ adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb logcat -c || true
 adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 12
+require_app 1
 say 1 "first screen after opening, app size $(size_of_app) KB"
 shot first-open
 
 say 2 "the permissions or install page, one screenshot per state"
+require_app 2
 shot install-state
 dump_ui
 python3 - <<'PY' >> "$SUM" 2>/dev/null || true
@@ -107,11 +119,16 @@ while [ $SECONDS -lt $DEADLINE ]; do
 done
 bytes=$(model_bytes)
 if [ -z "$bytes" ] || [ "$bytes" -lt 491400032 ]; then
-  say 3 "the in-app download did not finish; placing the same pinned model where the app expects it"
+  # The step itself failed. The adb copy lets the rest of the tour run, and the verdict says so:
+  # a recovered step is never counted as passed.
+  say 3 FAILED "the in-app download did not finish in 20 minutes; the model is placed by adb so the rest can run"
+  FAILED_STEPS="${FAILED_STEPS:-} 3"
+  RECOVERED=1
   adb push "$MODEL_LOCAL" /data/local/tmp/nova-model.gguf >/dev/null || fail 3 "adb push of the model failed"
   adb shell "run-as $PKG mkdir -p files/models" || fail 3 "cannot create files/models in the app sandbox"
   adb shell "run-as $PKG cp /data/local/tmp/nova-model.gguf files/models/nova-model.gguf" || fail 3 "cannot copy the model into the app sandbox"
   adb shell "run-as $PKG ls -l files/models" >> "$SUM" 2>&1 || true
+  say 3 "recovered by hand: this is not the download passing"
 fi
 bytes=$(model_bytes)
 say 3 "model bytes in the app sandbox: ${bytes:-none}, app size $(size_of_app) KB"
@@ -123,6 +140,7 @@ shot after-model
 say 3 "app size after the model is in place: $(size_of_app) KB"
 
 say 4 "ask one question and wait for the answer"
+require_app 4
 if ! tap_text "الشات"; then tap_text "ابدأ"; fi
 sleep 5
 shot chat-opened
@@ -153,7 +171,8 @@ if [ "$(focus_pkg)" != "$PKG" ]; then
 fi
 tap_text "الإعدادات" || echo "no settings entry found"
 sleep 4
-say 8 "foreground after tapping settings: $(focus_pkg)"
+require_app 8
+say 8 "foreground after tapping settings: $(front_activity)"
 shot settings-providers
 dump_ui
 {
@@ -246,4 +265,10 @@ fi
 if [ "${ANSWERED:-0}" != "1" ]; then
   fail 4 "no answer appeared within 300 seconds of the question"
 fi
+if [ -n "${FAILED_STEPS:-}" ]; then
+  say 9 "TOUR RESULT: PARTIAL — steps failed:${FAILED_STEPS}. A tour that needed recovery is not a pass."
+  echo "::error::tour partial: steps${FAILED_STEPS} did not pass on their own; the rest of the tour was recovered by hand"
+  exit 2
+fi
+say 9 "TOUR RESULT: PASS — a clean install, the in-app download, one answer, and no recovery anywhere"
 exit 0
