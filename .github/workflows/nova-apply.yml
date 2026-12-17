@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   apply:
@@ -39,3 +40,7 @@ jobs:
           git status --short
           git commit -m "$MSG"
           git push origin HEAD:compose
+          # A push made with GITHUB_TOKEN starts no workflow, so the commit that carries the code
+          # would never be built. Dispatch the build on the commit that was just made.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/nova.yml/dispatches" \
+            -f ref=compose || echo "::warning::could not dispatch nova.yml"
