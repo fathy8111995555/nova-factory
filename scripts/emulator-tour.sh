@@ -12,7 +12,9 @@
 # The instrumented tests in the same run include MicCaptureTest, which records from the
 # emulator's own microphone and logs "NovaMic frames=... samples=... peak=... rms=...": that line
 # is the evidence that AudioRecord delivers whole 20 ms frames at 16 kHz, which no unit test can
-# show.
+# show. ChatScreenTest is the one that draws all five screens and screenshots them; it stopped
+# compiling when SettingsScreen grew its key field, and that alone blocked every instrumented test
+# from running, so this run only proves something once the androidTest source set compiles.
 set -uo pipefail
 
 PKG=${PKG:-com.builder.htmlapp.nova2}
