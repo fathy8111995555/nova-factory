@@ -2,7 +2,7 @@ package com.nova.app
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import com.nova.memory.Sealer
+import nova.memory.Sealer
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -43,7 +43,7 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
     override fun open(blob: ByteArray): ByteArray? = try {
         val key = secret() ?: return null
         if (blob.size <= MAGIC.size + 1) return null
-        if (String(blob, 0, MAGIC.size, Charsets.US_ASCII) != MAGIC) return null
+        if (!blob.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) return null
         val ivLength = blob[MAGIC.size].toInt() and 0xFF
         if (ivLength <= 0 || blob.size <= MAGIC.size + 1 + ivLength) return null
         val iv = blob.copyOfRange(MAGIC.size + 1, MAGIC.size + 1 + ivLength)
@@ -85,6 +85,6 @@ class KeystoreSealer(private val alias: String = DEFAULT_ALIAS) : Sealer {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val DEFAULT_ALIAS = "nova-memory"
         private const val TAG_BITS = 128
-        private const val MAGIC = "NKM1"
+        private val MAGIC = "NKM1".toByteArray(Charsets.US_ASCII)
     }
 }
