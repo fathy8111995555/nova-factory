@@ -24,8 +24,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # A hung Gradle daemon should die here, not six hours later.
-    timeout-minutes: 45
+    # A hung Gradle daemon should die here, not six hours later. The arm64 qemu gate adds a cold
+    # toolchain, the 491 MB model and a qemu run on top of the assemble, so the ceiling moved up.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
