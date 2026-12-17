@@ -269,6 +269,49 @@ jobs:
           cat /tmp/nova-decisions.txt >> /tmp/nova-evidence.txt
           cat /tmp/nova-rules.txt >> /tmp/nova-evidence.txt
 
+      # A red gate has to leave its reason where it can be read without a sign-in. The compile log and
+      # the emulator report already do this; the decisions and the rules did not, so a failing gate
+      # could only be guessed at. This step runs on any failure in this job and pushes what the gates
+      # said to the evidence branch.
+      - name: Keep the gate's own reasons on the evidence branch
+        if: failure()
+        run: |
+          set -euo pipefail
+          {
+            echo "### nova-build $GITHUB_RUN_NUMBER - what the gates said"
+            echo ""
+            echo "#### decisions and rules"
+            echo '```text'
+            cat /tmp/nova-decisions.txt 2>/dev/null || echo "the decisions check wrote nothing"
+            cat /tmp/nova-rules.txt 2>/dev/null || echo "the rules check wrote nothing"
+            echo '```'
+            echo "#### the gates step"
+            echo '```text'
+            tail -120 /tmp/gates.log 2>/dev/null || echo "the gates step wrote no log"
+            echo '```'
+          } > /tmp/nova-gate.txt
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git fetch -q origin evidence 2>/dev/null || true
+          if git rev-parse --verify -q origin/evidence > /dev/null; then
+            git checkout -q -B evidence origin/evidence
+          else
+            git checkout -q -B evidence
+          fi
+          mkdir -p evidence
+          cp /tmp/nova-gate.txt "evidence/nova-build-$GITHUB_RUN_NUMBER-gates.txt"
+          cp /tmp/nova-gate.txt evidence/latest-nova-build-gates.txt
+          git add evidence
+          git commit -q -m "evidence: nova-build $GITHUB_RUN_NUMBER gates" || exit 0
+          for i in 1 2 3; do
+            git fetch -q origin evidence 2>/dev/null || true
+            if git rev-parse --verify -q origin/evidence > /dev/null; then
+              git rebase -q -X ours origin/evidence > /dev/null 2>&1 || git rebase --abort > /dev/null 2>&1 || true
+            fi
+            if git push -q origin evidence; then echo "gate evidence pushed on try $i"; break; fi
+            sleep 5
+          done
+
       - name: Keep the evidence when a gate fails
         if: failure()
         uses: actions/upload-artifact@v4
