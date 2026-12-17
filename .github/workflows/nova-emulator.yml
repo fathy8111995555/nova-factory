@@ -153,31 +153,54 @@ jobs:
             echo "### device storage" >> "$GITHUB_STEP_SUMMARY"
             adb shell df -h /data >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             ls -l shots >> "$GITHUB_STEP_SUMMARY"
-            # The runner runs this script one line at a time, so STATUS from a previous line is
-            # gone here. Read the file back, or a failed test still exits 0 and the gate lies.
-            {
-              echo "### nova-emulator run $GITHUB_RUN_NUMBER"
-              echo ""
-              echo "- gradle exit: $(cat /tmp/test.status 2>/dev/null || echo unknown)"
-              echo "- commit: $GITHUB_SHA"
-              echo ""
-              echo "#### the test's own notes"
-              echo '```text'
-              cat shots/notes/nova-inference.txt 2>/dev/null || echo "no notes file"
-              echo '```'
-              echo "#### logcat: the engine and the test"
-              echo '```text'
-              tail -120 /tmp/nova-inference.log 2>/dev/null || true
-              echo '```'
-              echo "#### failing tests"
-              echo '```text'
-              grep -E "FAILED$|FAILED \\(|AssertionError|expected:|the model must" /tmp/test.log 2>/dev/null | head -40 || true
-              echo '```'
-              echo "#### the device test log, last 80 lines"
-              echo '```text'
-              tail -80 /tmp/test.log 2>/dev/null || true
-              echo '```'
-            } > /tmp/nova-emu-evidence.txt 2>&1 || true
+            # The runner runs this script one line at a time: a variable set on one line is gone on
+            # the next, and a multi-line { } block arrives as a single "{" and kills the step with a
+            # syntax error before the evidence is written. Every check therefore writes a file, and
+            # the decision is read back from those files on one line.
+            grep -rqE "<failure|<error" nova/nova-app/build/outputs/androidTest-results 2>/dev/null && echo 1 > /tmp/xml.failed || echo 0 > /tmp/xml.failed
+            test -s shots/notes/nova-inference.txt && echo 0 > /tmp/notes.missing || echo 1 > /tmp/notes.missing
+            adb logcat -d -b crash > /tmp/nova-crash.log 2>&1 || true
+            adb shell dumpsys dropbox --print > /tmp/nova-dropbox.log 2>&1 || true
+            rm -f /tmp/nova-emu-evidence.txt
+            echo "### nova-emulator run $GITHUB_RUN_NUMBER" >> /tmp/nova-emu-evidence.txt
+            echo "" >> /tmp/nova-emu-evidence.txt
+            echo "- gradle exit: $(cat /tmp/test.status 2>/dev/null || echo unknown)" >> /tmp/nova-emu-evidence.txt
+            echo "- the XML results carry a failure: $(cat /tmp/xml.failed 2>/dev/null || echo unknown)" >> /tmp/nova-emu-evidence.txt
+            echo "- the test wrote no notes file: $(cat /tmp/notes.missing 2>/dev/null || echo unknown)" >> /tmp/nova-emu-evidence.txt
+            echo "- commit: $GITHUB_SHA" >> /tmp/nova-emu-evidence.txt
+            echo "" >> /tmp/nova-emu-evidence.txt
+            echo "#### the test's own notes" >> /tmp/nova-emu-evidence.txt
+            echo '```text' >> /tmp/nova-emu-evidence.txt
+            cat shots/notes/nova-inference.txt >> /tmp/nova-emu-evidence.txt 2>/dev/null || echo "no notes file" >> /tmp/nova-emu-evidence.txt
+            echo '```' >> /tmp/nova-emu-evidence.txt
+            echo "#### logcat: the engine and the test" >> /tmp/nova-emu-evidence.txt
+            echo '```text' >> /tmp/nova-emu-evidence.txt
+            tail -120 /tmp/nova-inference.log >> /tmp/nova-emu-evidence.txt 2>/dev/null || true
+            echo '```' >> /tmp/nova-emu-evidence.txt
+            echo "#### the crash buffer" >> /tmp/nova-emu-evidence.txt
+            echo '```text' >> /tmp/nova-emu-evidence.txt
+            tail -150 /tmp/nova-crash.log >> /tmp/nova-emu-evidence.txt 2>/dev/null || true
+            echo '```' >> /tmp/nova-emu-evidence.txt
+            echo "#### the dropbox crash entries" >> /tmp/nova-emu-evidence.txt
+            echo '```text' >> /tmp/nova-emu-evidence.txt
+            grep -A 40 -iE "cmd_line: com.builder.htmlapp.nova2|Process: com.builder.htmlapp.nova2|signal " /tmp/nova-dropbox.log 2>/dev/null | head -200 >> /tmp/nova-emu-evidence.txt || true
+            echo '```' >> /tmp/nova-emu-evidence.txt
+            echo "#### the XML failures" >> /tmp/nova-emu-evidence.txt
+            echo '```text' >> /tmp/nova-emu-evidence.txt
+            grep -rh -A 3 -E "<failure|<error" nova/nova-app/build/outputs/androidTest-results >> /tmp/nova-emu-evidence.txt 2>/dev/null || true
+            echo '```' >> /tmp/nova-emu-evidence.txt
+            echo "#### failing tests" >> /tmp/nova-emu-evidence.txt
+            echo '```text' >> /tmp/nova-emu-evidence.txt
+            grep -E "FAILED$|FAILED \\(|AssertionError|expected:|the model must" /tmp/test.log 2>/dev/null | head -40 >> /tmp/nova-emu-evidence.txt || true
+            echo '```' >> /tmp/nova-emu-evidence.txt
+            echo "#### the device test log, last 80 lines" >> /tmp/nova-emu-evidence.txt
+            echo '```text' >> /tmp/nova-emu-evidence.txt
+            tail -80 /tmp/test.log >> /tmp/nova-emu-evidence.txt 2>/dev/null || true
+            echo '```' >> /tmp/nova-emu-evidence.txt
+            cat /tmp/nova-emu-evidence.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+            # Gradle says BUILD SUCCESSFUL even when the instrumentation process crashed, so the exit
+            # code alone is a gate that lies. The XML and the missing notes file are the record.
+            if [ "$(cat /tmp/xml.failed 2>/dev/null)" = "1" ] || [ "$(cat /tmp/notes.missing 2>/dev/null)" = "1" ]; then echo "::error::the device test did not record a reply: see the XML failures and the crash buffer"; exit 1; fi
             # A missing status file is a gate that could not run: that is a failure, not a pass.
             exit $(cat /tmp/test.status 2>/dev/null || echo 1)
 
