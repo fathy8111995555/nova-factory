@@ -57,7 +57,13 @@ class ToolLoopTest {
 
     @Test
     fun aRunWithoutTheCompletionBlockStopsWithAReasonAndNotASilentSuccess() {
-        val (result, events) = loop(listOf("كلام من غير بلوك"), maxTurns = 3)
+        /* Three replies, not one: the helper answers a completion block once the script runs out, so a
+           single reply made this test pass the loop instead of starving it. The run only fails when
+           every turn it is given is a non-block. */
+        val (result, events) = loop(
+            listOf("كلام من غير بلوك", "وبرضه كلام", "ولا بلوك لسه"),
+            maxTurns = 3,
+        )
         assertFalse(result.ok)
         assertTrue("the reason must be in Arabic", result.reason!!.contains("دورات"))
         assertTrue(events.any { it is LoopEvent.Stopped })

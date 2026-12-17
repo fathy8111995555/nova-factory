@@ -195,8 +195,11 @@ class InterruptTest {
 
     @Test fun twoEscapesEndTheSessionAndOneDoesNot() {
         val stop = Interrupt()
-        assertFalse(stop.key("Escape"))
-        assertFalse(stop.sessionOver)
+        /* The first escape stops the run - that is what the return value means - but it does not end
+           the session. Only the second one does. The test used to assert the first escape returned
+           false, which is the opposite of the contract written on Interrupt.key. */
+        assertTrue("the first escape stops the run", stop.key("Escape"))
+        assertFalse("one escape must not end the session", stop.sessionOver)
         assertTrue(stop.key("Escape"))
         assertTrue(stop.sessionOver)
     }
