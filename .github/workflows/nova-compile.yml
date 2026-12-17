@@ -59,9 +59,12 @@ jobs:
           echo "----- every error line -----"
           grep -E "^e: |error:|FAILED|What went wrong" /tmp/compile.log || echo "no error line"
           # One annotation per error line, so the list can be read without an authenticated log.
+          # `|| true`: with `pipefail`, a grep that matches nothing returns 1 and bash -e then kills
+          # the step before the evidence is pushed - which is exactly what happened on run 5, where the
+          # compile was clean and only the tests failed, so the log was never published.
           grep -E "^e: " /tmp/compile.log | head -40 | while IFS= read -r line; do
             echo "::error::$line"
-          done
+          done || true
           {
             echo "### nova-compile"
             echo ""
