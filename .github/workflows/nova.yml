@@ -44,6 +44,19 @@ jobs:
           echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
           ls -l "$ASSET"
 
+      # The model ships inside the APK. A phone with no network answers on the first launch, and
+      # nobody is asked to download half a gigabyte. The digest is pinned here, so a changed or
+      # truncated download fails the build instead of shipping a model that cannot answer.
+      - name: The model that ships in the app
+        run: |
+          set -euo pipefail
+          mkdir -p nova/nova-app/src/main/assets
+          MODEL=nova/nova-app/src/main/assets/model.gguf
+          curl -fsSL "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf" -o "$MODEL"
+          test "$(stat -c%s "$MODEL")" = 491400032
+          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  $MODEL" | sha256sum -c -
+          ls -l "$MODEL"
+
       # The books are his own corpus, so they are not in this public repository. They sit on a draft
       # release only the owner can read, and the build fetches them with the run's own token. The
       # digest of the unpacked database is checked here, so a truncated fetch fails before signing.
@@ -201,6 +214,13 @@ jobs:
           for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/sufi_corpus.db assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
             grep -Fx "$entry" apk-files.txt
           done
+          # The model, with its size read from the package itself: the file has to be there and it
+          # has to be the pinned 491,400,032 bytes, or the first launch has nothing to copy out.
+          echo "----- the model inside the APK -----"
+          unzip -l "$APK" assets/model.gguf
+          MODEL_BYTES=$(unzip -l "$APK" assets/model.gguf | awk '$4 == "assets/model.gguf" {print $1}')
+          echo "model bytes in the APK: $MODEL_BYTES"
+          test "$MODEL_BYTES" = "491400032"
           # The engine the app loads, and the symbols it calls, checked in the packaged library and
           # not in the source tree: a shim without its library is a dead app.
           echo "----- native libraries in the APK -----"
