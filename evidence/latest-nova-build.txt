@@ -1,16 +1,16 @@
 ### nova build
 
 - APK: app-release.apk
-- size: 98226365 bytes
-- sha256: 4ed604465d13cb7e16330174c0f44bdb9dbf7f29d487e420ae671010db586716
-- versionCode: 1104110454
-- run: 454
-- commit: 5ea22ab15182086587ea48d0041eec2d0773ddaf
-- draft: build-454
+- size: 98226369 bytes
+- sha256: 2af1cf2120be2c050727d66f51d59a1e302f26edc63fa68809c5a344ceb3ea75
+- versionCode: 1104110457
+- run: 457
+- commit: e69e0562e3d5f540a8fde29f612be6ad9a53c35e
+- draft: build-457
 
 #### package
 ```text
-package: name='com.builder.htmlapp.nova2' versionCode='1104110454' versionName='2.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+package: name='com.builder.htmlapp.nova2' versionCode='1104110457' versionName='2.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
 ```
 #### files in the APK
 ```text
@@ -69,7 +69,7 @@ Packaged SQLite corpus: 19 books, 20568 passages; no preview fixture titles in c
 PASS language               Kotlin only, 5 files with @Composable screens
 PASS model-not-in-apk       no model inside the package
 PASS one-model-copy         one location (files/models) and no copy out of the assets
-PASS apk-size               the package is 98226365 bytes, under 150,000,000
+PASS apk-size               the package is 98226369 bytes, under 150,000,000
 PASS nothing-deleted        the old app and the old page are still in the tree
 PASS repo-silent            no description and no topics
 PASS agent-module           four tools, an explicit completion block, and a token-measured budget
@@ -84,3 +84,4 @@ PASS identity         one identity source, and the prompt is built from it
 PASS gate-only        the gate is the only place a tool runs
 
 PASS the network, the keys and the identity hold
+https://github.com/fathy8111995555/nova-factory/releases/tag/build-457
