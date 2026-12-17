@@ -91,6 +91,12 @@ jobs:
           echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/model.gguf" | sha256sum -c -
           ls -l /tmp/model.gguf
           echo "model sha256: $(sha256sum /tmp/model.gguf | cut -d' ' -f1)" >> "$GITHUB_STEP_SUMMARY"
+          # The model ships inside the APK, so the gate has to prove the copy out of assets, not a
+          # file pushed to the device: the asset goes into the same debug build the test installs.
+          mkdir -p nova/nova-app/src/main/assets
+          cp /tmp/model.gguf nova/nova-app/src/main/assets/model.gguf
+          ls -l nova/nova-app/src/main/assets/model.gguf
+          echo "model in assets: $(stat -c%s nova/nova-app/src/main/assets/model.gguf) bytes" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Enable KVM
         run: |
