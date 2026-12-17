@@ -56,6 +56,10 @@ jobs:
           rc=$?
           echo "----- every error line -----"
           grep -E "^e: |error:|FAILED|What went wrong" /tmp/compile.log || echo "no error line"
+          # One annotation per error line, so the list can be read without an authenticated log.
+          grep -E "^e: " /tmp/compile.log | head -40 | while IFS= read -r line; do
+            echo "::error::$line"
+          done
           {
             echo "### nova-compile"
             echo ""
