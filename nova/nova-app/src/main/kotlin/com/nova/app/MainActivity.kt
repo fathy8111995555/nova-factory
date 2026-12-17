@@ -106,6 +106,9 @@ class MainActivity : ComponentActivity() {
     private val downloader by lazy { ModelDownloader(modelDir) }
     private val prefs by lazy { getSharedPreferences("nova", MODE_PRIVATE) }
 
+    /* Keys are the one thing that must not sit in a plain file. Everything else stays in [prefs]. */
+    private val secrets by lazy { Secrets.open(this, prefs) }
+
     private val voices: List<VoiceEntry> by lazy {
         try {
             assets.open("voices.tsv").bufferedReader().use { VoiceCatalog.parse(it.readText()) }
@@ -130,7 +133,7 @@ class MainActivity : ComponentActivity() {
            model from the phone's storage at call time. Nothing here is baked into the build. */
         val engines = HashMap<Provider, com.nova.engine.InferenceEngine>()
         engines[Provider.GEMINI] = GeminiEngine(
-            keyProvider = { prefs.getString("key_gemini", prefs.getString("api_key", null)) },
+            keyProvider = { secrets.getString("key_gemini", null) },
             modelProvider = { prefs.getString("model_gemini", prefs.getString("online_model", GeminiEngine.DEFAULT_MODEL)).orEmpty() },
         )
         Provider.online.filter { it != Provider.GEMINI }.forEach { entry ->
@@ -140,7 +143,7 @@ class MainActivity : ComponentActivity() {
                     val saved = prefs.getString("base_${entry.id}", "").orEmpty()
                     if (saved.isNotBlank()) saved else entry.baseUrl
                 },
-                keyProvider = { prefs.getString("key_${entry.id}", null) },
+                keyProvider = { secrets.getString("key_${entry.id}", null) },
                 modelProvider = {
                     val saved = prefs.getString("model_${entry.id}", "").orEmpty()
                     if (saved.isNotBlank()) saved else entry.defaultModel
@@ -158,6 +161,7 @@ class MainActivity : ComponentActivity() {
             afterClose = { modelWorker.shutdown() },
         )
         applyBooks(prefs.getBoolean("books", true))
+        applyAgent(prefs.getBoolean("agent", false))
 
         setContent {
             NovaTheme {
@@ -198,7 +202,7 @@ class MainActivity : ComponentActivity() {
                 var destination by remember { mutableStateOf(NovaDestination.HOME) }
                 var mode by remember { mutableStateOf(router.mode) }
                 var picked by remember { mutableStateOf(Provider.byId(prefs.getString("provider", "local"))) }
-                var apiKey by remember { mutableStateOf(prefs.getString("key_${picked.id}", "").orEmpty()) }
+                var apiKey by remember { mutableStateOf(secrets.getString("key_${picked.id}", "").orEmpty()) }
                 var onlineModel by remember {
                     mutableStateOf(
                         prefs.getString("model_${picked.id}", picked.defaultModel).orEmpty(),
@@ -208,6 +212,7 @@ class MainActivity : ComponentActivity() {
                 var chosenModel by remember { mutableStateOf(prefs.getString("model", null)) }
                 var voiceId by remember { mutableStateOf(prefs.getString("voice", null) ?: voices.firstOrNull()?.id) }
                 var booksOn by remember { mutableStateOf(prefs.getBoolean("books", true)) }
+                var agentOn by remember { mutableStateOf(prefs.getBoolean("agent", false)) }
                 var facts by remember { mutableStateOf(CorpusFacts(0, 0)) }
                 var titles by remember { mutableStateOf(listOf<String>()) }
                 var ram by remember { mutableStateOf("—") }
@@ -416,20 +421,20 @@ class MainActivity : ComponentActivity() {
                                 mode = if (entry == Provider.LOCAL) ProviderMode.LOCAL else ProviderMode.ONLINE
                                 prefs.edit().putString("provider", entry.id).apply()
                                 router.provider = entry
-                                apiKey = prefs.getString("key_${entry.id}", "").orEmpty()
+                                apiKey = secrets.getString("key_${entry.id}", "").orEmpty()
                                 onlineModel = prefs.getString("model_${entry.id}", entry.defaultModel).orEmpty()
                                 baseUrl = prefs.getString("base_${entry.id}", entry.baseUrl).orEmpty()
                                 DiagLog.add("settings", "provider=${entry.id}")
                                 controller.start(modelDir, chosenModel)
                             },
                             hasKey = { entry ->
-                                entry == Provider.LOCAL || !prefs.getString("key_${entry.id}", "").orEmpty().isBlank()
+                                entry == Provider.LOCAL || !secrets.getString("key_${entry.id}", "").orEmpty().isBlank()
                             },
                             apiKey = apiKey,
                             onApiKey = { apiKey = it },
                             onSaveKey = {
+                                secrets.edit().putString("key_${picked.id}", apiKey.trim()).apply()
                                 prefs.edit()
-                                    .putString("key_${picked.id}", apiKey.trim())
                                     .putString("model_${picked.id}", onlineModel.trim())
                                     .putString("base_${picked.id}", baseUrl.trim())
                                     .putString("provider", picked.id)
@@ -456,6 +461,13 @@ class MainActivity : ComponentActivity() {
                             onChooseVoice = { id ->
                                 voiceId = id
                                 prefs.edit().putString("voice", id).apply()
+                            },
+                            agentOn = agentOn,
+                            onAgentOn = { on ->
+                                agentOn = on
+                                prefs.edit().putBoolean("agent", on).apply()
+                                applyAgent(on)
+                                DiagLog.add("settings", "agent loop=$on")
                             },
                             booksOn = booksOn,
                             onBooksOn = { on ->
@@ -513,6 +525,32 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Grounding: the corpus answers first, the model writes the answer. */
+    /**
+     * Turns the tool loop on or off.
+     *
+     * Off is the plain chat path, untouched. On, a question is asked, one tool runs, the result goes
+     * back to the model and the round repeats until the model writes its completion block or the loop
+     * stops for a reason it can say in Arabic. Writes stay off until there is a permission gate in
+     * front of them, so the loop can read the workspace but cannot change it yet.
+     */
+    private fun applyAgent(on: Boolean) {
+        if (!on) {
+            controller.toolLoop = null
+            return
+        }
+        val workspace = com.nova.agent.Workspace(java.io.File(filesDir, "workspace").apply { mkdirs() })
+        controller.toolLoop = com.nova.agent.ToolLoop(
+            tools = workspace.tools,
+            budget = com.nova.agent.ContextBudget(
+                countTokens = { text -> router.countTokens(text) ?: com.nova.engine.PromptBudget.ceiling(text) },
+                room = 3072,
+            ),
+            ask = { prompt -> controller.askOnce(prompt) },
+            allowWrites = false,
+        )
+        DiagLog.add("agent", "loop on, tools=${workspace.tools.size}")
+    }
+
     private fun applyBooks(on: Boolean) {
         if (!on) {
             controller.useBooks(null)

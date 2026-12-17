@@ -155,6 +155,30 @@ def check_roles_file(apk, files):
     return True, "five roles, each with what it may do, may not do, and the evidence it owes"
 
 
+def check_agent_module(apk, files):
+    """«افهم الافكار اللي فيها واطبقها على نوفا»: the agent module exists with four tools and a contract."""
+    base = os.path.join(ROOT, "nova", "agent")
+    if not os.path.isdir(base):
+        return False, "nova/agent is missing"
+    tools = os.path.join(base, "src/main/kotlin/com/nova/agent/Tools.kt")
+    loop = os.path.join(base, "src/main/kotlin/com/nova/agent/ToolLoop.kt")
+    parse = os.path.join(base, "src/main/kotlin/com/nova/agent/ToolParse.kt")
+    budget = os.path.join(base, "src/main/kotlin/com/nova/agent/ContextBudget.kt")
+    for path in (tools, loop, parse, budget):
+        if not os.path.exists(path):
+            return False, "missing %s" % os.path.relpath(path, ROOT)
+    declared = read(tools).count("override val spec = ToolSpec(")
+    if declared != 4:
+        return False, "the workspace declares %d tools, and the first item is four" % declared
+    if "```done" not in read(parse):
+        return False, "no completion block in the contract, so a run could look finished without finishing"
+    if "countTokens" not in read(budget):
+        return False, "the context budget does not measure tokens"
+    if "countTokens" in read(loop) and "length" in read(loop):
+        return False, "the loop still measures characters"
+    return True, "four tools, an explicit completion block, and a token-measured budget"
+
+
 CHECKS = {
     "language": check_language,
     "model-not-in-apk": check_model_not_in_apk,
@@ -164,6 +188,7 @@ CHECKS = {
     "repo-silent": check_repo_silent,
     "plan-tells-the-truth": check_plan_tells_the_truth,
     "roles-file": check_roles_file,
+    "agent-module": check_agent_module,
 }
 
 

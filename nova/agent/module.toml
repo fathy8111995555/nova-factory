@@ -1,0 +1,5 @@
+name = "agent"
+owns = "حلقة الأدوات: أربع أدوات بس، عقد إنهاء صريح، ميزانية سياق بالتوكن، حارس دوران، والتحقق اللي بيرجّع الخطأ للموديل"
+owner = "nova-agent"
+surface = "ToolLoop, Tool, ToolResult, ToolParse, ContextBudget, Guard, Verify"
+status = "tested-by-unit"

@@ -227,7 +227,8 @@ fun SettingsScreen(
     baseUrl: String, onBaseUrl: (String) -> Unit,
     localModels: List<String>, chosenModel: String?, onChooseModel: (String) -> Unit,
     voices: List<VoiceEntry>, selectedVoice: String?, onChooseVoice: (String) -> Unit,
-    booksOn: Boolean, onBooksOn: (Boolean) -> Unit, facts: CorpusFacts,
+    booksOn: Boolean, onBooksOn: (Boolean) -> Unit,
+    agentOn: Boolean = false, onAgentOn: (Boolean) -> Unit = {}, facts: CorpusFacts,
     onDiagnostics: () -> Unit, onLicenses: () -> Unit,
     onAccess: () -> Unit = {},
 ) {
@@ -311,10 +312,21 @@ fun SettingsScreen(
                         modifier = Modifier.semantics { contentDescription = "الإجابة من الكتب" })
                 }
             }
-            Section("٠٥", "الصلاحيات", "شيزوكو والمايك، وكل خيار فيهم بيشتغل.") {
+            Section("٠٥", "الأدوات", "لما تشتغل، نوفا تقرا وتكتب في مساحة عملها بنفسها، خطوة ورا خطوة.") {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text("وضع الأدوات", color = NovaPalette.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text("نوفا تاخد خطوات بدل رد واحد. القراءة بس دلوقتي، والكتابة بتستنى موافقة.", color = NovaPalette.dim, fontSize = 12.sp, lineHeight = 17.sp)
+                    }
+                    Switch(checked = agentOn, onCheckedChange = onAgentOn,
+                        modifier = Modifier.semantics { contentDescription = "وضع الأدوات" })
+                }
+            }
+            Section("٠٦", "الصلاحيات", "شيزوكو والمايك، وكل خيار فيهم بيشتغل.") {
                 ActionTile("الصلاحيات", "شيزوكو · الاقتران اللاسلكي · المايك", onAccess)
             }
-            Section("٠٦", "عن نوفا") {
+            Section("٠٧", "عن نوفا") {
                 ActionTile("التشخيص", "حالة التشغيل وسجل الأحداث", onDiagnostics)
                 Spacer(Modifier.height(6.dp))
                 ActionTile("تراخيص الصوت", "", onLicenses)

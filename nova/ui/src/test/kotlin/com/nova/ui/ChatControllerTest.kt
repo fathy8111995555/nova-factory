@@ -41,6 +41,48 @@ class ChatControllerTest {
         override fun contextSize(): Int = context
     }
 
+    /** An engine that answers from a script, in order, as soon as it is asked. */
+    private class ScriptedEngine(private val replies: List<String>) : InferenceEngine {
+        val prompts = mutableListOf<String>()
+        override fun load(modelPath: String): LoadResult = LoadResult.Loaded("test.gguf", "fake")
+        override fun generate(request: GenerateRequest, onEvent: (TokenEvent) -> Unit): Generation {
+            val reply = replies.getOrElse(prompts.size) { "" }
+            prompts += request.prompt
+            onEvent(TokenEvent.Delta(reply))
+            onEvent(TokenEvent.Done(reply, 3, 12))
+            return object : Generation { override fun cancel() {} }
+        }
+        override fun unload() {}
+    }
+
+    /**
+     * The wiring itself: a question asked while the loop is set must reach the model twice - once for
+     * the tool call, once for the completion - and the completion's summary is what lands in the chat.
+     * Without this the module would be written but never called, which is the same as missing.
+     */
+    @Test fun aQuestionGoesThroughTheLoopAndTheSummaryIsTheReply() {
+        val dir = Files.createTempDirectory("nova-agent-workspace-").toFile()
+        File(dir, "notes.txt").writeText("سطر واحد\n")
+        val engine = ScriptedEngine(
+            listOf(
+                "```tool\n{\"tool\": \"read_file\", \"args\": {\"path\": \"notes.txt\"}}\n```",
+                "```done\n{\"summary\": \"قريت الملف: فيه سطر واحد.\"}\n```",
+            ),
+        )
+        val chat = ChatController(engine, modelIo = { it() }, dispatch = { it() })
+        chat.start(directory("test.gguf"))
+        chat.toolLoop = com.nova.agent.ToolLoop(
+            tools = com.nova.agent.Workspace(dir).tools,
+            budget = com.nova.agent.ContextBudget({ it.length }, 4000),
+            ask = { prompt -> chat.askOnce(prompt) },
+        )
+        assertTrue(chat.ask("اقرا notes.txt وقولي فيه إيه"))
+        assertEquals(2, engine.prompts.size)
+        assertTrue(engine.prompts[1].contains("سطر واحد"))
+        assertEquals("قريت الملف: فيه سطر واحد.", chat.messages.last().text)
+        assertFalse(chat.messages.last().fromUser)
+    }
+
     private fun directory(vararg names: String): File = Files.createTempDirectory("nova-chat-model-").toFile().apply {
         names.forEach { File(this, it).writeText("fixture") }
     }
