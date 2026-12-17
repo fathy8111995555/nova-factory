@@ -24,9 +24,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # A hung Gradle daemon should die here, not six hours later. The arm64 qemu gate adds a cold
-    # toolchain, the 491 MB model and a qemu run on top of the assemble, so the ceiling moved up.
-    timeout-minutes: 60
+    # A hung Gradle daemon should die here, not six hours later.
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -95,23 +94,6 @@ jobs:
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
           bash scripts/build-llama-android.sh
           ls -l app/src/main/jniLibs/arm64-v8a/libnova_llama.so
-
-      - name: Cache the arm64 gate tools and model
-        uses: actions/cache@v4
-        with:
-          path: /tmp/arm64-gate
-          key: arm64-gate-${{ runner.os }}-qemu7.2.0-musl11.2.1-qwen05bq4km
-
-      # The x86_64 emulator can never run the arm64 library, so this runs the same arm64 bytes in an
-      # arm64 process under qemu-user: dlopen, nativeInit, nativeGenerate, on the pinned model.
-      # It covers arm64 Linux, NOT Android: no bionic, no app sandbox, no 16 KB pages. The arm64-v8a
-      # emulator job in nova-emulator.yml is the layer that covers Android.
-      - name: The arm64 library loads and generates (qemu, arm64 Linux, not Android)
-        run: |
-          set -euo pipefail
-          echo "arm64 gate: this covers arm64 Linux under qemu-user, NOT Android (no bionic, no app sandbox, no 16 KB pages)" | tee -a "$GITHUB_STEP_SUMMARY"
-          bash scripts/arm64-qemu-gate/run.sh app/src/main/jniLibs/arm64-v8a/libnova_llama.so | tee /tmp/nova-arm64-qemu.txt
-          grep -E '^(GATE_|DLOPEN_OK|SYMBOLS_OK|NATIVE_INIT|NATIVE_GENERATE|NATIVE_STATS|reply:)' /tmp/nova-arm64-qemu.txt >> "$GITHUB_STEP_SUMMARY" || true
 
       - uses: gradle/actions/setup-gradle@v6
         with:
@@ -397,3 +379,56 @@ jobs:
             echo "::error::the evidence for this run did not reach the evidence branch"
             exit 1
           fi
+
+  # The arm64 gate is its own job, and that is the point: it needs a cross toolchain, the 491 MB
+  # model and qemu, and while it sat inside the build job a failure there stopped the APK from being
+  # built at all. Now it reports on the same commit and the APK ships whatever it says.
+  qemu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          set -eu
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+          export PATH="$SDKMAN:$PATH"
+          command -v sdkmanager
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358"
+
+
+      - name: Build the native engine from the pinned source
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash scripts/build-llama-android.sh
+          ls -l app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+
+
+      - name: Cache the arm64 gate tools and model
+        uses: actions/cache@v4
+        with:
+          path: /tmp/arm64-gate
+          key: arm64-gate-${{ runner.os }}-qemu-user-gcc-cross-qwen05bq4km
+
+      # The x86_64 emulator can never run the arm64 library, so this runs the same arm64 bytes in an
+      # arm64 process under qemu-user: dlopen, nativeInit, nativeGenerate, on the pinned model.
+      # It covers arm64 Linux, NOT Android: no bionic, no app sandbox, no 16 KB pages. The arm64-v8a
+      # emulator job in nova-emulator.yml is the layer that covers Android.
+      - name: The arm64 library loads and generates (qemu, arm64 Linux, not Android)
+        run: |
+          set -euo pipefail
+          echo "arm64 gate: this covers arm64 Linux under qemu-user, NOT Android (no bionic, no app sandbox, no 16 KB pages)" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash scripts/arm64-qemu-gate/run.sh app/src/main/jniLibs/arm64-v8a/libnova_llama.so | tee /tmp/nova-arm64-qemu.txt
+          grep -E '^(GATE_|DLOPEN_OK|SYMBOLS_OK|NATIVE_INIT|NATIVE_GENERATE|NATIVE_STATS|reply:)' /tmp/nova-arm64-qemu.txt >> "$GITHUB_STEP_SUMMARY" || true
