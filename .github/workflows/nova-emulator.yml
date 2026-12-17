@@ -171,6 +171,11 @@ jobs:
             # syntax error before the evidence is written. Every check therefore writes a file, and
             # the decision is read back from those files on one line.
             grep -rqE "<failure|<error" nova/nova-app/build/outputs/androidTest-results 2>/dev/null && echo 1 > /tmp/xml.failed || echo 0 > /tmp/xml.failed
+            # No result file at all is a gate that never ran. The workflow launches the app after the
+            # tests, and that launch writes a REPLY line too, so a logcat reply alone must never turn
+            # a test run that recorded nothing into a green run.
+            ls nova/nova-app/build/outputs/androidTest-results/connected/debug/*.xml > /dev/null 2>&1 && echo 0 > /tmp/xml.missing || echo 1 > /tmp/xml.missing
+            cat nova/nova-app/build/outputs/androidTest-results/connected/debug/*.xml 2>/dev/null | grep -o "<testcase" | wc -l > /tmp/xml.cases
             test -s shots/notes/nova-inference.txt && echo 0 > /tmp/notes.missing || echo 1 > /tmp/notes.missing
             # The reply is the evidence, and it is written to two places: the test's own notes file and
             # logcat. Requiring the notes file alone failed a run whose logcat carried the reply.
@@ -184,6 +189,8 @@ jobs:
             echo "- the XML results carry a failure: $(cat /tmp/xml.failed 2>/dev/null || echo unknown)" >> /tmp/nova-emu-evidence.txt
             echo "- the test wrote no notes file: $(cat /tmp/notes.missing 2>/dev/null || echo unknown)" >> /tmp/nova-emu-evidence.txt
             echo "- no reply line in any source: $(cat /tmp/no.reply 2>/dev/null || echo unknown)" >> /tmp/nova-emu-evidence.txt
+            echo "- a result file was written: $(cat /tmp/xml.missing 2>/dev/null | sed 's/^0$/yes/;s/^1$/no/')" >> /tmp/nova-emu-evidence.txt
+            echo "- testcases recorded: $(cat /tmp/xml.cases 2>/dev/null || echo 0)" >> /tmp/nova-emu-evidence.txt
             echo "- commit: $GITHUB_SHA" >> /tmp/nova-emu-evidence.txt
             echo "" >> /tmp/nova-emu-evidence.txt
             echo "#### the test's own notes" >> /tmp/nova-emu-evidence.txt
@@ -217,7 +224,7 @@ jobs:
             cat /tmp/nova-emu-evidence.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             # Gradle says BUILD SUCCESSFUL even when the instrumentation process crashed, so the exit
             # code alone is a gate that lies. The XML and the missing notes file are the record.
-            if [ "$(cat /tmp/xml.failed 2>/dev/null)" = "1" ] || [ "$(cat /tmp/no.reply 2>/dev/null)" = "1" ]; then echo "::error::the device test did not record a reply: see the XML failures and the crash buffer"; exit 1; fi
+            if [ "$(cat /tmp/xml.failed 2>/dev/null)" = "1" ] || [ "$(cat /tmp/xml.missing 2>/dev/null)" = "1" ] || [ "$(cat /tmp/xml.cases 2>/dev/null || echo 0)" -lt 1 ] || [ "$(cat /tmp/no.reply 2>/dev/null)" = "1" ]; then echo "::error::the device test recorded nothing or failed: see the XML failures and the crash buffer"; exit 1; fi
             # A missing status file is a gate that could not run: that is a failure, not a pass.
             exit $(cat /tmp/test.status 2>/dev/null || echo 1)
 
