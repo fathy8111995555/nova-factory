@@ -160,8 +160,13 @@ class NawahAsr(private val dir: File) : AsrRecognizer {
         // every frame look like a duration.
         while (t < encoded.size) {
             val logits = join(e, joi, encoded[t], pred) ?: return null
+            if (logits.size < VOCAB + DURATIONS.size) return null
             val tok = argmax(logits, 0, VOCAB)
-            val dur = DURATIONS[argmax(logits, VOCAB, logits.size)]
+            /* The five duration logits sit right after the 1024 tokens, and argmax comes back in the
+               joiner's own numbering, so the duration is [argmax - VOCAB]. Indexing DURATIONS with
+               the raw argmax ran past the five entries ("length=5; index=1025") and every clip threw
+               - the device harness found it, the desktop loop never had this line. */
+            val dur = DURATIONS.getOrElse(argmax(logits, VOCAB, logits.size) - VOCAB) { 1 }
             if (tok == 0) {
                 t += maxOf(dur, 1); run = 0; continue
             }
