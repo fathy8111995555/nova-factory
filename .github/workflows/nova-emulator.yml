@@ -409,3 +409,98 @@ jobs:
             nova/**/build/reports/**
             nova/**/build/outputs/androidTest-results/**
           if-no-files-found: ignore
+
+
+  # The tour Fa asked for: the same arm64-v8a emulator, the real app, and a screenshot at every step
+  # from the first open to the first answer, then a second launch that must not download again.
+  # The steps live in scripts/emulator-tour.sh because the emulator runner's script input runs one
+  # line at a time and cannot hold a loop or a variable.
+  tour-arm64:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Prove this runner is arm64 with KVM
+        run: |
+          set -euo pipefail
+          echo "uname -m: $(uname -m)" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$(uname -m)" = "aarch64" || { echo "::error::this runner is not arm64: $(uname -m)"; exit 1; }
+          test -r /dev/kvm && test -w /dev/kvm || { echo "::error::/dev/kvm is missing or not writable here, so an arm64 emulator cannot boot"; exit 1; }
+
+      - name: Voice model
+        run: |
+          set -euo pipefail
+          mkdir -p nova/nova-app/src/main/assets
+          ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+          test -s "$ASSET"
+          echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          set -euo pipefail
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          test -n "$SDKMAN" || { echo "sdkmanager not found under ANDROID_HOME"; exit 1; }
+          export PATH="$SDKMAN:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358" "system-images;android-30;google_apis;arm64-v8a" "emulator" "platform-tools"
+
+      - name: App icon from main
+        run: |
+          set -euo pipefail
+          mkdir -p nova/nova-app/src/main/res/mipmap-xxxhdpi
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/main/ai-agent/icon.png" -o nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+          test -s nova/nova-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
+
+      - name: Compile the separate offline phonemizer
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh arm64-v8a
+
+      - name: Build the native engine for arm64
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash scripts/build-llama-android.sh
+          ls -l app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+
+      - name: The pinned model, for the app to download or to be placed in its storage
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/model.gguf "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+          test "$(stat -c%s /tmp/model.gguf)" = 491400032
+          echo "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db  /tmp/model.gguf" | sha256sum -c -
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: "The tour: every screen, screenshots, one download, one answer"
+        env:
+          NOVA_VOICE_TEST_ABI: arm64-v8a
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: arm64-v8a
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            gradle -p nova --no-configuration-cache :app:assembleDebug || exit 1
+            bash scripts/emulator-tour.sh
+
+      - name: Keep the screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-tour-arm64
+          path: shots/
+          if-no-files-found: warn
