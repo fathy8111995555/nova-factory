@@ -139,7 +139,7 @@ jobs:
             test "$n" -gt 0 || { echo "::error::no tests ran in $dir"; exit 1; }
             test "$f" -eq 0 || { echo "::error::$f failures in $dir"; exit 1; }
           done
-          grep -q 'tests="11"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
+          grep -q 'tests="12"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
           grep -q 'failures="0"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
           echo "----- generated files -----"
           git --no-pager diff --stat -- nova/INDEX.md nova/PLAN.md || true
@@ -305,6 +305,9 @@ jobs:
           APK=$(find nova/nova-app/build/outputs/apk/release -name '*.apk' | head -1)
           test -f apk-files.txt || : > apk-files.txt
           python3 nova/scripts/check-decisions.py --apk "$APK" --files-list apk-files.txt | tee /tmp/nova-decisions.txt
+          # The phone rules that are not quotes from Fa: the network permission, the cleartext
+          # policy, the encrypted keys and the single identity file. Same step, same report.
+          python3 nova/scripts/check-rules.py | tee /tmp/nova-rules.txt
           {
             echo "### decisions"
             echo '```text'
@@ -312,6 +315,7 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           cat /tmp/nova-decisions.txt >> /tmp/nova-evidence.txt
+          cat /tmp/nova-rules.txt >> /tmp/nova-evidence.txt
 
       - name: Keep the evidence when a gate fails
         if: failure()
