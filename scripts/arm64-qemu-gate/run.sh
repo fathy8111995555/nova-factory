@@ -73,15 +73,13 @@ SYSROOT=/usr/aarch64-linux-gnu
 [ -d "$SYSROOT/lib" ] || { echo "GATE_ERROR: no aarch64 sysroot at $SYSROOT"; exit 1; }
 
 # The library was linked against Android's names (liblog, libandroid, libm, libdl, libc...). The
-# Android-only two are the shim; the rest are glibc's versioned files under the names the ELF
-# header asks for, so the loader finds them by the name it was given.
+# Android-only two are the shim. The rest must resolve to the SAME glibc objects the driver already
+# loaded: naming a symlink libm.so next to libm.so.6 made the loader open a second copy of glibc and
+# the process died with SIGSEGV inside dlopen (exit 139). Rewriting the names in a copy of the
+# library lets the loader find the one libc by its own soname instead.
 LIBS=$WORK/libs
 mkdir -p "$LIBS"
-for pair in libm.so:libm.so.6 libdl.so:libdl.so.2 libc.so:libc.so.6 libpthread.so:libpthread.so.0 \
-            librt.so:librt.so.1 libstdc++.so:libstdc++.so.6 libgcc_s.so:libgcc_s.so.1; do
-  want=${pair%%:*}; have=${pair##*:}
-  if [ -e "$SYSROOT/lib/$have" ]; then ln -sf "$SYSROOT/lib/$have" "$LIBS/$want"; fi
-done
+command -v patchelf >/dev/null 2>&1 || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq patchelf
 
 echo "== model =="
 mkdir -p model
@@ -108,7 +106,14 @@ mkdir -p inc libs
 
 echo "== guest root =="
 cp "$SO" "$LIBS/libnova_llama.so"
-ls -l "$LIBS" | head -20
+for pair in libm.so:libm.so.6 libdl.so:libdl.so.2 libc.so:libc.so.6 libpthread.so:libpthread.so.0 \
+            librt.so:librt.so.1 libstdc++.so:libstdc++.so.6 libgcc_s.so:libgcc_s.so.1; do
+  want=${pair%%:*}; have=${pair##*:}
+  patchelf --replace-needed "$want" "$have" "$LIBS/libnova_llama.so" || true
+done
+echo "the library's needed libraries:"
+patchelf --print-needed "$LIBS/libnova_llama.so" || true
+ls -l "$LIBS"
 
 echo "== run: arm64 dlopen + nativeInit + nativeGenerate =="
 set +e

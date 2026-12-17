@@ -227,10 +227,12 @@ fun SettingsScreen(
     baseUrl: String, onBaseUrl: (String) -> Unit,
     localModels: List<String>, chosenModel: String?, onChooseModel: (String) -> Unit,
     voices: List<VoiceEntry>, selectedVoice: String?, onChooseVoice: (String) -> Unit,
-    booksOn: Boolean, onBooksOn: (Boolean) -> Unit,
-    agentOn: Boolean = false, onAgentOn: (Boolean) -> Unit = {}, facts: CorpusFacts,
+    booksOn: Boolean, onBooksOn: (Boolean) -> Unit, facts: CorpusFacts,
     onDiagnostics: () -> Unit, onLicenses: () -> Unit,
     onAccess: () -> Unit = {},
+    /* Last, and defaulted: a caller written before the agent switch existed keeps compiling, and
+       the device test that calls this positionally did not have to change. */
+    agentOn: Boolean = false, onAgentOn: (Boolean) -> Unit = {},
 ) {
     val online = provider != Provider.LOCAL
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("nova_settings_scroll")) {
