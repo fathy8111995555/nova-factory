@@ -35,13 +35,31 @@ SO=$(cd "$(dirname "$SO")" && pwd)/$(basename "$SO")
 mkdir -p "$WORK"
 cd "$WORK"
 
+# A download that dies on a slow or flaky runner used to fail the whole gate with curl's exit 28.
+# Every fetch now retries with backoff, resumes a partial file, and prints how long it took, so the
+# next failure says which download ate the time instead of only an exit code.
+fetch() {
+  name=$1; url=$2; out=$3
+  started=$(date +%s)
+  for attempt in 1 2 3 4 5; do
+    if curl -fL --retry 3 --retry-delay 5 --retry-all-errors --connect-timeout 30 -C - -o "$out" "$url"; then
+      echo "download $name: $(( $(date +%s) - started ))s, $(stat -c%s "$out" 2>/dev/null || echo 0) bytes, attempt $attempt"
+      return 0
+    fi
+    echo "download $name: attempt $attempt failed after $(( $(date +%s) - started ))s, retrying"
+    sleep $((attempt * 5))
+  done
+  echo "GATE_ERROR: download $name failed 5 times: $url"
+  return 1
+}
+
 echo "== tools =="
 if [ ! -x qemu-aarch64-static ]; then
-  curl -fsSL -o qemu-aarch64-static "$QEMU_URL"
+  fetch qemu "$QEMU_URL" qemu-aarch64-static || exit 1
   chmod +x qemu-aarch64-static
 fi
 if [ ! -d aarch64-linux-musl-cross ]; then
-  curl -fsSL -o musl.tgz "$MUSL_URL"
+  fetch musl-toolchain "$MUSL_URL" musl.tgz || exit 1
   # The tarball uses hard links; some container filesystems refuse them.
   tar xzf musl.tgz --hard-dereference 2>/dev/null || tar xzf musl.tgz 2>/dev/null || true
 fi
@@ -64,16 +82,22 @@ CC=$TC/bin/aarch64-linux-musl-gcc
 
 echo "== model =="
 mkdir -p model
-if [ ! -f model/test-model.gguf ] || ! echo "$MODEL_SHA  model/test-model.gguf" | sha256sum -c - >/dev/null 2>&1; then
-  curl -fsSL -o model/test-model.gguf "$MODEL_URL"
+# A model the caller already downloaded is reused instead of pulling another 491 MB.
+if [ -n "${MODEL:-}" ] && [ -f "$MODEL" ] && echo "$MODEL_SHA  $MODEL" | sha256sum -c - >/dev/null 2>&1; then
+  echo "model: reusing $MODEL ($(stat -c%s "$MODEL") bytes, digest matches)"
+  cp -f "$MODEL" model/test-model.gguf
+elif [ -f model/test-model.gguf ] && echo "$MODEL_SHA  model/test-model.gguf" | sha256sum -c - >/dev/null 2>&1; then
+  echo "model: reusing the cached copy in $WORK ($(stat -c%s model/test-model.gguf) bytes)"
+else
+  fetch model "$MODEL_URL" model/test-model.gguf || exit 1
 fi
 echo "$MODEL_SHA  model/test-model.gguf" | sha256sum -c -
 ls -l model/test-model.gguf
 
 echo "== build shim + driver =="
 mkdir -p inc libs root/lib root/model
-[ -f inc/jni.h ] || curl -fsSL -o inc/jni.h "$JNI_URL"
-[ -f inc/jni_md.h ] || curl -fsSL -o inc/jni_md.h "$JNI_MD_URL"
+[ -f inc/jni.h ] || fetch jni-header "$JNI_URL" inc/jni.h || exit 1
+[ -f inc/jni_md.h ] || fetch jni-md-header "$JNI_MD_URL" inc/jni_md.h || exit 1
 "$CC" -O1 -fPIC -shared -o libs/liblog.so "$HERE/shim.c" -ldl -Wl,-soname,liblog.so
 "$CC" -O1 -fPIC -shared -o libs/libandroid.so "$HERE/shim.c" -ldl -Wl,-soname,libandroid.so
 "$CC" -O1 -fPIC -shared -o libs/libbioniccompat.so "$HERE/shim.c" -ldl -Wl,-soname,libbioniccompat.so
