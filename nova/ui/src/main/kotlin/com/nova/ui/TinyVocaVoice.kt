@@ -91,6 +91,40 @@ class TinyVocaVoice(
         }.start()
     }
 
+    /**
+     * The same audio [speak] would play, handed back as 24 kHz mono PCM instead of played.
+     *
+     * The device harness needs a sentence it knows the words of, from a voice that ships in the APK,
+     * so it can measure the recogniser on the phone without shipping a licensed recording. Nothing
+     * about speaking changes: the phonemes, the ids and the inference are the same three steps.
+     * Null means this sentence could not be synthesised, never a guess at the audio.
+     */
+    fun synthesize(text: String): ShortArray? = try {
+        if (prepare() is VoiceResult.Failed) {
+            null
+        } else {
+            val s = session
+            val e = env
+            val ipa = phonemizer.phonemes(text)
+            if (s == null || e == null || ipa.isBlank()) {
+                null
+            } else {
+                val table = TinyVocaText.parseTable(assets.open(SYMBOLS).use { it.reader().readText() })
+                val tokens = TinyVocaText.sentence(ipa, table)
+                if (tokens.size > 512) {
+                    null
+                } else {
+                    val audio = run(e, s, tokens.ids, tokens.stress)
+                    ShortArray(audio.size) { i ->
+                        (audio[i] * 32767f).toInt().coerceIn(-32768, 32767).toShort()
+                    }
+                }
+            }
+        }
+    } catch (t: Throwable) {
+        null
+    }
+
     /** One inference. The interface is the model's own: tokens, stress, voice, speed in; audio out. */
     private fun run(e: OrtEnvironment, s: OrtSession, ids: IntArray, stress: IntArray): FloatArray {
         val n = ids.size.toLong()

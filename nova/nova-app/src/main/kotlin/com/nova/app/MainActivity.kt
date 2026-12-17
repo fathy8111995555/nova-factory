@@ -36,6 +36,9 @@ import com.nova.ui.StatusScreen
 import com.nova.ui.TinyVocaVoice
 import com.nova.ui.VoiceInput
 import com.nova.ui.VoiceResult
+import com.nova.ui.asr.MicLine
+import com.nova.ui.asr.SpokenLine
+import com.nova.ui.asr.SpokenTurn
 import com.nova.ui.books.CorpusStore
 import com.nova.ui.llamaEngine
 import com.nova.ui.model.ModelDownloader
@@ -181,6 +184,7 @@ class MainActivity : ComponentActivity() {
                     )
                     if (granted && micWanted) {
                         micWanted = false
+                        spokenLine.value = null
                         micTurn().start()
                         micState = micTurn().state
                     }
@@ -414,16 +418,10 @@ class MainActivity : ComponentActivity() {
                             },
                             voiceBusy = voiceBusy,
                             onVoiceNotice = { showVoiceNotice() },
-                            micLine = when (val turn = micState) {
-                                VoiceInput.State.Idle -> null
-                                VoiceInput.State.Listening -> "بسمع… اتكلم وبعدها اسكت."
-                                is VoiceInput.State.Heard -> {
-                                    val seconds = turn.ms / 1000
-                                    if (seconds <= 1) "سمعت ثانية واحدة. التفريغ لسه مش موصول."
-                                    else "سمعت $seconds ثواني. التفريغ لسه مش موصول."
-                                }
-                                is VoiceInput.State.Failed -> turn.reason
-                            },
+                            /* The wording lives in MicLine, so the screen holds no copy of it and
+                               the cases are tested on the JVM. The words arrive on the decode
+                               thread, which is why the line is Compose state. */
+                            micLine = MicLine.of(micState, spokenLine.value),
                             micListening = micState is VoiceInput.State.Listening,
                             onMic = mic@{
                                 if (micState is VoiceInput.State.Listening) {
@@ -435,6 +433,7 @@ class MainActivity : ComponentActivity() {
                                     micPermission.launch(Manifest.permission.RECORD_AUDIO)
                                     return@mic
                                 }
+                                spokenLine.value = null
                                 micTurn().start()
                                 micState = micTurn().state
                             },
@@ -566,11 +565,37 @@ class MainActivity : ComponentActivity() {
 
     private fun micTurn(): VoiceInput = spokenTurn ?: VoiceInput(
         source = com.nova.app.mic.MicSource(this),
-        onAudio = { samples -> DiagLog.add("mic", "a turn ended with ${samples.size} samples") },
+        /* The audio of a finished turn goes to the recogniser. It is handed on once, on the
+           microphone's thread, so the decode is moved to its own worker and the screen reads the
+           result back as state. */
+        onAudio = { samples ->
+            DiagLog.add("mic", "a turn ended with ${samples.size} samples")
+            speechTurn().heard(samples)
+        },
     ).also { spokenTurn = it }
+
+    /* One decode at a time, and the answer is Compose state so the Arabic line redraws when the
+       words arrive. The recogniser is built on first use: a phone that never speaks never opens
+       the 72 MB of model. */
+    private val asrWorker = Executors.newSingleThreadExecutor()
+    private val spokenLine = mutableStateOf<SpokenLine?>(null)
+    private var speech: SpokenTurn? = null
+
+    private fun speechTurn(): SpokenTurn = speech ?: SpokenTurn(
+        recognizer = AsrOnDevice.recognizer(this),
+        work = { job -> asrWorker.execute(job) },
+        done = { line ->
+            runOnUiThread {
+                spokenLine.value = line
+                DiagLog.add("asr", SpokenTurn.describe(line))
+            }
+        },
+        log = { text -> DiagLog.add("asr", text) },
+    ).also { speech = it }
 
     override fun onDestroy() {
         spokenTurn?.stop()
+        asrWorker.shutdown()
         if (::controller.isInitialized) controller.close()
         if (::shizuku.isInitialized) shizuku.close()
         if (::micProbe.isInitialized) micProbe.close()
