@@ -12,7 +12,8 @@
 # "Android runtime", it does not close it. Fa's phone stays the real arm64 gate.
 #
 # Wired into nova.yml as the step "The arm64 library loads and generates (qemu, arm64 Linux, not
-# Android)", and usable by hand from the repo root on an x86_64 Linux host with curl + tar:
+# Android)", and usable by hand from the repo root on an x86_64 Ubuntu host (it installs
+# gcc-aarch64-linux-gnu and qemu-user-static from the distribution):
 #   bash scripts/arm64-qemu-gate/run.sh [path/to/libnova_llama.so]
 #
 # Exit codes: 0 pass, 1 harness/setup failure, 2 dlopen/relocation failure,
@@ -25,8 +26,6 @@ HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 MODEL_SHA=74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db
 MODEL_URL=https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
-QEMU_URL=https://github.com/multiarch/qemu-user-static/releases/download/v7.2.0-1/qemu-aarch64-static
-MUSL_URL=https://musl.cc/aarch64-linux-musl-cross.tgz
 JNI_URL=https://raw.githubusercontent.com/openjdk/jdk17u/master/src/java.base/share/native/include/jni.h
 JNI_MD_URL=https://raw.githubusercontent.com/openjdk/jdk17u/master/src/java.base/unix/native/include/jni_md.h
 
@@ -54,31 +53,31 @@ fetch() {
 }
 
 echo "== tools =="
-if [ ! -x qemu-aarch64-static ]; then
-  fetch qemu "$QEMU_URL" qemu-aarch64-static || exit 1
-  chmod +x qemu-aarch64-static
+# The musl cross toolchain used to be fetched from musl.cc, and the runner could not reach it:
+# five attempts, curl exit 28, zero bytes, 725 s gone and the whole build red for a download that
+# has nothing to do with the library. The runner's own Ubuntu archive carries an aarch64 cross
+# compiler and qemu, so nothing here comes from a single third-party host any more.
+if ! command -v aarch64-linux-gnu-gcc >/dev/null 2>&1 || ! command -v qemu-aarch64-static >/dev/null 2>&1; then
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc-aarch64-linux-gnu libc6-dev-arm64-cross qemu-user-static
 fi
-if [ ! -d aarch64-linux-musl-cross ]; then
-  fetch musl-toolchain "$MUSL_URL" musl.tgz || exit 1
-  # The tarball uses hard links; some container filesystems refuse them.
-  tar xzf musl.tgz --hard-dereference 2>/dev/null || tar xzf musl.tgz 2>/dev/null || true
-fi
-TC=$WORK/aarch64-linux-musl-cross
-# Recreate any cross tool that extraction could not hard link.
-for t in gcc g++ cc c++ as ld ld.bfd ld.gold ar ranlib nm objdump objcopy strip readelf addr2line; do
-  if [ ! -e "$TC/bin/aarch64-linux-musl-$t" ]; then
-    real=$(ls "$TC"/bin/aarch64-linux-musl-$t-* 2>/dev/null | head -1 || true)
-    [ -n "$real" ] && ln -s "$real" "$TC/bin/aarch64-linux-musl-$t"
-  fi
-done
-for t in as ld ld.bfd ld.gold ar ranlib nm objdump objcopy strip readelf addr2line; do
-  if [ -e "$TC/bin/aarch64-linux-musl-$t" ] && [ ! -e "$TC/aarch64-linux-musl/bin/$t" ]; then
-    ln -s "$(readlink -f "$TC/bin/aarch64-linux-musl-$t")" "$TC/aarch64-linux-musl/bin/$t"
-  fi
-done
-CC=$TC/bin/aarch64-linux-musl-gcc
+CC=aarch64-linux-gnu-gcc
+QEMU=$(command -v qemu-aarch64-static || command -v qemu-aarch64)
+SYSROOT=/usr/aarch64-linux-gnu
 "$CC" --version | head -1
-./qemu-aarch64-static --version | head -1
+"$QEMU" --version | head -1
+[ -d "$SYSROOT/lib" ] || { echo "GATE_ERROR: no aarch64 sysroot at $SYSROOT"; exit 1; }
+
+# The library was linked against Android's names (liblog, libandroid, libm, libdl, libc...). The
+# Android-only two are the shim; the rest are glibc's versioned files under the names the ELF
+# header asks for, so the loader finds them by the name it was given.
+LIBS=$WORK/libs
+mkdir -p "$LIBS"
+for pair in libm.so:libm.so.6 libdl.so:libdl.so.2 libc.so:libc.so.6 libpthread.so:libpthread.so.0 \
+            librt.so:librt.so.1 libstdc++.so:libstdc++.so.6 libgcc_s.so:libgcc_s.so.1; do
+  want=${pair%%:*}; have=${pair##*:}
+  if [ -e "$SYSROOT/lib/$have" ]; then ln -sf "$SYSROOT/lib/$have" "$LIBS/$want"; fi
+done
 
 echo "== model =="
 mkdir -p model
@@ -95,25 +94,22 @@ echo "$MODEL_SHA  model/test-model.gguf" | sha256sum -c -
 ls -l model/test-model.gguf
 
 echo "== build shim + driver =="
-mkdir -p inc libs root/lib root/model
+mkdir -p inc libs
 [ -f inc/jni.h ] || fetch jni-header "$JNI_URL" inc/jni.h || exit 1
 [ -f inc/jni_md.h ] || fetch jni-md-header "$JNI_MD_URL" inc/jni_md.h || exit 1
-"$CC" -O1 -fPIC -shared -o libs/liblog.so "$HERE/shim.c" -ldl -Wl,-soname,liblog.so
-"$CC" -O1 -fPIC -shared -o libs/libandroid.so "$HERE/shim.c" -ldl -Wl,-soname,libandroid.so
-"$CC" -O1 -fPIC -shared -o libs/libbioniccompat.so "$HERE/shim.c" -ldl -Wl,-soname,libbioniccompat.so
-"$CC" -O1 -I inc -o root/driver "$HERE/driver.c" -ldl
+"$CC" -O1 -fPIC -shared -o "$LIBS/liblog.so" "$HERE/shim.c" -ldl -Wl,-soname,liblog.so
+"$CC" -O1 -fPIC -shared -o "$LIBS/libandroid.so" "$HERE/shim.c" -ldl -Wl,-soname,libandroid.so
+"$CC" -O1 -fPIC -shared -o "$LIBS/libbioniccompat.so" "$HERE/shim.c" -ldl -Wl,-soname,libbioniccompat.so
+"$CC" -O1 -I inc -o "$WORK/driver" "$HERE/driver.c" -ldl
 
 echo "== guest root =="
-cp "$TC/aarch64-linux-musl/lib/libc.so" root/lib/libc.so
-ln -sf libc.so root/lib/ld-musl-aarch64.so.1
-cp libs/liblog.so libs/libandroid.so libs/libbioniccompat.so root/lib/
-cp "$SO" root/lib/libnova_llama.so
-ln -sf "$WORK/model/test-model.gguf" root/model/test-model.gguf
+cp "$SO" "$LIBS/libnova_llama.so"
+ls -l "$LIBS" | head -20
 
 echo "== run: arm64 dlopen + nativeInit + nativeGenerate =="
 set +e
-LD_PRELOAD=/lib/libbioniccompat.so LD_LIBRARY_PATH=/lib \
-  ./qemu-aarch64-static -L root root/driver /lib/libnova_llama.so /model/test-model.gguf 32 512 2 \
+LD_PRELOAD=$LIBS/libbioniccompat.so LD_LIBRARY_PATH=$LIBS \
+  "$QEMU" -L "$SYSROOT" "$WORK/driver" "$LIBS/libnova_llama.so" "$WORK/model/test-model.gguf" 32 512 2 \
   2>&1 | tee gate.log
 rc=${PIPESTATUS[0]}
 set -e
@@ -123,7 +119,7 @@ grep -E '^(DLOPEN_OK|SYMBOLS_OK|NATIVE_INIT|NATIVE_GENERATE|NATIVE_STATS|RESULT|
 if [ "$rc" -ne 0 ]; then
   echo "GATE_FAIL: driver exited $rc"
   case "$rc" in
-    2) echo "  dlopen/relocation: a symbol the arm64 library needs is missing from the shim or musl";;
+    2) echo "  dlopen/relocation: a symbol the arm64 library needs is missing from the shim or the sysroot";;
     4) echo "  nativeInit returned 0: model load or context init failed";;
     5) echo "  nativeGenerate returned null";;
   esac

@@ -83,6 +83,9 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.androidx.activity.compose)
 
+    /* The provider keys are encrypted with a Keystore-held key, never kept in the plain file. */
+    implementation("androidx.security:security-crypto:1.1.0-alpha06")
+
     /* Shizuku: the permission page asks the manager app for the binder, and the provider carries
        the answer back. The manager itself is the person's own install, not shipped here. */
     implementation(libs.shizuku.api)

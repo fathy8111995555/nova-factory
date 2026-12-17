@@ -1,0 +1,109 @@
+package com.nova.agent
+
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The loop, driven by a scripted model.
+ *
+ * Every test here answers one question the plan asks: does it stop on the completion block, does it
+ * refuse to stop without one, does it refuse a repeated call, does it refuse a write nobody approved.
+ */
+class ToolLoopTest {
+
+    private val root = Files.createTempDirectory("nova-agent").toFile()
+
+    private fun budget() = ContextBudget(countTokens = { it.length / 4 + 1 }, room = 3_000)
+
+    private fun loop(replies: List<String>, allowWrites: Boolean = false, maxTurns: Int = 6, onEvent: (LoopEvent) -> Unit = {}): Pair<LoopResult, List<LoopEvent>> {
+        val events = mutableListOf<LoopEvent>()
+        var index = 0
+        val toolLoop = ToolLoop(
+            tools = Workspace(root).all,
+            budget = budget(),
+            ask = { index++; replies.getOrElse(index - 1) { "```done\n{\"summary\": \"خلصت\"}\n```" } },
+            maxTurns = maxTurns,
+            allowWrites = allowWrites,
+            onEvent = { events.add(it); onEvent(it) },
+        )
+        return toolLoop.run("اقرا الملف") to events
+    }
+
+    @Test
+    fun itReadsAFileAndFinishesOnTheCompletionBlock() {
+        root.resolve("notes.txt").writeText("سطر واحد\n")
+        val (result, events) = loop(
+            listOf(
+                "```tool\n{\"tool\": \"read_file\", \"args\": {\"path\": \"notes.txt\"}}\n```",
+                "```done\n{\"summary\": \"قريت الملف\"}\n```",
+            ),
+        )
+        assertTrue("the run must succeed", result.ok)
+        assertEquals("قريت الملف", result.summary)
+        assertEquals(2, result.turns)
+        assertTrue(events.any { it is LoopEvent.ToolRan && it.ok && it.output.contains("سطر واحد") })
+        assertTrue(events.any { it is LoopEvent.Finished })
+    }
+
+    @Test
+    fun aRunWithoutTheCompletionBlockStopsWithAReasonAndNotASilentSuccess() {
+        val (result, events) = loop(List.of("كلام من غير بلوك"), maxTurns = 3)
+        assertFalse(result.ok)
+        assertTrue("the reason must be in Arabic", result.reason!!.contains("دورات"))
+        assertTrue(events.any { it is LoopEvent.Stopped })
+    }
+
+    @Test
+    fun theSameCallThreeTimesStopsTheRun() {
+        val call = "```tool\n{\"tool\": \"list_tree\", \"args\": {}}\n```"
+        val (result, _) = loop(List.of(call, call, call, call))
+        assertFalse(result.ok)
+        assertTrue("the reason must say it repeated", result.reason!!.contains("اتكرر"))
+    }
+
+    @Test
+    fun aWriteNobodyApprovedStopsBeforeAnythingChanges() {
+        val (result, _) = loop(
+            listOf("```tool\n{\"tool\": \"write_file\", \"args\": {\"path\": \"a.txt\", \"content\": \"x\"}}\n```"),
+        )
+        assertFalse(result.ok)
+        assertTrue(result.reason!!.contains("موافقة"))
+        assertFalse("the file must not exist", root.resolve("a.txt").exists())
+    }
+
+    @Test
+    fun anApprovedWriteHappens() {
+        val (result, _) = loop(
+            listOf(
+                "```tool\n{\"tool\": \"write_file\", \"args\": {\"path\": \"a.txt\", \"content\": \"مرحبا\"}}\n```",
+                "```done\n{\"summary\": \"كتبت الملف\"}\n```",
+            ),
+            allowWrites = true,
+        )
+        assertTrue(result.ok)
+        assertEquals("مرحبا", root.resolve("a.txt").readText())
+    }
+
+    @Test
+    fun anUnknownToolIsAnObservationTheModelReadsBackAndNotACrash() {
+        val (result, events) = loop(
+            listOf(
+                "```tool\n{\"tool\": \"delete_everything\", \"args\": {}}\n```",
+                "```done\n{\"summary\": \"مفيش الأداة، خلصت\"}\n```",
+            ),
+        )
+        assertTrue(result.ok)
+        assertTrue(events.any { it is LoopEvent.ToolRan && !it.ok && it.output.contains("delete_everything") })
+    }
+
+    @Test
+    fun aPathOutsideTheWorkspaceIsRefused() {
+        val tool = Workspace(root).readFile
+        val result = tool.run(mapOf("path" to "../../etc/passwd"))
+        assertFalse(result.ok)
+        assertTrue(result.output.contains("جوه مساحة العمل"))
+    }
+}

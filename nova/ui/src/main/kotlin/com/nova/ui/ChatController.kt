@@ -40,7 +40,9 @@ class InMemoryChatStore : ChatStore {
  * that never arrives. The markers are the model's own, and <|im_end|> is already a stop sequence in
  * the engine, so the turn ends where the template says it does.
  */
-private const val SYSTEM_LINE = "أنت نوفا، مساعد مصري. بترد بالمصري، وباختصار، ولو مش عارف تقول مش عارف."
+/* The system line is built from the one identity source, never typed here: a provider swap must not
+   change who Nova is. */
+private val SYSTEM_LINE: String get() = com.nova.core.Identity.block()
 private const val IM_START = "<|im_start|>"
 private const val IM_END = "<|im_end|>"
 
@@ -170,9 +172,18 @@ class ChatController(
         retriever = source
     }
 
+    /**
+     * When set, a question is handed to the tool loop instead of one model call.
+     *
+     * It is null unless the app turns the agent mode on, so the plain chat path is untouched and the
+     * two never run at the same time.
+     */
+    var toolLoop: com.nova.agent.ToolLoop? = null
+
     fun ask(text: String): Boolean {
         val prompt = text.trim()
         if (prompt.isEmpty() || !modelReady || isLoading || replyInProgress != null || closed) return false
+        toolLoop?.let { loop -> return askWithTools(loop, prompt) }
         val context = messages.takeLast(4).joinToString("\n") {
             (if (it.fromUser) "المستخدم: " else "نوفا: ") + it.text.takeLast(125)
         }
@@ -205,6 +216,59 @@ class ChatController(
             handleReply(TokenEvent.Error("native_generate", "نوفا ماقدرتش ترد. جرّب تاني."))
         }
         return true
+    }
+
+    /**
+     * One question through the tool loop.
+     *
+     * The loop asks the model, runs a tool, feeds the result back and repeats, so the model call it
+     * needs is a blocking one: the engine's events are collected here and the finished text is handed
+     * over. The loop's own stop reasons are shown to the person in Arabic, never as a code.
+     */
+    private fun askWithTools(loop: com.nova.agent.ToolLoop, prompt: String): Boolean {
+        if (!saveMessage(true, prompt)) return false
+        replyInProgress = ""
+        status = NovaStatus.Working("نوفا بتشتغل…", null)
+        val history = messages.dropLast(1).map { (if (it.fromUser) "المستخدم: " else "نوفا: ") + it.text }
+        modelIo {
+            val result = loop.run(prompt, history)
+            val line = if (result.ok) result.summary else (result.reason ?: "وقفت من غير سبب.")
+            val row = runCatching { store.append(false, line) }.getOrNull()
+            dispatch {
+                if (row != null) messages = messages + row
+                replyInProgress = null
+                status = if (row != null) {
+                    NovaStatus.Ready(modelName, LlamaCppEngine.ENGINE)
+                } else {
+                    NovaStatus.Failed("chat_write", "الرسالة ما اتحفظتش. اتأكد إن فيه مساحة.", System.currentTimeMillis())
+                }
+                DiagLog.add("agent", "turns=${result.turns} ok=${result.ok}")
+            }
+        }
+        return true
+    }
+
+    /** One blocking model call for the loop: the engine's events, collected into the whole reply. */
+    internal fun askOnce(prompt: String): String {
+        val out = StringBuilder()
+        val done = java.util.concurrent.CountDownLatch(1)
+        var failure: String? = null
+        engine.generate(GenerateRequest(prompt, PromptBudget.REPLY_TOKENS)) { event ->
+            when (event) {
+                is TokenEvent.Delta -> out.append(event.text)
+                is TokenEvent.Done -> {
+                    if (out.isEmpty()) out.append(event.text)
+                    done.countDown()
+                }
+                is TokenEvent.Error -> {
+                    failure = event.cause
+                    done.countDown()
+                }
+            }
+        }
+        done.await(300, java.util.concurrent.TimeUnit.SECONDS)
+        failure?.let { throw IllegalStateException(it) }
+        return out.toString()
     }
 
     /**
