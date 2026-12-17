@@ -180,7 +180,7 @@ class ChatControllerTest {
     @Test
     fun theRouterCarriesTheTokenCountSoArabicIsNotMeasuredInBytes() {
         val local = TightEngine(context = 900)   // room = 260 tokens, one token per character
-        val router = com.nova.ui.providers.RouterEngine(local = local, online = null)
+        val router = com.nova.ui.providers.RouterEngine(local = local, engines = emptyMap())
         val chat = ChatController(router)
         chat.start(directory("test.gguf"))
         val question = "س".repeat(100)           // 100 tokens, but 200 UTF-8 bytes
