@@ -54,7 +54,7 @@ jobs:
           # anything below it ran - that is why the first two compile runs left no log behind.
           rc=0
           gradle -p nova --continue \
-            :agent:test :core:test :engine:test :ui:testDebugUnitTest \
+            :agent:test :core:test :engine:test :memory:test :ui:testDebugUnitTest \
             :ui:compileDebugKotlin :app:compileReleaseKotlin > /tmp/compile.log 2>&1 || rc=$?
           echo "----- every error line -----"
           grep -E "^e: |error:|FAILED|What went wrong" /tmp/compile.log || echo "no error line"
