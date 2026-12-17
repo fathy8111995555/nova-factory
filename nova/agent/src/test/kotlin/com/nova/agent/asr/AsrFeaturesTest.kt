@@ -42,9 +42,19 @@ class AsrFeaturesTest {
         frames.forEach { assertEquals(128, it.size) }
     }
 
+    /** Deterministic broadband noise: every mel bin carries real energy, so no bin sits on the floor. */
+    private fun noise(samples: Int, amplitude: Int = 2_000): ShortArray {
+        var seed = 12_345L
+        return ShortArray(samples) {
+            seed = (seed * 6_364_136_223_846_793_005L + 1_442_695_040_888_963_407L)
+            val unit = ((seed ushr 33) % 2_001).toInt() - 1_000 // -1000..1000
+            (unit * amplitude / 1_000).toShort()
+        }
+    }
+
     @Test
     fun doublingEverySampleAddsExactlyTheLogOfFourToEveryBin() {
-        val quiet = tone(1_600, amplitude = 2_000.0)
+        val quiet = noise(1_600)
         /* Doubled in the integers, not regenerated: a second rounding to Short would move a bin by
            an LSB-sized amount and the assertion would be measuring rounding, not the front end. */
         val loud = ShortArray(quiet.size) { i -> (quiet[i].toInt() * 2).toShort() }
@@ -52,11 +62,18 @@ class AsrFeaturesTest {
         val b = features.compute(loud)
         assertEquals(a.size, b.size)
         val expected = ln(4.0)
+        val floor = ln(AsrFeatures.ENERGY_FLOOR)
+        var compared = 0
         for (t in a.indices) {
             for (m in 0 until features.melBins) {
+                /* A bin that was already at the energy floor was clamped, not measured, so it cannot
+                   scale: those bins are skipped instead of being asserted about. */
+                if (a[t][m] <= floor + 1e-9) continue
                 assertEquals("frame $t bin $m", expected, b[t][m] - a[t][m], 1e-6)
+                compared++
             }
         }
+        assertTrue("only $compared bins were above the floor, the test measured almost nothing", compared > a.size * 100)
     }
 
     @Test
