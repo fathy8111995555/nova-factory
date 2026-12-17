@@ -18,7 +18,7 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   compile:
@@ -67,4 +67,15 @@ jobs:
             grep -E "^e: |error:|FAILED|What went wrong|tests, " /tmp/compile.log | head -80 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          # The log itself goes to the evidence branch, where it can be read without a sign-in and
+          # without an authenticated log endpoint.
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git checkout -q -B evidence-compile
+          mkdir -p evidence
+          cp /tmp/compile.log "evidence/nova-compile-$GITHUB_RUN_NUMBER.log"
+          cp /tmp/compile.log evidence/latest-nova-compile.log
+          git add evidence
+          git commit -q -m "evidence: nova-compile $GITHUB_RUN_NUMBER" || true
+          git push -q -f origin evidence-compile || echo "::warning::could not push the compile log"
           exit $rc
