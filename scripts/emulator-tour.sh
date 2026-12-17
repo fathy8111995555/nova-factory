@@ -44,6 +44,20 @@ PY
 size_of_app() { adb shell "du -sk /data/user/0/$PKG 2>/dev/null | cut -f1"; }
 model_bytes() { adb shell "run-as $PKG ls -l files/models/nova-model.gguf 2>/dev/null | awk '{print \$5}'"; }
 
+# The two python helpers the settings step needs, written next to this script so the tour is one file.
+cat > /tmp/ui_texts.py <<'PYHELPER'
+import re
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='replace').read()
+for t in [t for t in re.findall(r'text="([^"]+)"', xml) if t.strip()]:
+    print(t)
+PYHELPER
+cat > /tmp/ui_first_field.py <<'PYHELPER'
+import re
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='replace').read()
+m = re.search(r'class="[^"]*EditText[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+print("%d %d" % ((int(m.group(1)) + int(m.group(3))) // 2, (int(m.group(2)) + int(m.group(4))) // 2) if m else "")
+PYHELPER
+
 say 0 "this tour runs on the x86_64 emulator: it proves the screens and the flow, not the arm64 code path. Fa's phone stays the Android gate for arm64-v8a."
 echo "runner uname -m: $(uname -m)" >> "$SUM"
 adb shell getprop ro.product.cpu.abi >> "$SUM" 2>/dev/null || true
@@ -124,6 +138,66 @@ done
 shot answer
 say 4 "waited $((SECONDS - SENT)) seconds for the answer; the screen grew: $ANSWERED"
 adb logcat -d -s NOVA:I NOVA_LLAMA:I '*:S' | tail -60 >> "$SUM" 2>/dev/null || true
+
+say 8 "settings: the whole provider list, and one provider with a fake key"
+tap_text "الإعدادات" || echo "no settings entry found"
+sleep 4
+shot settings-providers
+dump_ui
+{
+  echo "#### the provider list as it appears on the device"
+  echo '```text'
+  python3 /tmp/ui_texts.py 2>/dev/null || true
+  echo '```'
+} >> "$SUM"
+NEEDSKEY=$(grep -o "محتاج مفتاح" /tmp/ui.xml | wc -l)
+echo "providers showing «محتاج مفتاح»: $NEEDSKEY" >> "$SUM"
+if [ "${NEEDSKEY:-0}" -lt 1 ]; then
+  fail 8 "no provider showed «محتاج مفتاح» on the settings screen"
+fi
+tap_text "OpenRouter" || echo "no OpenRouter row found"
+sleep 3
+shot provider-selected
+dump_ui
+KEYXY=$(python3 /tmp/ui_first_field.py 2>/dev/null || true)
+echo "first editable field at: ${KEYXY:-none}" >> "$SUM"
+if [ -n "$KEYXY" ]; then
+  adb shell input tap $KEYXY
+  sleep 1
+  adb shell input text "sk-or-v1-fake-key-for-the-error-path"
+  sleep 1
+  shot fake-key-typed
+  tap_text "احفظ" || echo "no save button found"
+  sleep 3
+  shot key-saved
+else
+  echo "no editable key field appeared for the selected provider" >> "$SUM"
+fi
+tap_text "الشات" || tap_text "رجوع" || echo "no chat entry found"
+sleep 4
+tap_text "اكتب" || tap_text "رسالة" || echo "no input hint"
+adb shell input text "hello"
+sleep 2
+adb shell input keyevent 66
+ERRSENT=$SECONDS
+GOTERR=0
+while [ $((SECONDS - ERRSENT)) -lt 120 ]; do
+  sleep 10
+  dump_ui
+  if grep -q "المفتاح مش مقبول" /tmp/ui.xml; then GOTERR=1; break; fi
+done
+shot provider-error
+say 8 "the fake key produced the Arabic refusal on screen: $GOTERR after $((SECONDS - ERRSENT))s"
+if [ "$GOTERR" != "1" ]; then
+  echo "the expected sentence «المفتاح مش مقبول» did not appear; the screenshot shows what did" >> "$SUM"
+fi
+tap_text "الإعدادات" || true
+sleep 3
+tap_text "الموديل المحلي" || true
+sleep 3
+tap_text "الشات" || true
+sleep 3
+shot back-to-local
 
 say 5 "close the app, open it again, and prove the model is not downloaded again"
 SIZE_BEFORE=$(size_of_app)
