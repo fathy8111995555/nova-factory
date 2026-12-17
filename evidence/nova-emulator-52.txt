@@ -1,0 +1,116 @@
+### nova-emulator run 52
+
+- gradle exit: 1
+- the XML results carry a failure: 0
+- the test wrote no notes file: 1
+- no reply line in any source: 1
+- a result file was written: no
+- testcases recorded: 0
+- commit: cef9c405ab6cac6ed2937ad40fd10fe84ff23cd2
+
+#### the test's own notes
+```text
+no notes file
+```
+#### logcat: the engine and the test
+```text
+--------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+```
+#### the crash buffer
+```text
+```
+#### the dropbox crash entries
+```text
+```
+#### the XML failures
+```text
+```
+#### failing tests
+```text
+> Task :app:compileDebugAndroidTestKotlin FAILED
+```
+#### the device test log, last 80 lines
+```text
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:generateDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/MainActivity.kt:536:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/MicProbe.kt:57:17 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/MicProbe.kt:58:17 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:44:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:45:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:46:9 Unused return value of 'runCatching'.
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:compressDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeExtDexDebugAndroidTest
+> Task :app:dexBuilderDebug
+> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:mergeProjectDexDebug
+> Task :app:compileDebugAndroidTestNavigationResources FROM-CACHE
+> Task :app:mergeDebugAndroidTestManifest
+> Task :app:processDebugAndroidTestManifest
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:mergeDebugAndroidTestResources
+
+> Task :app:compileDebugAndroidTestKotlin
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111:53 No value passed for parameter 'facts'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111:53 No value passed for parameter 'onDiagnostics'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111:53 No value passed for parameter 'onLicenses'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111:68 Argument type mismatch: actual type is 'ProviderMode', but 'Provider' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111:83 Assignment type mismatch: actual type is 'Provider', but 'ProviderMode' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111:89 Argument type mismatch: actual type is 'String', but '(Provider) -> Boolean' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111:94 Argument type mismatch: actual type is '() -> Unit', but 'String' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111:102 Unresolved reference 'it'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:112:54 Argument type mismatch: actual type is 'String', but '() -> Unit' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:112:67 Argument type mismatch: actual type is '() -> Unit', but 'String' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:112:83 Unresolved reference 'it'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:113:29 Argument type mismatch: actual type is 'List<String>', but '(String) -> Unit' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:114:29 Argument type mismatch: actual type is 'List<VoiceEntry>', but 'List<String>' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:114:80 Argument type mismatch: actual type is 'Boolean', but 'List<VoiceEntry>' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:114:91 Argument type mismatch: actual type is '() -> Unit', but 'String?' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:114:105 Unresolved reference 'it'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:114:121 Unresolved reference 'it'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:115:29 Argument type mismatch: actual type is 'CorpusFacts', but '(String) -> Unit' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:115:36 Argument type mismatch: actual type is '() -> Unit', but 'Boolean' was expected.
+
+> Task :app:compileDebugAndroidTestKotlin FAILED
+> Task :app:processDebugAndroidTestResources
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797506169476.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/nova-factory/nova-factory/nova/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugAndroidTestKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: NO_VALUE_FOR_PARAMETER
+       Kotlin compiler error
+         No value passed for parameter 'facts'.
+         Location: /home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:111
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 14s
+83 actionable tasks: 60 executed, 23 from cache
+```
