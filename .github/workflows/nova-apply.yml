@@ -53,3 +53,8 @@ jobs:
             -f ref=compose || echo "::warning::could not dispatch nova.yml"
           gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/nova-compile.yml/dispatches" \
             -f ref=compose || echo "::warning::could not dispatch nova-compile"
+          # The device gate never fires from this push either: a push made with GITHUB_TOKEN starts
+          # no workflow, so nova-emulator's own `paths` never see this commit. Dispatch it here, or
+          # a delivery that changes the device tests is never run on a device at all.
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/workflows/nova-emulator.yml/dispatches" \
+            -f ref=compose || echo "::warning::could not dispatch nova-emulator"
