@@ -164,7 +164,9 @@ jobs:
             adb pull /sdcard/Android/data/com.builder.htmlapp.nova2/files/notes/. shots/notes/ 2>/dev/null || true
             echo "### the test's own notes" >> "$GITHUB_STEP_SUMMARY"
             cat shots/notes/nova-inference.txt >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
-            adb logcat -d -s NovaInference:I NOVA_LLAMA:I '*:S' > /tmp/nova-inference.log 2>&1 || true
+            # NovaMic carries the microphone's own numbers (frames, samples, peak, rms), which is
+            # the only place the real frames are reported.
+            adb logcat -d -s NovaInference:I NOVA_LLAMA:I NovaMic:I '*:S' > /tmp/nova-inference.log 2>&1 || true
             echo "### logcat: the engine and the test" >> "$GITHUB_STEP_SUMMARY"
             tail -120 /tmp/nova-inference.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
             echo "### device storage" >> "$GITHUB_STEP_SUMMARY"
@@ -274,7 +276,15 @@ jobs:
           test -f /tmp/nova-emu-evidence.txt || echo "nova-emulator $GITHUB_RUN_NUMBER produced no report" > /tmp/nova-emu-evidence.txt
           git config user.name 'nova-integrator'
           git config user.email 'nova-integrator@users.noreply.github.com'
-          git checkout -q -B evidence
+          # Start from the real evidence branch: branching off the build commit and rebasing that
+          # whole history onto origin/evidence is rejected every time, which is why the evidence for
+          # runs 54-57 never landed.
+          git fetch -q origin evidence 2>/dev/null || true
+          if git rev-parse --verify -q origin/evidence > /dev/null; then
+            git checkout -q -B evidence origin/evidence
+          else
+            git checkout -q -B evidence
+          fi
           mkdir -p evidence
           cp /tmp/nova-emu-evidence.txt "evidence/nova-emulator-$GITHUB_RUN_NUMBER.txt"
           cp /tmp/nova-emu-evidence.txt evidence/latest-nova-emulator.txt
