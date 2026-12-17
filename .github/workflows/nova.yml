@@ -325,21 +325,27 @@ jobs:
           test -f /tmp/nova-evidence.txt || echo "nova-build $GITHUB_RUN_NUMBER produced no report" > /tmp/nova-evidence.txt
           git config user.name 'nova-integrator'
           git config user.email 'nova-integrator@users.noreply.github.com'
-          git checkout -q -B evidence
+          # Start from the real evidence branch. The old version branched off the build commit and
+          # rebased that whole history onto origin/evidence, which fails and then pushes nothing: the
+          # evidence for builds 386-404 never landed, and the step only said "did not reach the branch".
+          git fetch -q origin evidence 2>/dev/null || true
+          if git rev-parse --verify -q origin/evidence > /dev/null; then
+            git checkout -q -B evidence origin/evidence
+          else
+            git checkout -q -B evidence
+          fi
           mkdir -p evidence
           cp /tmp/nova-evidence.txt "evidence/nova-build-$GITHUB_RUN_NUMBER.txt"
           cp /tmp/nova-evidence.txt evidence/latest-nova-build.txt
           git add evidence
           git commit -q -m "evidence: nova-build $GITHUB_RUN_NUMBER" || exit 0
           # Never force-push the evidence branch: a force-push from one run erases what another run
-          # wrote. Fetch, rebase keeping this run's files, and push; a rejected push is retried.
+          # wrote. One commit on top of the branch, then retry only if another run got there first.
           for i in 1 2 3; do
-            git fetch -q origin evidence 2>/dev/null || true
-            if git rev-parse --verify -q origin/evidence > /dev/null; then
-              git rebase -q -X ours origin/evidence > /dev/null 2>&1 || git rebase --abort > /dev/null 2>&1 || true
-            fi
             if git push -q origin evidence; then echo "evidence pushed on try $i"; break; fi
             echo "evidence push rejected on try $i, retrying"
+            git fetch -q origin evidence 2>/dev/null || true
+            git rebase -q origin/evidence > /dev/null 2>&1 || git rebase --abort > /dev/null 2>&1 || true
             sleep 5
           done
           git fetch -q origin evidence || true
