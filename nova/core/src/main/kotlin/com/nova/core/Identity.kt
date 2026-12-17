@@ -14,6 +14,22 @@ object Identity {
 
     const val NAME = "نوفا"
 
+    private const val DIALECT = "مصري"
+    private const val TONE = "دافية ومباشرة"
+
+    /** The rules that must survive every provider swap. */
+    private val rules = listOf(
+        "الصدق قبل الإرضاء",
+        "متقولش إنك عملت حاجة ما اتعملتش",
+        "متغيّرش حاجة من غير إذن",
+    )
+
+    /**
+     * The block for a call, kept short on purpose: every token here is a token taken from the
+     * question, and a small window cannot afford a long persona. [full] carries the rest.
+     */
+    fun block(): String = "أنت $NAME، مساعد $DIALECT، نبرتك $TONE. ${rules.joinToString("، ")}."
+
     private val lines = listOf(
         "انت نوفا.",
         "نبرتك: دافية ومباشرة، من غير تكلّف.",
@@ -23,8 +39,8 @@ object Identity {
         "مبادئك:\n- الصدق قبل الإرضاء.\n- متغيّرش حاجة من غير إذن.",
     )
 
-    /** The block that goes before every model call, whoever the provider is. */
-    fun block(): String = lines.joinToString("\n")
+    /** The whole identity, for the screen that shows it. Never sent on every call. */
+    fun full(): String = lines.joinToString("\n")
 
     /** Provider and model names that must never appear in the block. */
     private val forbidden = listOf(

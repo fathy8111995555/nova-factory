@@ -179,7 +179,10 @@ class ChatControllerTest {
      */
     @Test
     fun theRouterCarriesTheTokenCountSoArabicIsNotMeasuredInBytes() {
-        val local = TightEngine(context = 900)   // room = 260 tokens, one token per character
+        /* room = 300 tokens, one token per character. The window is a little wider than the other
+           budget tests because the identity block now sits in every prompt, and this test is about
+           tokens versus bytes, not about how much room the persona costs. */
+        val local = TightEngine(context = 1000)
         val router = com.nova.ui.providers.RouterEngine(local = local, engines = emptyMap())
         val chat = ChatController(router)
         chat.start(directory("test.gguf"))
@@ -187,8 +190,8 @@ class ChatControllerTest {
         assertTrue(chat.ask(question))
         val sent = local.prompts.single()
         assertTrue("the question was cut even though it fits in tokens: $sent", sent.contains(question))
-        assertTrue("the prompt was not over the room in bytes, so this proves nothing", sent.toByteArray(Charsets.UTF_8).size > 260)
-        assertTrue("measured ${chat.lastPromptTokens} tokens, room is 260", chat.lastPromptTokens <= 260)
+        assertTrue("the prompt was not over the room in bytes, so this proves nothing", sent.toByteArray(Charsets.UTF_8).size > 300)
+        assertTrue("measured ${chat.lastPromptTokens} tokens, room is 300", chat.lastPromptTokens <= 300)
     }
 
     /** The model is asked the way it was trained: one ChatML turn, ending at the assistant marker. */

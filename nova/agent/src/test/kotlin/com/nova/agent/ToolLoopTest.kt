@@ -18,7 +18,13 @@ class ToolLoopTest {
 
     private fun budget() = ContextBudget(countTokens = { it.length / 4 + 1 }, room = 3_000)
 
-    private fun loop(replies: List<String>, allowWrites: Boolean = false, maxTurns: Int = 6, onEvent: (LoopEvent) -> Unit = {}): Pair<LoopResult, List<LoopEvent>> {
+    private fun loop(
+        replies: List<String>,
+        allowWrites: Boolean = false,
+        maxTurns: Int = 6,
+        onEvent: (LoopEvent) -> Unit = {},
+        gate: Gate = Gate({ if (allowWrites) Answer.YES else Answer.NO }),
+    ): Pair<LoopResult, List<LoopEvent>> {
         val events = mutableListOf<LoopEvent>()
         var index = 0
         val toolLoop = ToolLoop(
@@ -26,7 +32,7 @@ class ToolLoopTest {
             budget = budget(),
             ask = { index++; replies.getOrElse(index - 1) { "```done\n{\"summary\": \"خلصت\"}\n```" } },
             maxTurns = maxTurns,
-            gate = Gate({ if (allowWrites) Answer.YES else Answer.NO }),
+            gate = gate,
             onEvent = { events.add(it); onEvent(it) },
         )
         return toolLoop.run("اقرا الملف") to events
@@ -50,7 +56,7 @@ class ToolLoopTest {
 
     @Test
     fun aRunWithoutTheCompletionBlockStopsWithAReasonAndNotASilentSuccess() {
-        val (result, events) = loop(List.of("كلام من غير بلوك"), maxTurns = 3)
+        val (result, events) = loop(listOf("كلام من غير بلوك"), maxTurns = 3)
         assertFalse(result.ok)
         assertTrue("the reason must be in Arabic", result.reason!!.contains("دورات"))
         assertTrue(events.any { it is LoopEvent.Stopped })
@@ -59,7 +65,7 @@ class ToolLoopTest {
     @Test
     fun theSameCallThreeTimesStopsTheRun() {
         val call = "```tool\n{\"tool\": \"list_tree\", \"args\": {}}\n```"
-        val (result, _) = loop(List.of(call, call, call, call))
+        val (result, _) = loop(listOf(call, call, call, call))
         assertFalse(result.ok)
         assertTrue("the reason must say it repeated", result.reason!!.contains("اتكرر"))
     }
