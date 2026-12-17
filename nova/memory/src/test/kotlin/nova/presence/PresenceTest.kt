@@ -126,8 +126,9 @@ fun trackerTests() {
 }
 
 /** The presence rules as one JUnit test: the checks are the same ones, the failure is an assertion. */
-@Test
-fun thePresenceRulesHold() {
+class PresenceTest {
+    @Test
+    fun thePresenceRulesHold() {
     presenceMain()
     trackerTests()
     promptLineTests()
@@ -155,4 +156,5 @@ fun promptLineTests() {
     check("سطر: كله سطر واحد ومحدود", listOf(lp, lr, la, lq).all { !it.contains("\n") && it.length <= 120 },
         "${listOf(lp, lr, la, lq).map { it.length }}")
     check("سطر: الاسم بيتغير", PresenceLine.forPrompt(present, t, name = "فتحي").contains("فتحي"))
+}
 }

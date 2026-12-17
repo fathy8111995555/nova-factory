@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
  * run, which is the number a phone with 2 GB has to survive.
  *
  * The audio comes from one of two places, and the report says which:
- *   - `/sdcard/Download/nawah-clips/*.wav` + `refs.tsv`, if someone staged the MGB-3 clips on the
+ *   - the wav files and `refs.tsv` in `/sdcard/Download/nawah-clips`, if someone staged the MGB-3 clips on the
  *     device (they are licensed, so they are never committed to this repository);
  *   - otherwise the voice that ships in the APK synthesises the sentences, so the run needs no
  *     network beyond the model and no licensed recording. That is real audio and a known

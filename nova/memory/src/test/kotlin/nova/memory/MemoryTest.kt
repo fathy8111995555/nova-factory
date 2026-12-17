@@ -31,8 +31,11 @@ fun tmpFile(name: String): File = File.createTempFile(name, ".enc").also { it.de
  * instead of throwing, and the assertion at the end is what turns a recorded failure into a red
  * build. Nothing in the checks changed, so a number that passed there means the same thing here.
  */
-@Test
-fun theMemoryHolds() {
+/* JUnit runs methods on a class: a top-level `@Test` compiled to a static method fails with
+   initializationError ("No runnable methods"), which is how this one failed on the first CI run. */
+class MemoryTest {
+    @Test
+    fun theMemoryHolds() {
     var now = 1_700_000_000_000L
     val key = keyOf(1)
 
@@ -190,4 +193,5 @@ fun theMemoryHolds() {
     println()
     println("النتيجة: $passed نجحت، $failed فشلت")
     assertEquals("$failed of ${passed + failed} checks failed", 0, failed)
+}
 }
