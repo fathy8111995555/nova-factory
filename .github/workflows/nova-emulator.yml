@@ -13,6 +13,8 @@ on:
       # The engine itself: a changed shim is exactly what this gate has to exercise.
       - "app/src/main/cpp-llama/**"
       - "scripts/build-llama-android.sh"
+      # The tour is a script too: an edit to it that never runs is an edit nobody sees.
+      - "scripts/emulator-tour.sh"
 
 permissions:
   contents: write
