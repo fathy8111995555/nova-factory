@@ -60,6 +60,14 @@ jobs:
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358" "system-images;android-30;default;x86_64" "emulator" "platform-tools"
 
+      # The JNI shim is rebuilt from the pinned source here too: the committed library predates
+      # nativeCountTokens, and an APK built from it loads and then fails on the first prompt.
+      - name: Build the native engine from the pinned source
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash scripts/build-llama-android.sh
+          ls -l app/src/main/jniLibs/arm64-v8a/libnova_llama.so
       - name: Compile the separate offline phonemizer
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh x86_64
 
