@@ -32,13 +32,15 @@
             </intent-filter>
         </activity>
 
-        <!-- The bridge Shizuku uses to hand the binder to this app. Not exported: only the
-             manager, which holds INTERACT_ACROSS_USERS_FULL, can reach it. -->
+        <!-- The bridge Shizuku uses to hand the binder to this app. It must be exported: the
+             Shizuku library refuses to start when it is not, and throws in the provider's onCreate
+             so the whole process dies before the first screen. The INTERACT_ACROSS_USERS_FULL
+             permission is what keeps it reachable only by the manager. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"
             android:enabled="true"
-            android:exported="false"
+            android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
     </application>
