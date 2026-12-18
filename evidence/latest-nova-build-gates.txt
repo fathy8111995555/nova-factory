@@ -1,4 +1,4 @@
-### nova-build 504 - what the gates said
+### nova-build 505 - what the gates said
 
 #### decisions and rules
 ```text
