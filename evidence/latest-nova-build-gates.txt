@@ -1,4 +1,4 @@
-### nova-build 495 - what the gates said
+### nova-build 497 - what the gates said
 
 #### decisions and rules
 ```text
