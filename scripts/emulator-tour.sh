@@ -130,6 +130,18 @@ for t in texts[:40]:
 print("```")
 PY
 
+# A fresh install opens the access page first (Shizuku and the microphone), and nothing behind it is
+# reachable until it is answered. «مش عايز» is the skip Fa's line allows: no Shizuku and no microphone
+# still opens the app. Run 68 sat on that page, so step 3 found no download button at all and waited
+# twenty minutes for a download that was never started.
+if tap_text "مش عايز"; then
+  sleep 4
+  say 2 "the access page was answered with «مش عايز»: the app goes on without Shizuku and without the microphone"
+  shot access-answered
+else
+  say 2 "no access page on this launch; the first screen is the install screen already"
+fi
+
 say 3 "the model: press the download button the screen offers"
 if tap_text "نزّل الموديل"; then
   sleep 8
