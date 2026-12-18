@@ -268,6 +268,9 @@ class ChatController(
         val port = memory
         if (port != null) {
             val said = prompt
+            /* Says the thread was started, before it starts: without this line a missing NOVA_GATE
+               cannot be told apart from a thread that never ran. */
+            NovaDiag.line("memory queue chars=" + said.length)
             Thread({
                 runCatching { port.rememberFact(said) }
                     .onFailure { NovaDiag.line("memory threw " + it.javaClass.simpleName) }
