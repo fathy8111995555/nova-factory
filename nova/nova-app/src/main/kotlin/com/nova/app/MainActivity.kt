@@ -36,7 +36,12 @@ import com.nova.ui.StatusScreen
 import com.nova.ui.TinyVocaVoice
 import com.nova.ui.VoiceInput
 import com.nova.ui.VoiceResult
+import com.nova.agent.asr.AsrFiles
 import com.nova.ui.asr.MicLine
+import com.nova.ui.asr.AsrInstall
+import com.nova.ui.asr.AsrInstallPlan
+import com.nova.ui.asr.NawahDownload
+import com.nova.ui.asr.NawahDownloadScreen
 import com.nova.ui.asr.SpokenLine
 import com.nova.ui.asr.SpokenTurn
 import com.nova.ui.books.CorpusStore
@@ -236,6 +241,26 @@ class MainActivity : ComponentActivity() {
                 var localModels by remember { mutableStateOf(listOf<String>()) }
                 var attempt by remember { mutableStateOf(0) }
 
+                /* The speech model is 71.8 MB and is not in the APK either. The screen says the
+                   size before a byte moves, and a metered network never starts it without a yes. */
+                var asrDownload by remember {
+                    mutableStateOf<NawahDownload>(
+                        if (AsrOnDevice.missing(this@MainActivity).isEmpty()) NawahDownload.Done else NawahDownload.Idle,
+                    )
+                }
+                var asrPlan by remember { mutableStateOf(AsrInstallPlan(AsrFiles.files)) }
+                var asrMetered by remember { mutableStateOf(NawahDownloader.metered(this@MainActivity)) }
+                var asrConsent by remember { mutableStateOf(false) }
+                var asrCancel by remember { mutableStateOf<(() -> Unit)?>(null) }
+                LaunchedEffect(Unit) {
+                    if (asrDownload !is NawahDownload.Done) {
+                        /* Hashing what is already on disk is disk work, so it does not happen on
+                           the thread that draws the screen. */
+                        asrPlan = withContext(Dispatchers.IO) { AsrInstall.plan(AsrOnDevice.dir(this@MainActivity)) }
+                        asrMetered = NawahDownloader.metered(this@MainActivity)
+                    }
+                }
+
                 LaunchedEffect(attempt) {
                     val ready = withContext(Dispatchers.IO) { chooseModel(prefs.getString("model", null)) }
                     if (ready != null) {
@@ -363,6 +388,25 @@ class MainActivity : ComponentActivity() {
                         onRetry = { downloadRequested = true },
                         onPickFile = { picker.launch(arrayOf("application/octet-stream", "*/*")) },
                         onOpenSettings = { openAppSettings() },
+                    )
+                } else if (asrDownload !is NawahDownload.Done) {
+                    NawahDownloadScreen(
+                        state = asrDownload,
+                        plan = asrPlan,
+                        metered = asrMetered,
+                        consent = asrConsent,
+                        onConsent = { asrConsent = it },
+                        onStart = {
+                            asrCancel = NawahDownloader.start(
+                                context = this@MainActivity,
+                                post = { state -> asrDownload = state },
+                                onUi = { job -> runOnUiThread(job) },
+                            )
+                        },
+                        onCancel = {
+                            asrCancel?.invoke()
+                            asrCancel = null
+                        },
                     )
                 } else {
                 NovaShell(current = destination, onPick = { destination = it }) { screen ->

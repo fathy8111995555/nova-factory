@@ -85,7 +85,8 @@ class AsrInstallTest {
         val wrong = ByteArray(32) { 5 }
         val pins = listOf(pinFor("a.onnx", wanted))
         val error = AsrInstall.install(AsrInstall.plan(dir, pins), dir, fetcherOf("a.onnx" to wrong))
-        assertTrue(error != null && error!!.contains("البصمة"))
+        /* «للبصمة» does not contain «البصمة»: the stem is what the check can rely on. */
+        assertTrue(error != null && error!!.contains("مطابق"))
         assertFalse(File(dir, "a.onnx").exists())
         assertFalse(File(dir, "a.onnx.part").exists())
         assertFalse(AsrInstall.plan(dir, pins).ready)
