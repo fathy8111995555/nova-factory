@@ -66,6 +66,25 @@ require_app() {
   esac
   fail "$1" "the app is not in front: [${front:-none}] owns the screen, so nothing on it was read"
 }
+
+# The launcher activity is com.nova.app.MainActivity while the package is com.builder.htmlapp.nova2
+# (namespace and applicationId differ), so ".MainActivity" resolves to a class that does not exist.
+# `am start` still exits 0 on "Error type 3", which is why the old `|| monkey` fallback never fired
+# and step 1 found the launcher in front instead of the app. Start by the full component name, wait
+# for the app to actually own the screen, and only then fall back to the launcher intent.
+start_app() {
+  adb shell am start -n "$PKG/com.nova.app.MainActivity" >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5 6; do
+    sleep 3
+    case "$(front_activity)" in
+      "$PKG"/*) return 0;;
+    esac
+  done
+  echo "am start did not bring the app to front; falling back to the launcher intent" >&2
+  adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+  sleep 8
+  return 0
+}
 focus_pkg() { adb shell "dumpsys window 2>/dev/null" | sed -n "s/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^\/]*\)\/.*/\1/p" | head -1; }
 
 # The two python helpers the settings step needs, written next to this script so the tour is one file.
@@ -91,8 +110,8 @@ say 1 "install and open the app"
 adb install -r nova/nova-app/build/outputs/apk/debug/*.apk || fail 1 "adb install failed"
 adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 adb logcat -c || true
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1 || adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 12
+start_app
+sleep 4
 require_app 1
 say 1 "first screen after opening, app size $(size_of_app) KB"
 shot first-open
@@ -143,10 +162,46 @@ bytes=$(model_bytes)
 say 3 "model bytes in the app sandbox: ${bytes:-none}, app size $(size_of_app) KB"
 shot model-in-place
 adb shell am force-stop "$PKG"; sleep 2
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
-sleep 15
+start_app
+sleep 6
 shot after-model
 say 3 "app size after the model is in place: $(size_of_app) KB"
+
+# The speech model is not in the APK either, and the app offers its own 71.8 MB download before the
+# chat shell. This step records what that screen says and whether the five pinned files land, so the
+# download screen has device evidence and not only a unit test. A miss is written down, never hidden:
+# the step says so in the summary and the next step fails with the screen still on it.
+say 3 "the speech model screen: what it says before anything moves"
+asr_bytes() { adb shell "run-as $PKG ls -l files/asr/encoder.int8.onnx 2>/dev/null | awk '{print \$5}'"; }
+dump_ui
+{
+  echo "#### the speech model screen, verbatim"
+  echo '```text'
+  python3 /tmp/ui_texts.py 2>/dev/null || true
+  echo '```'
+} >> "$SUM"
+shot speech-model-screen
+ASR_BEFORE=$(asr_bytes)
+if tap_text "نزّل الموديل"; then
+  ASR_DEADLINE=$((SECONDS + 300))
+  while [ $SECONDS -lt $ASR_DEADLINE ]; do
+    ASR_NOW=$(asr_bytes)
+    if [ -n "$ASR_NOW" ] && [ "$ASR_NOW" -ge 61802504 ]; then break; fi
+    sleep 10
+  done
+  ASR_AFTER=$(asr_bytes)
+  shot speech-model-downloaded
+  say 3 "speech model encoder bytes: before=${ASR_BEFORE:-none} after=${ASR_AFTER:-none} (the pin is 61802504)"
+  echo "#### files/asr on the device" >> "$SUM"
+  echo '```text' >> "$SUM"
+  adb shell "run-as $PKG ls -l files/asr" >> "$SUM" 2>&1 || true
+  echo '```' >> "$SUM"
+else
+  say 3 "no «نزّل الموديل» button on the screen after the chat model; the speech model step proves nothing this run"
+fi
+sleep 3
+shot after-speech-model
+
 
 say 4 "ask one question and wait for the answer"
 require_app 4
@@ -243,8 +298,8 @@ say 5 "close the app, open it again, and prove the model is not downloaded again
 SIZE_BEFORE=$(size_of_app)
 adb shell am force-stop "$PKG"; sleep 2
 adb logcat -c || true
-adb shell am start -n "$PKG/.MainActivity" >/dev/null 2>&1
-sleep 20
+start_app
+sleep 8
 shot second-launch
 SIZE_AFTER=$(size_of_app)
 DOWNLOAD_LINES=$(adb logcat -d | grep -c "download start" || true)
