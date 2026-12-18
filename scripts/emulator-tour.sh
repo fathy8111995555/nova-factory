@@ -222,10 +222,19 @@ sleep 5
 shot chat-opened
 BEFORE=$(ui_len)
 tap_text "اكتب" || tap_text "رسالة" || echo "no input hint found"
-adb shell input text "what is the sea" || fail 4 "adb input text failed"
+# `input text` reads %s as a space; a bare space is dropped and the field would get one long word.
+adb shell input text "what%sis%sthe%ssea" || fail 4 "adb input text failed"
 sleep 2
 shot question-typed
-adb shell input keyevent 66
+# The field is a three-line OutlinedTextField, so Enter inserts a newline instead of sending: the
+# question sat in the box and no ask ever reached the engine, which is why run 69 and 70 waited 300
+# seconds on a reply nobody had asked for. The screen's own «إرسال» button is the send.
+if tap_text "إرسال"; then
+  echo "sent with the «إرسال» button"
+else
+  echo "no «إرسال» button found; falling back to the enter key"
+  adb shell input keyevent 66
+fi
 SENT=$SECONDS
 shot question-sent
 ANSWERED=0
@@ -244,11 +253,11 @@ dump_ui
   echo '```text'
   python3 /tmp/ui_texts.py 2>/dev/null || true
   echo '```'
-  echo "#### the reply path's own lines (NOVA)"
-  echo '```text'
-  adb logcat -d -s NOVA:I '*:S' 2>/dev/null | tail -40 || true
-  echo '```'
-} >> "$SUM"
+} | tee -a "$SUM"
+echo "#### the reply path's own lines (NOVA)"
+echo '```text'
+adb logcat -d -s NOVA:I NOVA_LLAMA:I '*:S' 2>/dev/null | tail -40 | tee -a "$SUM" || true
+echo '```'
 
 adb logcat -d -s NOVA:I NOVA_LLAMA:I '*:S' | tail -60 >> "$SUM" 2>/dev/null || true
 
@@ -299,7 +308,8 @@ sleep 4
 tap_text "اكتب" || tap_text "رسالة" || echo "no input hint"
 adb shell input text "hello"
 sleep 2
-adb shell input keyevent 66
+# Same as step 4: the field does not send on Enter, so the screen's own button sends this one too.
+if ! tap_text "إرسال"; then adb shell input keyevent 66; fi
 ERRSENT=$SECONDS
 GOTERR=0
 while [ $((SECONDS - ERRSENT)) -lt 120 ]; do
