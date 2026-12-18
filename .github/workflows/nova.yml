@@ -256,7 +256,7 @@ jobs:
           set -euo pipefail
           APK=$(find nova/nova-app/build/outputs/apk/release -name '*.apk' | head -1)
           test -f apk-files.txt || : > apk-files.txt
-          python3 nova/scripts/check-decisions.py --apk "$APK" --files-list apk-files.txt | tee /tmp/nova-decisions.txt
+          python3 nova/scripts/check-decisions.py --apk "$APK" --files-list apk-files.txt 2>&1 | tee /tmp/nova-decisions.txt
           # The phone rules that are not quotes from Fa: the network permission, the cleartext
           # policy, the encrypted keys and the single identity file. Same step, same report.
           python3 nova/scripts/check-rules.py | tee /tmp/nova-rules.txt
