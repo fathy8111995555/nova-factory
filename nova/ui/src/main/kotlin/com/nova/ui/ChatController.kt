@@ -254,16 +254,24 @@ class ChatController(
             text = input,
         )
         if (!saveMessage(true, prompt)) return false
-        /* The gate behind the port decides what is a fact; the reply path only hands the message over.
-           #80 (this call on) produced no token in five minutes; #81 (off) answered. This run puts it
-           back unchanged, so one device result decides whether the memory is the cause. */
-        memory?.let { port -> runCatching { port.rememberFact(prompt) } }
         replyInProgress = ""
         status = NovaStatus.Working("نوفا بترد…", null)
         try {
             engine.generate(GenerateRequest(input, PromptBudget.REPLY_TOKENS)) { event -> dispatch { handleReply(event) } }
         } catch (_: Exception) {
             handleReply(TokenEvent.Error("native_generate", "نوفا ماقدرتش ترد. جرّب تاني."))
+        }
+        /* The memory write happens AFTER the reply, on its own thread. Nothing about the memory sits on
+           the reply path: the store seals with AES-GCM and writes a file, and a reply must never wait
+           for that. A failure is said out loud, never swallowed - #83 showed a silent throw here and
+           the device log could not say why the gate line was missing. */
+        val port = memory
+        if (port != null) {
+            val said = prompt
+            Thread({
+                runCatching { port.rememberFact(said) }
+                    .onFailure { NovaDiag.line("memory threw " + it.javaClass.simpleName) }
+            }, "nova-memory").start()
         }
         return true
     }

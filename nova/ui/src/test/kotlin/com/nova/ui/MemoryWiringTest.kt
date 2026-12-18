@@ -57,12 +57,23 @@ class MemoryWiringTest {
      * path must not touch the port - and this test says so out loud, so flipping the switch back without
      * a device result turns the build red instead of quietly returning to the broken state.
      */
+    /**
+     * The write happens after the reply, on the memory's own thread.
+     *
+     * #80 produced no token in five minutes on the build that remembered, #83 answered with the same
+     * call in the same place - so the call is not the cause, but it still has no business sitting on the
+     * reply path: the store seals with AES-GCM and writes a file, and a reply must never wait for that.
+     * The reply is already in hand when this thread starts, so the test waits for it rather than
+     * demanding it synchronously.
+     */
     @Test
-    fun theReplyPathDoesNotTouchTheMemoryWhileTheBisectIsOn() {
+    fun theMemoryWriteLandsAfterTheReplyOnItsOwnThread() {
         val port = Port()
         val c = chat(Engine(), port)
-        assertTrue(c.ask("إيه الفرق بين الذاكرة والبرومبت؟"))
-        assertEquals(emptyList<String>(), port.seen)
+        assertTrue(c.ask("بحب القهوة السادة"))
+        val deadline = System.currentTimeMillis() + 2000
+        while (port.seen.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(20)
+        assertEquals(listOf("بحب القهوة السادة"), port.seen)
     }
 
     @Test
