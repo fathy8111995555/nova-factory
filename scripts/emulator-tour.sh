@@ -236,6 +236,20 @@ while [ $((SECONDS - SENT)) -lt 300 ]; do
 done
 shot answer
 say 4 "waited $((SECONDS - SENT)) seconds for the answer; the screen grew: $ANSWERED"
+# "The screen grew: 0" is a length, not a sentence. The words on the screen and the reply path's own
+# logcat lines are what say whether the question reached the model and how long it took.
+dump_ui
+{
+  echo "#### the chat screen after the wait, verbatim"
+  echo '```text'
+  python3 /tmp/ui_texts.py 2>/dev/null || true
+  echo '```'
+  echo "#### the reply path's own lines (NOVA)"
+  echo '```text'
+  adb logcat -d -s NOVA:I '*:S' 2>/dev/null | tail -40 || true
+  echo '```'
+} >> "$SUM"
+
 adb logcat -d -s NOVA:I NOVA_LLAMA:I '*:S' | tail -60 >> "$SUM" 2>/dev/null || true
 
 say 8 "settings: the whole provider list, and one provider with a fake key"

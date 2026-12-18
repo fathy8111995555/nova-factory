@@ -180,6 +180,11 @@ class ChatController(
      */
     var toolLoop: com.nova.agent.ToolLoop? = null
 
+    /* The reply path's clock: when the ask started, and when the first token came back. Logged once
+       per call so a device run can say what the engine did instead of guessing from the screen. */
+    private var askStarted = 0L
+    private var firstTokenAt = -1L
+
     fun ask(text: String): Boolean {
         val prompt = text.trim()
         if (prompt.isEmpty() || !modelReady || isLoading || replyInProgress != null || closed) return false
@@ -206,7 +211,10 @@ class ChatController(
 
         lastPromptTokens = cost(input)
         lastMaxTokens = PromptBudget.REPLY_TOKENS
+        askStarted = System.currentTimeMillis()
+        firstTokenAt = -1L
         DiagLog.add("ask", "${prompt.take(40)} · ${lastPromptTokens} tokens, max ${lastMaxTokens}, room $room")
+        NovaDiag.line("ask tokens=$lastPromptTokens max=$lastMaxTokens room=$room ctx=${engine.contextSize()}")
         if (!saveMessage(true, prompt)) return false
         replyInProgress = ""
         status = NovaStatus.Working("نوفا بترد…", null)
@@ -348,13 +356,25 @@ class ChatController(
             return
         }
         when (event) {
-            is TokenEvent.Delta -> replyInProgress = event.text
+            is TokenEvent.Delta -> {
+                if (firstTokenAt < 0L) {
+                    firstTokenAt = System.currentTimeMillis()
+                    NovaDiag.line("first-token ${firstTokenAt - askStarted} ms")
+                }
+                replyInProgress = event.text
+            }
             is TokenEvent.Done -> {
                 replyInProgress = null
                 if (event.text.isBlank()) {
+                    NovaDiag.line("empty reply after ${System.currentTimeMillis() - askStarted} ms")
                     status = NovaStatus.Failed("empty_reply", "نوفا مرجّعتش رد. جرّب تاني.", System.currentTimeMillis())
                 } else {
                     DiagLog.add("reply", "${event.text.trim().length} chars in ${event.ms} ms")
+                    NovaDiag.line(
+                        "reply ${event.text.trim().length} chars engine=${event.ms} ms " +
+                            "total=${System.currentTimeMillis() - askStarted} ms " +
+                            "first=${if (firstTokenAt < 0L) "none" else (firstTokenAt - askStarted).toString() + " ms"}",
+                    )
                     if (saveMessage(false, event.text.trim())) {
                         status = NovaStatus.Ready(modelName, LlamaCppEngine.ENGINE)
                     } else {
@@ -366,6 +386,7 @@ class ChatController(
             }
             is TokenEvent.Error -> {
                 DiagLog.error("reply", "${event.code}: ${event.cause}")
+                NovaDiag.line("error ${event.code}: ${event.cause} after ${System.currentTimeMillis() - askStarted} ms")
                 replyInProgress = null
                 status = NovaStatus.Failed(event.code, event.cause, System.currentTimeMillis())
             }
