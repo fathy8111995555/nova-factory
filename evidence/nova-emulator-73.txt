@@ -1,0 +1,116 @@
+### nova-emulator run 73
+
+- gradle exit: 1
+- the XML results carry a failure: 0
+- the test wrote no notes file: 1
+- no reply line in any source: 1
+- a result file was written: no
+- testcases recorded: 0
+- commit: f03697c49cfa79028365efd2afb923d3d28ccd84
+
+#### the test's own notes
+```text
+no notes file
+```
+#### logcat: the engine and the test
+```text
+--------- beginning of main
+--------- beginning of kernel
+--------- beginning of system
+```
+#### the crash buffer
+```text
+```
+#### the dropbox crash entries
+```text
+```
+#### the XML failures
+```text
+```
+#### failing tests
+```text
+> Task :ui:compileDebugKotlin FAILED
+```
+#### the device test log, last 80 lines
+```text
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:17 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:17 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:23 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:31 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:50 Unresolved reference 'rememberFact'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:237:9 Unresolved reference 'replyInProgress'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:237:25 Syntax error: Expecting an element.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:237:26 Syntax error: Expecting '}'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:9 Unresolved reference 'status' on receiver of type 'String'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:16 Syntax error: Expecting an element.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:28 Syntax error: Expecting an element.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:49 Syntax error: Expecting ')'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:55 Syntax error: Expecting '}'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:240:45 Unresolved reference 'input'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:240:102 Unresolved reference 'handleReply'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:242:13 Unresolved reference 'handleReply'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:243:10 Syntax error: Expecting '}'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:245:6 Syntax error: Expecting '"'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:254:5 Unresolved reference 'private' on receiver of type 'String'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:254:17 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:255:14 Unresolved reference 'saveMessage'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:275:6 Syntax error: Expecting ','.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:285:5 Too many arguments for 'fun line(text: String): Unit'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:285:9 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:290:21 Unresolved reference 'assemble'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:316:6 Syntax error: Expecting ','.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:324:5 Too many arguments for 'fun line(text: String): Unit'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:324:9 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:325:21 Unresolved reference 'assemble'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:334:5 Unresolved reference 'private'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:334:17 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:350:17 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:367:5 Unresolved reference 'private' on receiver of type 'String'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:367:17 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:372:17 Unresolved reference 'closeEngineWhenIdle'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:396:25 Unresolved reference 'saveMessage'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:414:17 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:420:18 Assignment type mismatch: actual type is 'List<ChatMessage?>', but 'List<ChatMessage>' was expected.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:422:6 Syntax error: Expecting ','.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:424:5 Too many arguments for 'fun line(text: String): Unit'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:424:9 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:429:6 Syntax error: Expecting ','.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:431:5 Too many arguments for 'fun line(text: String): Unit'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:431:9 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:433:6 Syntax error: Expecting ','.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:435:5 Too many arguments for 'fun line(text: String): Unit'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:435:9 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:437:6 Syntax error: Expecting ','.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:439:5 Too many arguments for 'fun line(text: String): Unit'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:439:9 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:441:9 Unresolved reference 'closeEngineWhenIdle'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:444:5 Unresolved reference 'private'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:444:17 Anonymous functions with names are prohibited.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:450:6 Syntax error: Expecting ')'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:453:104 Syntax error: Missing '}.
+
+> Task :ui:compileDebugKotlin FAILED
+> Task :app:mergeExtDexDebug
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797564933689.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/nova-factory/nova-factory/nova/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':ui:compileDebugKotlin' (registered by plugin 'com.android.internal.library').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_REFERENCE
+       Kotlin compiler error
+         Unresolved reference 'closeEngineWhenIdle'.
+         Location: /home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:104
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 16s
+52 actionable tasks: 30 executed, 22 from cache
+```
