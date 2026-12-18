@@ -267,6 +267,7 @@ data class MemoryFact(
     val id: String,
     val text: String,
     val kind: FactKind,
+    val pinned: Boolean = false,
     val days: Int,
     val firstSeen: Long,
     val lastSeen: Long,
