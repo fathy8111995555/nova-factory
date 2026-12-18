@@ -1,0 +1,90 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+Calculating task graph as no cached configuration is available for tasks: :agent:test :core:test :engine:test :memory:test :ui:testDebugUnitTest :ui:compileDebugKotlin :app:compileReleaseKotlin
+> Task :engine:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :agent:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :engine:processResources NO-SOURCE
+> Task :agent:processResources NO-SOURCE
+> Task :core:processResources NO-SOURCE
+> Task :core:processTestResources NO-SOURCE
+> Task :memory:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :agent:processTestResources NO-SOURCE
+> Task :engine:processTestResources NO-SOURCE
+> Task :memory:processResources NO-SOURCE
+> Task :memory:processTestResources NO-SOURCE
+> Task :ui:preBuild UP-TO-DATE
+> Task :ui:preDebugBuild UP-TO-DATE
+> Task :ui:generateDebugResources FROM-CACHE
+> Task :ui:processDebugNavigationResources FROM-CACHE
+> Task :ui:javaPreCompileDebug FROM-CACHE
+> Task :ui:preDebugUnitTestBuild UP-TO-DATE
+> Task :ui:packageDebugResources FROM-CACHE
+> Task :ui:javaPreCompileDebugUnitTest FROM-CACHE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+> Task :app:generateReleaseResources FROM-CACHE
+> Task :memory:compileKotlin FROM-CACHE
+> Task :memory:compileJava NO-SOURCE
+> Task :memory:classes UP-TO-DATE
+> Task :core:compileKotlin FROM-CACHE
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar
+> Task :memory:jar
+> Task :engine:compileKotlin FROM-CACHE
+> Task :core:compileTestKotlin FROM-CACHE
+> Task :engine:compileJava NO-SOURCE
+> Task :core:compileTestJava NO-SOURCE
+> Task :core:testClasses UP-TO-DATE
+> Task :engine:classes UP-TO-DATE
+> Task :core:test FROM-CACHE
+> Task :engine:jar
+> Task :memory:compileTestKotlin FROM-CACHE
+> Task :engine:compileTestKotlin FROM-CACHE
+> Task :engine:compileTestJava NO-SOURCE
+> Task :engine:testClasses UP-TO-DATE
+> Task :app:packageReleaseResources FROM-CACHE
+> Task :memory:compileTestJava NO-SOURCE
+> Task :memory:testClasses UP-TO-DATE
+> Task :memory:test FROM-CACHE
+> Task :engine:test FROM-CACHE
+> Task :ui:preReleaseBuild UP-TO-DATE
+> Task :ui:processReleaseNavigationResources FROM-CACHE
+> Task :ui:generateReleaseResources FROM-CACHE
+> Task :ui:packageReleaseResources FROM-CACHE
+> Task :agent:compileKotlin FROM-CACHE
+> Task :agent:compileJava NO-SOURCE
+> Task :agent:classes UP-TO-DATE
+> Task :agent:jar
+> Task :agent:compileTestKotlin FROM-CACHE
+> Task :agent:compileTestJava NO-SOURCE
+> Task :agent:testClasses UP-TO-DATE
+> Task :agent:test FROM-CACHE
+> Task :ui:javaPreCompileRelease FROM-CACHE
+> Task :app:processReleaseNavigationResources FROM-CACHE
+> Task :ui:parseDebugLocalResources FROM-CACHE
+> Task :ui:generateDebugRFile FROM-CACHE
+> Task :ui:parseReleaseLocalResources FROM-CACHE
+> Task :ui:generateReleaseRFile FROM-CACHE
+> Task :ui:generateDebugUnitTestStubRFile FROM-CACHE
+> Task :ui:compileReleaseKotlin FROM-CACHE
+> Task :ui:compileReleaseJavaWithJavac NO-SOURCE
+> Task :ui:compileDebugKotlin FROM-CACHE
+> Task :ui:compileDebugJavaWithJavac NO-SOURCE
+> Task :ui:compressDebugJavaRes FROM-CACHE
+> Task :app:parseReleaseLocalResources FROM-CACHE
+> Task :app:generateReleaseRFile FROM-CACHE
+> Task :ui:bundleLibCompileToJarDebug
+> Task :ui:bundleLibRuntimeToJarDebug
+> Task :ui:bundleLibCompileToJarRelease
+> Task :ui:compileDebugUnitTestKotlin FROM-CACHE
+> Task :ui:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :ui:compressDebugUnitTestJavaRes FROM-CACHE
+> Task :ui:extractDebugUnitTestJavaRes
+> Task :app:compileReleaseKotlin FROM-CACHE
+> Task :ui:testDebugUnitTest FROM-CACHE
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797585406826.json
+
+BUILD SUCCESSFUL in 18s
+46 actionable tasks: 8 executed, 38 from cache
+Configuration cache entry stored.
