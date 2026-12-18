@@ -1,0 +1,116 @@
+### nova-emulator run 78
+
+- gradle exit: 1
+- the XML results carry a failure: 0
+- the test wrote no notes file: 1
+- no reply line in any source: 1
+- a result file was written: no
+- testcases recorded: 0
+- commit: c5a4a3f99abb62980bd4555948aa93d24535eb0c
+
+#### the test's own notes
+```text
+no notes file
+```
+#### logcat: the engine and the test
+```text
+--------- beginning of kernel
+--------- beginning of main
+--------- beginning of system
+```
+#### the crash buffer
+```text
+```
+#### the dropbox crash entries
+```text
+```
+#### the XML failures
+```text
+```
+#### failing tests
+```text
+> Task :app:compileDebugKotlin FAILED
+```
+#### the device test log, last 80 lines
+```text
+> Task :app:desugarDebugFileDependencies
+> Task :app:checkDebugDuplicateClasses
+> Task :app:mergeDebugJniLibFolders
+> Task :app:compressDebugAssets
+> Task :ui:compileDebugKotlin
+> Task :app:mergeExtDexDebug
+
+> Task :ui:compileDebugKotlin
+w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:258:17 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/NovaDiag.kt:22:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/NovaDiag.kt:26:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/screens/NovaShell.kt:269:13 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/screens/Screens.kt:270:48 'constructor(mask: Char = ...): PasswordVisualTransformation' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to BasicSecureTextField and other SecureTextField composables for password inputs.
+
+> Task :ui:compileDebugJavaWithJavac NO-SOURCE
+> Task :ui:compressDebugJavaRes FROM-CACHE
+> Task :ui:bundleLibCompileToJarDebug
+> Task :ui:bundleLibRuntimeToDirDebug
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugNativeLibs
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:stripDebugDebugSymbols
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:generateDebugAndroidTestGlobalSynthetics FROM-CACHE
+
+> Task :app:compileDebugKotlin
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:9:13 Unresolved reference 'prompt'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:10:13 Unresolved reference 'prompt'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:11:13 Unresolved reference 'prompt'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:31:26 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:32:13 Unresolved reference 'MemoryFact'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:41:22 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:41:36 Unresolved reference 'FactGate'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:43:36 Unresolved reference 'reason'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:43:56 Unresolved reference 'rule'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:45:27 Unresolved reference 'fact'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:48:30 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:48:30 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:48:36 Cannot infer type for type parameter 'T'. Specify it explicitly.
+
+> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:checkDebugAndroidTestAarMetadata
+
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:57:28 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:57:28 Cannot infer type for type parameter 'R'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:57:34 Cannot infer type for type parameter 'T'. Specify it explicitly.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:78:32 Unresolved reference 'FactKind'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:79:24 Unresolved reference 'FactKind'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:80:18 Unresolved reference 'FactKind'.
+e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:81:20 Unresolved reference 'FactKind'.
+
+> Task :app:mergeExtDexDebugAndroidTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797569371934.json
+
+[Incubating] Problems report is available at: file:///home/runner/work/nova-factory/nova-factory/nova/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
+   > Kotlin compiler: UNRESOLVED_IMPORT
+       Kotlin compiler error
+         Unresolved reference 'prompt'.
+         Location: /home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:9
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 37s
+69 actionable tasks: 44 executed, 25 from cache
+```
