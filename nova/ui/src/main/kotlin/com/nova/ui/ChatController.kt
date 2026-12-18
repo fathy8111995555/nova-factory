@@ -211,7 +211,8 @@ class ChatController(
            passages are about the question. A blank block is never inserted - an empty line in a
            prompt is a line the model has to explain to itself. */
         val remembered = memory?.let { runCatching { it.promptBlock(MEMORY_CHARS) }.getOrNull() }.orEmpty()
-        NovaDiag.line("memory facts=${memory?.let { runCatching { it.count() }.getOrNull() ?: 0 } block=${remembered.length} chars")
+        val factCount = memory?.let { runCatching { it.count() }.getOrNull() } ?: 0
+        NovaDiag.line("memory facts=" + factCount + " block=" + remembered.length + " chars")
         val groundWithMemory = listOfNotNull(
             remembered.takeIf { it.isNotBlank() },
             grounding,
