@@ -339,6 +339,21 @@ tap_text "الشات" || true
 sleep 3
 shot back-to-local
 
+# The chat window, taken before the clear below wipes it.
+#
+# The memory's own lines (NOVA_GATE / NOVA_MEM / NOVA_PROMPT, and the queue/threw lines around them)
+# are written AFTER the reply, because nothing about the memory may sit on the reply path. The next
+# step clears logcat, and the workflow's own dump runs after the tour - so without this snapshot the
+# only lines the evidence could ever hold are the ones printed before the reply. #85 proved that the
+# hard way: its published log ended on the reply line.
+adb logcat -d -s NovaInference:I NOVA_LLAMA:I NovaMic:I '*:S' > "$OUT/chat-window.log" 2>/dev/null || true
+{
+  echo "#### the chat window, taken before the second logcat clear"
+  echo '```text'
+  grep -E "NOVA_GATE|NOVA_MEM|NOVA_PROMPT|memory (queue|keep|skip|threw|load|block)" "$OUT/chat-window.log" 2>/dev/null | tail -40 || true
+  echo '```'
+} >> "$SUM"
+
 say 5 "close the app, open it again, and prove the model is not downloaded again"
 SIZE_BEFORE=$(size_of_app)
 adb shell am force-stop "$PKG"; sleep 2
