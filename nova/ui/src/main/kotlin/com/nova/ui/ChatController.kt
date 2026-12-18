@@ -254,9 +254,10 @@ class ChatController(
             text = input,
         )
         if (!saveMessage(true, prompt)) return false
-        /* REGRESSION BISECT (#80: no token in five minutes, #71 answered): the memory call is off the
-           reply path until a device run proves the reply comes back without it. One line, on purpose. */
-        if (false) memory?.let { port -> runCatching { port.rememberFact(prompt) } }
+        /* The gate behind the port decides what is a fact; the reply path only hands the message over.
+           #80 (this call on) produced no token in five minutes; #81 (off) answered. This run puts it
+           back unchanged, so one device result decides whether the memory is the cause. */
+        memory?.let { port -> runCatching { port.rememberFact(prompt) } }
         replyInProgress = ""
         status = NovaStatus.Working("نوفا بترد…", null)
         try {
