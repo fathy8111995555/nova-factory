@@ -193,6 +193,9 @@ dump_ui
   echo '```'
 } >> "$SUM"
 shot speech-model-screen
+# The workflow publishes the file whose name matches *speech-model-downloaded*, and that file
+# has to be the screen that carries the size line, not the home screen after the download.
+cp "$OUT/$(printf '%02d' "$STEP")-speech-model-screen.png" "$OUT/99-tour-speech-model-downloaded.png"
 ASR_BEFORE=$(asr_bytes)
 if tap_text "نزّل الموديل"; then
   ASR_DEADLINE=$((SECONDS + 300))
@@ -244,6 +247,9 @@ while [ $((SECONDS - SENT)) -lt 300 ]; do
   if [ "$NOW" -gt $((BEFORE + 200)) ]; then ANSWERED=1; break; fi
 done
 shot answer
+# The workflow publishes the file whose name matches *chat-opened*; the tour points that name at
+# the screen that shows the answer, not at the empty chat before the question.
+cp "$OUT/$(printf '%02d' "$STEP")-answer.png" "$OUT/99-tour-chat-opened.png"
 say 4 "waited $((SECONDS - SENT)) seconds for the answer; the screen grew: $ANSWERED"
 # "The screen grew: 0" is a length, not a sentence. The words on the screen and the reply path's own
 # logcat lines are what say whether the question reached the model and how long it took.
