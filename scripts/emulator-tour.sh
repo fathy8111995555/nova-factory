@@ -339,9 +339,9 @@ tap_text "الشات" || true
 sleep 3
 shot back-to-local
 
-# الاختبارات الأربعة على الجهاز: البوابة والمخزن على المسار الحقيقي (إدخال ← بوابة ← مخزن ← لوج).
-# `|| true` مقصود: اختبار الذاكرة بيكتب اللي حصل في الملخص، وما بيفشّلش التور.
-PKG="$PKG" OUT="$OUT" bash scripts/nova-memory-tests.sh || true
+# الاختبارات الأربعة للذاكرة مش هنا: `adb shell input text` ما بيكتبش عربي (رن 88: أربع رسايل
+# عربية اتبعتت فاضية، مفيش رد، ومفيش سطر بوابة). الاختبارات بقت في
+# nova-app/src/androidTest/.../MemoryDeviceTest.kt، وبتدخل من نفس نقطة الدخول اللي الشاشة بتستخدمها.
 
 say 5 "close the app, open it again, and prove the model is not downloaded again"
 SIZE_BEFORE=$(size_of_app)
