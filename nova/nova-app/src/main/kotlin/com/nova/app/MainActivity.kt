@@ -168,6 +168,8 @@ class MainActivity : ComponentActivity() {
             dispatch = { job -> runOnUiThread(job) },
             store = AndroidChatStore(this),
             afterClose = { modelWorker.shutdown() },
+            /* The encrypted memory, through the port :ui knows: :ui may not see :memory. */
+            memory = DeviceMemory(this),
         )
         applyBooks(prefs.getBoolean("books", true))
         applyAgent(prefs.getBoolean("agent", false))

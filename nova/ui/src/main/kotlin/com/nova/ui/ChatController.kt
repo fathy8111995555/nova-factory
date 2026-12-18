@@ -46,12 +46,18 @@ private val SYSTEM_LINE: String get() = com.nova.core.Identity.block()
 private const val IM_START = "<|im_start|>"
 private const val IM_END = "<|im_end|>"
 
+/** How much of the memory may go into one prompt. Small on purpose: a fact is a line, not a story. */
+private const val MEMORY_CHARS = 600
+
 class ChatController(
     private val engine: InferenceEngine,
     private val modelIo: (() -> Unit) -> Unit = { it() },
     private val dispatch: (() -> Unit) -> Unit = { it() },
     private val store: ChatStore = InMemoryChatStore(),
-    private val afterClose: () -> Unit = {}
+    private val afterClose: () -> Unit = {},
+    /* The memory, as a port: :ui may not see :memory, so nova-app passes the encrypted store in.
+       Null in the JVM tests, which keeps the reply path's own behaviour unchanged there. */
+    private val memory: MemoryPort? = null,
 ) {
     var status: NovaStatus by mutableStateOf(NovaStatus.Starting)
         private set
@@ -201,7 +207,17 @@ class ChatController(
         val room = PromptBudget.room(engine.contextSize())
         fun cost(text: String): Int = engine.countTokens(text) ?: PromptBudget.ceiling(text)
 
-        var input = assemble(grounding, context, prompt)
+        /* What is remembered goes in front of the book passages: it is about the person, and the
+           passages are about the question. A blank block is never inserted - an empty line in a
+           prompt is a line the model has to explain to itself. */
+        val remembered = memory?.let { runCatching { it.promptBlock(MEMORY_CHARS) }.getOrNull() }.orEmpty()
+        NovaDiag.line("memory facts=${memory?.let { runCatching { it.count() }.getOrNull() ?: 0 } block=${remembered.length} chars")
+        val groundWithMemory = listOfNotNull(
+            remembered.takeIf { it.isNotBlank() },
+            grounding,
+        ).joinToString("\n---\n").ifBlank { null }
+
+        var input = assemble(groundWithMemory, context, prompt)
         if (cost(input) > room) {
             DiagLog.add("books", "grounding dropped to fit the context")
             input = assemble(null, context, prompt)
@@ -216,6 +232,8 @@ class ChatController(
         DiagLog.add("ask", "${prompt.take(40)} · ${lastPromptTokens} tokens, max ${lastMaxTokens}, room $room")
         NovaDiag.line("ask tokens=$lastPromptTokens max=$lastMaxTokens room=$room ctx=${engine.contextSize()}")
         if (!saveMessage(true, prompt)) return false
+        /* The person said it, so it is a fact they confirmed - not one the model inferred. */
+        memory?.let { port -> runCatching { port.rememberFact(prompt) } }
         replyInProgress = ""
         status = NovaStatus.Working("نوفا بترد…", null)
         try {
