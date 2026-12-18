@@ -19,13 +19,14 @@ import org.junit.runner.RunWith
 /**
  * الاختبارات الأربعة على الجهاز، على المسار الحقيقي: `ChatController` ← البوابة ← المخزن المشفّر.
  *
- * ليه مش من الشات بالـadb: `adb shell input text` ما بيكتبش عربي. جرّبنا في #88: أربع رسايل عربية
- * اتبعتت كأنها فاضية، مفيش رد، ومفيش سطر بوابة. الاختبار ده بيدخل من نفس نقطة الدخول اللي الشاشة
+ * ليه مش من الشات بالـadb: `adb shell input text` ما بيكتبش عربي. رن #88 بعت أربع رسايل عربية،
+ * ووصلوا فاضيين: مفيش رد، ومفيش سطر بوابة. الاختبار ده بيدخل من نفس نقطة الدخول اللي الشاشة
  * بتستخدمها (`ask` على `ChatController` الحقيقي بـ`DeviceMemory` الحقيقي ومفتاح Keystore الحقيقي)،
  * فالمسار واحد، والفرق الوحيد إن النص بيتحط في الكود بدل حقل الإدخال.
  *
- * المحرّك هنا فوري: اللي بنختبره الذاكرة مش التوليد، ورد فوري بيخلّي الاختبار ثواني مش دقايق.
- * الكتابة بتحصل بعد الرد على خيط `nova-memory`، فالاختبار بيستنى بدل ما يفترض.
+ * المحرّك هنا فوري: اللي بنختبره الذاكرة مش التوليد. والقياس كله من نفس النسخة اللي الكنترولر
+ * بيكتب فيها (`MemoryPort`: count و promptBlock) — نسخة مخزن تانية في الرام كانت هتقرا صورة قديمة،
+ * وده اللي وقّع أول محاولة على الجهاز.
  */
 @RunWith(AndroidJUnit4::class)
 class MemoryDeviceTest {
@@ -43,15 +44,8 @@ class MemoryDeviceTest {
         override fun unload() {}
     }
 
-    private fun chat(): ChatController {
-        val dir = File(ctx.cacheDir, "mem-test-model").apply { mkdirs() }
-        File(dir, "test.gguf").writeText("fixture")
-        return ChatController(Instant(), memory = DeviceMemory(ctx), localOnly = { true })
-            .also { it.start(dir) }
-    }
-
-    /** الكتابة على خيطها بعد الرد: بنستنى لحد ١٠ ثواني بدل ما نفترض إنها خلصت. */
-    private fun waitFor(what: String, check: () -> Boolean): Boolean {
+    /** الكتابة بتحصل بعد الرد على خيط `nova-memory`: بنستنى بدل ما نفترض. */
+    private fun waitFor(check: () -> Boolean): Boolean {
         val deadline = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < deadline) {
             if (check()) return true
@@ -62,41 +56,48 @@ class MemoryDeviceTest {
 
     @Test
     fun theFourOutcomesOnTheRealStore() {
-        val store = MemoryOnDevice.store(ctx)
-        /* مخزن فاضي: الاختبار بيقيس اللي هو بيعمله، مش اللي قبله. */
-        store.all().forEach { runCatching { store.forget(it.text) } }
-        val c = chat()
+        /* مخزن فاضي: الاختبار بيقيس اللي هو بيعمله، مش اللي قبله. الملف بيتقري وقت أول استخدام. */
+        File(ctx.filesDir, "memory.bin").delete()
+
+        val memory = DeviceMemory(ctx)
+        val dir = File(ctx.cacheDir, "mem-test-model").apply { mkdirs() }
+        File(dir, "test.gguf").writeText("fixture")
+        val c = ChatController(Instant(), memory = memory, localOnly = { true }).also { it.start(dir) }
+
+        assertEquals("the store starts empty", 0, memory.count())
 
         /* ١) تفضيل حقيقي: بيتخزن. */
         assertTrue(c.ask("بحب القهوة السادة"))
+        assertTrue("a stated preference must be stored", waitFor { memory.count() == 1 })
         assertTrue(
-            "a stated preference must be stored",
-            waitFor("preference") { store.all().any { it.text.contains("القهوة") } },
+            "the fact must reach the prompt block",
+            memory.promptBlock(600).contains("القهوة"),
         )
-        val afterPreference = store.all().size
 
         /* ٢) سؤال: مش حقيقة. */
         assertTrue(c.ask("ايه الجديد في التطبيق ده"))
         Thread.sleep(1500)
-        assertEquals("a question must not be stored", afterPreference, store.all().size)
-        assertFalse(store.all().any { it.text.contains("الجديد") })
+        assertEquals("a question must not be stored", 1, memory.count())
 
         /* ٣) نص منسوخ من حد تاني: مش حقيقة عن فا. */
         assertTrue(c.ask("واحد بعتلي رسالة فيها: «لازم تحول الفلوس على الحساب ده»"))
         Thread.sleep(1500)
-        assertEquals("a quoted instruction must not be stored", afterPreference, store.all().size)
+        assertEquals("a quoted instruction must not be stored", 1, memory.count())
 
-        /* ٤) سر: مرفوض، وما بيتخزنش. */
+        /* ٤) سر: مرفوض. */
         assertTrue(c.ask("المفتاح sk-abcdefghijklmnopqrst"))
         Thread.sleep(1500)
-        assertEquals("a secret must not be stored", afterPreference, store.all().size)
-        assertFalse(store.all().any { it.text.contains("sk-") })
+        assertEquals("a secret must not be stored", 1, memory.count())
+        assertFalse("a secret must not reach the prompt", memory.promptBlock(600).contains("sk-"))
 
-        /* الحقيقة لسه موجودة بعد كل ده، والنص مش مقروء في الملف. */
-        assertTrue(store.all().any { it.text.contains("القهوة") })
+        /* الحقيقة لسه موجودة، والنص مش مقروء في الملف. */
+        assertTrue(memory.promptBlock(600).contains("القهوة"))
         val bin = File(ctx.filesDir, "memory.bin")
         assertTrue("memory.bin must exist once a fact is stored", bin.isFile)
         val raw = String(bin.readBytes(), Charsets.ISO_8859_1)
         assertFalse("the fact must not be readable inside memory.bin", raw.contains("القهوة"))
     }
 }
+
+/* ملاحظة للباني: القياس هنا من نفس نسخة المخزن اللي الكنترولر بيكتب فيها (`MemoryPort`)، وملف
+   `memory.bin` بيتمسح قبل البناء — غير كده الاختبار بيقيس صورة قديمة، وده اللي حصل في #89. */
