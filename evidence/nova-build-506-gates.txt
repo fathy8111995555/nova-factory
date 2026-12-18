@@ -1,0 +1,11 @@
+### nova-build 506 - what the gates said
+
+#### decisions and rules
+```text
+the decisions check wrote nothing
+the rules check wrote nothing
+```
+#### the gates step
+```text
+the gates step wrote no log
+```
