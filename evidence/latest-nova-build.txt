@@ -1,1 +1,1 @@
-nova-build 505 produced no report
+nova-build 506 produced no report

@@ -1,0 +1,1 @@
+nova-build 506 produced no report
