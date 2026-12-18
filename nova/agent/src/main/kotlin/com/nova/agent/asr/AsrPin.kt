@@ -72,6 +72,13 @@ object HashCheck {
 
     fun sha256(file: File): String = digest(file, "SHA-256")
 
+    /** The same digest over bytes in memory, so a download is checked before it is kept. */
+    fun sha256Of(bytes: ByteArray): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        md.update(bytes)
+        return hex(md.digest())
+    }
+
     /** git's own blob id: sha1 over "blob <len>\0" + content. */
     fun gitSha1(file: File): String {
         val md = MessageDigest.getInstance("SHA-1")
