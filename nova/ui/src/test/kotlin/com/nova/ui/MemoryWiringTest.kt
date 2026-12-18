@@ -49,13 +49,20 @@ class MemoryWiringTest {
     private fun chat(engine: Engine, port: Port, local: Boolean = true) =
         ChatController(engine, memory = port, localOnly = { local }).also { it.start(dir()) }
 
+    /**
+     * The bisect switch, asserted in the direction it is currently thrown.
+     *
+     * #80 produced no token in five minutes on the build that remembered; #71 answered before the memory
+     * was on the reply path. Until a device run proves the reply comes back with the call off, the reply
+     * path must not touch the port - and this test says so out loud, so flipping the switch back without
+     * a device result turns the build red instead of quietly returning to the broken state.
+     */
     @Test
-    fun everyMessageIsHandedToThePortAndTheGateBehindItDecides() {
+    fun theReplyPathDoesNotTouchTheMemoryWhileTheBisectIsOn() {
         val port = Port()
         val c = chat(Engine(), port)
         assertTrue(c.ask("إيه الفرق بين الذاكرة والبرومبت؟"))
-        /* The reply path does not judge: it passes the message on. The gate is the one that decides. */
-        assertEquals(listOf("إيه الفرق بين الذاكرة والبرومبت؟"), port.seen)
+        assertEquals(emptyList<String>(), port.seen)
     }
 
     @Test
