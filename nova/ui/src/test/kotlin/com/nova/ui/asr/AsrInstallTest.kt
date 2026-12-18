@@ -66,9 +66,12 @@ class AsrInstallTest {
         val pins = listOf(pinFor("a.onnx", a), pinFor("b.onnx", b))
         val plan = AsrInstall.plan(dir, pins)
         val progress = ArrayList<Pair<Long, Long>>()
-        val error = AsrInstall.install(plan, dir, fetcherOf("a.onnx" to a, "b.onnx" to b)) { d, t ->
-            progress.add(d to t)
-        }
+        val error = AsrInstall.install(
+            plan,
+            dir,
+            fetcherOf("a.onnx" to a, "b.onnx" to b),
+            onProgress = { d, t -> progress.add(d to t) },
+        )
         assertNull(error)
         assertTrue(AsrInstall.plan(dir, pins).ready)
         assertEquals(80L, progress.last().first)
