@@ -1,12 +1,12 @@
-### nova-emulator run 73
+### nova-emulator run 74
 
-- gradle exit: 1
+- gradle exit: 0
 - the XML results carry a failure: 0
 - the test wrote no notes file: 1
-- no reply line in any source: 1
-- a result file was written: no
-- testcases recorded: 0
-- commit: f03697c49cfa79028365efd2afb923d3d28ccd84
+- no reply line in any source: 0
+- a result file was written: yes
+- testcases recorded: 11
+- commit: d47ea67331c5fbc27fe2f103718f66385561a2cd
 
 #### the test's own notes
 ```text
@@ -14,9 +14,90 @@ no notes file
 ```
 #### logcat: the engine and the test
 ```text
---------- beginning of main
 --------- beginning of kernel
+--------- beginning of main
 --------- beginning of system
+12-18 04:16:35.566  2361  2381 I NovaMic : frames=41 samples=13120 peak=8 rms=4.5732927257657046E-5
+12-18 04:16:46.762  2361  2381 I NovaInference: NAWAH|model=nawah-asr-60m-int8 clips=3 source=synthesised-tinyvoca
+12-18 04:16:47.053  2361  2381 I NovaInference: NAWAH|tts-01 kept=3.1/3.1s ms=289 words wer=0.0%
+12-18 04:16:47.053  2361  2381 I NovaInference: NAWAH|  hyp: أنا رايح المكتبة بعد الشغل عشان أراجع الورق
+12-18 04:16:47.053  2361  2381 I NovaInference: NAWAH|  ref: أنا رايح المكتبة بعد الشغل عشان أراجع الورق
+12-18 04:16:47.171  2361  2381 I NovaInference: NAWAH|tts-03 kept=2.6/2.6s ms=117 words wer=28.6%
+12-18 04:16:47.171  2361  2381 I NovaInference: NAWAH|  hyp: المشروع محتاج وقت اكتر من اللي اتوقعناها
+12-18 04:16:47.171  2361  2381 I NovaInference: NAWAH|  ref: المشروع محتاج وقت أكتر من اللي اتوقعناه
+12-18 04:16:47.258  2361  2381 I NovaInference: NAWAH|tts-04 kept=2.9/2.9s ms=86 words wer=0.0%
+12-18 04:16:47.258  2361  2381 I NovaInference: NAWAH|  hyp: الأرقام دي محتاجة مراجعة قبل ما نبعتها
+12-18 04:16:47.258  2361  2381 I NovaInference: NAWAH|  ref: الأرقام دي محتاجة مراجعة قبل ما نبعتها
+12-18 04:16:47.258  2361  2381 I NovaInference: NAWAH|---- summary ----
+12-18 04:16:47.259  2361  2381 I NovaInference: NAWAH|clips=3 source=synthesised-tinyvoca audio_seconds=8.6
+12-18 04:16:47.259  2361  2381 I NovaInference: NAWAH|decode_seconds=0.49 rtf=0.057
+12-18 04:16:47.259  2361  2381 I NovaInference: NAWAH|clips_with_words=3 cut_by_turn_rule=0 threw=0
+12-18 04:16:47.259  2361  2381 I NovaInference: NAWAH|words=22 wer=9.1%
+12-18 04:16:47.259  2361  2381 I NovaInference: NAWAH|peak_rss_mb=413 (was 340) sdk=30 abi=x86_64,x86
+12-18 04:16:59.367  2361  2381 I NovaInference: start, models dir /data/user/0/com.builder.htmlapp.nova2/files/models
+12-18 04:17:00.781  2361  2381 I NovaInference: model ready bytes=491400032
+12-18 04:17:01.370  2361  2381 I NOVA_LLAMA: model loaded n_ctx=4096 threads=4
+12-18 04:17:01.373  2361  2381 I NovaInference: load status=Ready(model=nova-model.gguf, engine=llama.cpp) ready=true
+12-18 04:17:01.377  2361  2381 I NovaInference: asked; prompt_tokens=76 max_tokens=512 context=4096
+12-18 04:17:01.877  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:17:16.883  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:17:31.888  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:17:46.893  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:18:01.897  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:18:16.903  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:18:31.908  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:18:46.913  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:19:01.917  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:19:16.922  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:19:31.927  2361  2381 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:19:35.998  2361  2527 I NOVA_LLAMA: generated 117 bytes from 76 prompt tokens (ctx=4096, max_tokens=512)
+12-18 04:19:37.430  2361  2381 I NovaInference: after wait status=Ready(model=nova-model.gguf, engine=llama.cpp) msgs=2 answerLen=64
+12-18 04:19:37.430  2361  2381 I NovaInference: diag model: loading picked.gguf (7 bytes)
+12-18 04:19:37.431  2361  2381 I NovaInference: diag engine: loaded picked.gguf
+12-18 04:19:37.431  2361  2381 I NovaInference: diag ask: قولي حاجة · 313 tokens, max 512, room 3456
+12-18 04:19:37.431  2361  2381 I NovaInference: diag reply: 20 chars in 20 ms
+12-18 04:19:37.431  2361  2381 I NovaInference: diag model: loading picked.gguf (7 bytes)
+12-18 04:19:37.431  2361  2381 I NovaInference: diag engine: loaded picked.gguf
+12-18 04:19:37.431  2361  2381 I NovaInference: diag model: download start, 15356251 of 491400032 bytes already on disk
+12-18 04:19:37.432  2361  2381 I NovaInference: diag model: attempt 1 of 3
+12-18 04:19:37.432  2361  2381 I NovaInference: diag model: downloaded 17475012 of 491400032
+12-18 04:19:37.432  2361  2381 I NovaInference: diag model: downloaded 34321640 of 491400032
+12-18 04:19:37.432  2361  2381 I NovaInference: diag model: downloaded 51169724 of 491400032
+12-18 04:19:37.432  2361  2381 I NovaInference: diag model: downloaded 68004280 of 491400032
+12-18 04:19:37.433  2361  2381 I NovaInference: diag model: downloaded 84837396 of 491400032
+12-18 04:19:37.433  2361  2381 I NovaInference: diag model: downloaded 101674424 of 491400032
+12-18 04:19:37.433  2361  2381 I NovaInference: diag model: downloaded 117455130 of 491400032
+12-18 04:19:37.433  2361  2381 I NovaInference: diag model: downloaded 134270310 of 491400032
+12-18 04:19:37.433  2361  2381 I NovaInference: diag model: downloaded 151116546 of 491400032
+12-18 04:19:37.434  2361  2381 I NovaInference: diag model: downloaded 167950350 of 491400032
+12-18 04:19:37.434  2361  2381 I NovaInference: diag model: downloaded 184753820 of 491400032
+12-18 04:19:37.434  2361  2381 I NovaInference: diag model: downloaded 201586952 of 491400032
+12-18 04:19:37.434  2361  2381 I NovaInference: diag model: downloaded 218404204 of 491400032
+12-18 04:19:37.434  2361  2381 I NovaInference: diag model: downloaded 235214553 of 491400032
+12-18 04:19:37.435  2361  2381 I NovaInference: diag model: downloaded 252022836 of 491400032
+12-18 04:19:37.435  2361  2381 I NovaInference: diag model: downloaded 268844758 of 491400032
+12-18 04:19:37.435  2361  2381 I NovaInference: diag model: downloaded 285663544 of 491400032
+12-18 04:19:37.435  2361  2381 I NovaInference: diag model: downloaded 302484122 of 491400032
+12-18 04:19:37.435  2361  2381 I NovaInference: diag model: downloaded 319318630 of 491400032
+12-18 04:19:37.435  2361  2381 I NovaInference: diag model: downloaded 336144772 of 491400032
+12-18 04:19:37.436  2361  2381 I NovaInference: diag model: downloaded 352977012 of 491400032
+12-18 04:19:37.436  2361  2381 I NovaInference: diag model: downloaded 369760610 of 491400032
+12-18 04:19:37.436  2361  2381 I NovaInference: diag model: downloaded 386580276 of 491400032
+12-18 04:19:37.436  2361  2381 I NovaInference: diag model: downloaded 403357532 of 491400032
+12-18 04:19:37.436  2361  2381 I NovaInference: diag model: downloaded 420171766 of 491400032
+12-18 04:19:37.437  2361  2381 I NovaInference: diag model: downloaded 436973824 of 491400032
+12-18 04:19:37.437  2361  2381 I NovaInference: diag model: downloaded 453787574 of 491400032
+12-18 04:19:37.437  2361  2381 I NovaInference: diag model: downloaded 470605158 of 491400032
+12-18 04:19:37.438  2361  2381 I NovaInference: diag model: downloaded 487440008 of 491400032
+12-18 04:19:37.438  2361  2381 I NovaInference: diag model: installed 491400032 bytes, sha256 ok
+12-18 04:19:37.438  2361  2381 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-18 04:19:37.438  2361  2381 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-18 04:19:37.439  2361  2381 I NovaInference: diag corpus: books=0 passages=0
+12-18 04:19:37.439  2361  2381 I NovaInference: diag model: loading nova-model.gguf (491400032 bytes)
+12-18 04:19:37.439  2361  2381 I NovaInference: diag engine: loaded nova-model.gguf
+12-18 04:19:37.439  2361  2381 I NovaInference: diag ask: اكتب جملة واحدة قصيرة عن البحر. · 76 tokens, max 512, room 3456
+12-18 04:19:37.439  2361  2381 I NovaInference: diag reply: 64 chars in 154621 ms
+12-18 04:19:37.439  2361  2381 I NovaInference: REPLY: البحر يطير في الهواء القهري، يحمل ملكيته وغزاته ويتجه نحو الموت.
 ```
 #### the crash buffer
 ```text
@@ -29,88 +110,87 @@ no notes file
 ```
 #### failing tests
 ```text
-> Task :ui:compileDebugKotlin FAILED
 ```
 #### the device test log, last 80 lines
 ```text
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:17 Cannot infer type for type parameter 'T'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:17 Cannot infer type for type parameter 'R'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:23 Cannot infer type for type parameter 'T'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:31 Cannot infer type for type parameter 'R'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:236:50 Unresolved reference 'rememberFact'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:237:9 Unresolved reference 'replyInProgress'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:237:25 Syntax error: Expecting an element.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:237:26 Syntax error: Expecting '}'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:9 Unresolved reference 'status' on receiver of type 'String'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:16 Syntax error: Expecting an element.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:28 Syntax error: Expecting an element.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:49 Syntax error: Expecting ')'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:238:55 Syntax error: Expecting '}'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:240:45 Unresolved reference 'input'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:240:102 Unresolved reference 'handleReply'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:242:13 Unresolved reference 'handleReply'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:243:10 Syntax error: Expecting '}'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:245:6 Syntax error: Expecting '"'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:254:5 Unresolved reference 'private' on receiver of type 'String'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:254:17 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:255:14 Unresolved reference 'saveMessage'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:275:6 Syntax error: Expecting ','.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:285:5 Too many arguments for 'fun line(text: String): Unit'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:285:9 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:290:21 Unresolved reference 'assemble'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:316:6 Syntax error: Expecting ','.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:324:5 Too many arguments for 'fun line(text: String): Unit'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:324:9 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:325:21 Unresolved reference 'assemble'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:334:5 Unresolved reference 'private'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:334:17 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:350:17 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:367:5 Unresolved reference 'private' on receiver of type 'String'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:367:17 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:372:17 Unresolved reference 'closeEngineWhenIdle'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:396:25 Unresolved reference 'saveMessage'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:414:17 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:420:18 Assignment type mismatch: actual type is 'List<ChatMessage?>', but 'List<ChatMessage>' was expected.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:422:6 Syntax error: Expecting ','.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:424:5 Too many arguments for 'fun line(text: String): Unit'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:424:9 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:429:6 Syntax error: Expecting ','.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:431:5 Too many arguments for 'fun line(text: String): Unit'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:431:9 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:433:6 Syntax error: Expecting ','.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:435:5 Too many arguments for 'fun line(text: String): Unit'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:435:9 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:437:6 Syntax error: Expecting ','.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:439:5 Too many arguments for 'fun line(text: String): Unit'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:439:9 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:441:9 Unresolved reference 'closeEngineWhenIdle'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:444:5 Unresolved reference 'private'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:444:17 Anonymous functions with names are prohibited.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:450:6 Syntax error: Expecting ')'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:453:104 Syntax error: Missing '}.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/NovaDiag.kt:16:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/screens/NovaShell.kt:269:13 'when' is exhaustive so 'else' is redundant here.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/screens/Screens.kt:270:48 'constructor(mask: Char = ...): PasswordVisualTransformation' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to BasicSecureTextField and other SecureTextField composables for password inputs.
 
-> Task :ui:compileDebugKotlin FAILED
+> Task :ui:compileDebugJavaWithJavac NO-SOURCE
+> Task :ui:compressDebugJavaRes FROM-CACHE
+> Task :ui:bundleLibRuntimeToDirDebug
+> Task :ui:bundleLibCompileToJarDebug
 > Task :app:mergeExtDexDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797564933689.json
+> Task :app:mergeLibDexDebug
+> Task :app:mergeDebugNativeLibs
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
+> Task :app:generateDebugAndroidTestAssets UP-TO-DATE
+> Task :app:stripDebugDebugSymbols
+> Task :app:mergeDebugAndroidTestAssets
+> Task :app:compressDebugAndroidTestAssets
+> Task :app:generateDebugAndroidTestGlobalSynthetics FROM-CACHE
+> Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
+
+> Task :app:compileDebugKotlin
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:22:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/MainActivity.kt:756:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/MicProbe.kt:57:17 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/MicProbe.kt:58:17 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:44:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:45:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:46:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/mic/MicSource.kt:94:13 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/mic/MicSource.kt:104:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/mic/MicSource.kt:105:17 Unused return value of 'runCatching'.
+
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:compressDebugJavaRes FROM-CACHE
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:mergeDebugJavaResource
+> Task :app:mergeExtDexDebugAndroidTest
+> Task :app:dexBuilderDebug
+> Task :app:checkDebugAndroidTestAarMetadata
+> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:compileDebugAndroidTestNavigationResources FROM-CACHE
+> Task :app:mergeProjectDexDebug
+> Task :app:mergeDebugAndroidTestManifest
+> Task :app:processDebugAndroidTestManifest
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:mergeDebugAndroidTestResources
+> Task :app:processDebugAndroidTestResources
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:43:29 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ModelDownloadTest.kt:29:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/NawahHarnessTest.kt:342:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/NawahHarnessTest.kt:347:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/RealInferenceTest.kt:36:39 Unused return value of 'runCatching'.
+
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :app:compressDebugAndroidTestJavaRes
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+
+> Task :app:connectedDebugAndroidTest
+Running tests on devices: test(AVD) - 11
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797567301469.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/nova-factory/nova-factory/nova/build/reports/problems/problems-report.html
 
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':ui:compileDebugKotlin' (registered by plugin 'com.android.internal.library').
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
-   > Kotlin compiler: UNRESOLVED_REFERENCE
-       Kotlin compiler error
-         Unresolved reference 'closeEngineWhenIdle'.
-         Location: /home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:104
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights from a Build Scan (powered by Develocity).
-> Get more help at https://help.gradle.org.
-
-BUILD FAILED in 1m 16s
-52 actionable tasks: 30 executed, 22 from cache
+BUILD SUCCESSFUL in 4m 40s
+94 actionable tasks: 67 executed, 27 from cache
 ```
