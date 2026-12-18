@@ -230,8 +230,10 @@ class ChatController(
         ).joinToString("\n---\n").ifBlank { null }
 
         var input = assemble(groundWithMemory, context, prompt)
+        var dropped = "none"
         if (cost(input) > room) {
             DiagLog.add("books", "grounding dropped to fit the context")
+            dropped = "grounding"
             input = assemble(null, context, prompt)
         }
         if (cost(input) > room) input = assemble(null, "", prompt)
@@ -243,16 +245,17 @@ class ChatController(
         firstTokenAt = -1L
         DiagLog.add("ask", "${prompt.take(40)} · ${lastPromptTokens} tokens, max ${lastMaxTokens}, room $room")
         NovaDiag.line("ask tokens=$lastPromptTokens max=$lastMaxTokens room=$room ctx=${engine.contextSize()}")
+        /* The prompt's own line, before the model is called: what it cost, what went in, what was cut. */
+        NovaDiag.prompt(
+            used = lastPromptTokens,
+            budget = room,
+            included = if (remembered.isNotBlank()) "memory+conversation" else "conversation",
+            dropped = dropped,
+            text = input,
+        )
         if (!saveMessage(true, prompt)) return false
-        /* Only a stated preference, decision, constraint or correction is kept. A question, a pasted
-           block and a passing remark are not facts about the person, and a secret never enters. */
-        if (MemoryRules.worthKeeping(prompt)) {
-            val fix = MemoryRules.isCorrection(prompt)
-            memory?.let { port -> runCatching { port.rememberFact(prompt, fix) } }
-            NovaDiag.line("memory keep correction=$fix chars=" + prompt.length)
-        } else {
-            NovaDiag.line("memory skip chars=" + prompt.length)
-        }
+        /* The gate behind the port decides what is a fact; the reply path only hands the message over. */
+        memory?.let { port -> runCatching { port.rememberFact(prompt) } }
         replyInProgress = ""
         status = NovaStatus.Working("نوفا بترد…", null)
         try {

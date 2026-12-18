@@ -13,11 +13,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The memory through the app's own path, not the store on its own: what reaches [MemoryPort] when a
- * person sends a message, and what reaches the model's prompt.
+ * The memory through the app's own path, not the store on its own.
  *
- * Every case here is a message a person could send, and every assertion is on the bytes the model
- * actually receives - the only place a leak or a wrong belief would show.
+ * What this can prove on the JVM: the reply path hands every message to the port, the local model gets
+ * the remembered block and a cloud model never does. What it cannot prove: which messages the gate
+ * keeps - that decision lives behind the port in nova-app, and its evidence is the four device tests
+ * in the design document, not a unit test here.
  */
 class MemoryWiringTest {
 
@@ -34,10 +35,10 @@ class MemoryWiringTest {
     }
 
     private class Port(private val block: String = "") : MemoryPort {
-        val kept = mutableListOf<Pair<String, Boolean>>()
-        override fun rememberFact(text: String, correction: Boolean) { kept += text to correction }
+        val seen = mutableListOf<String>()
+        override fun rememberFact(text: String) { seen += text }
         override fun promptBlock(maxChars: Int): String = block
-        override fun count(): Int = kept.size
+        override fun count(): Int = seen.size
     }
 
     /** A model directory that looks like the real one: the controller refuses to answer without a file. */
@@ -49,45 +50,12 @@ class MemoryWiringTest {
         ChatController(engine, memory = port, localOnly = { local }).also { it.start(dir()) }
 
     @Test
-    fun aQuestionNeverReachesTheStore() {
+    fun everyMessageIsHandedToThePortAndTheGateBehindItDecides() {
         val port = Port()
-        val engine = Engine()
-        val c = chat(engine, port)
+        val c = chat(Engine(), port)
         assertTrue(c.ask("إيه الفرق بين الذاكرة والبرومبت؟"))
-        assertTrue(port.kept.isEmpty())
-        assertFalse(engine.prompts.last().contains("بحب"))
-    }
-
-    @Test
-    fun aStatedPreferenceIsKeptAsAFactAndNotAsACorrection() {
-        val port = Port()
-        val c = chat(Engine(), port)
-        assertTrue(c.ask("بحب القهوة السادة"))
-        assertEquals(1, port.kept.size)
-        assertEquals("بحب القهوة السادة", port.kept.single().first)
-        assertFalse(port.kept.single().second)
-    }
-
-    @Test
-    fun aCorrectionArrivesMarkedAsOne() {
-        val port = Port()
-        val c = chat(Engine(), port)
-        assertTrue(c.ask("لأ، مش بحب القهوة السادة، بحبها باللبن"))
-        assertEquals(1, port.kept.size)
-        assertTrue(port.kept.single().second)
-    }
-
-    @Test
-    fun aSecretIsNotStoredAndNeverComesBack() {
-        val port = Port()
-        val c = chat(Engine(), port)
-        assertTrue(c.ask("باسورد الإيميل بتاعي 1234"))
-        assertTrue(port.kept.isEmpty())
-        /* A later turn on a fresh conversation: the only way 1234 could appear is through the store. */
-        val engine = Engine()
-        val later = chat(engine, port)
-        assertTrue(later.ask("فكرني بالحاجات اللي قلتلك عليها"))
-        assertFalse(engine.prompts.last().contains("1234"))
+        /* The reply path does not judge: it passes the message on. The gate is the one that decides. */
+        assertEquals(listOf("إيه الفرق بين الذاكرة والبرومبت؟"), port.seen)
     }
 
     @Test

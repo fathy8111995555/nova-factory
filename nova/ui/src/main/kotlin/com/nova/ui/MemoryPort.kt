@@ -15,11 +15,10 @@ interface MemoryPort {
      * it; the store decides that from its own source enum without knowing who calls it.
      */
     /**
-     * A fact the person stated. [correction] says they are fixing something already held, so the
-     * store replaces it instead of keeping both: two versions of the same belief is a wrong answer
-     * waiting for a question.
+     * A message the person sent. Whether it is a fact at all is decided by the gate behind this port,
+     * not here: the reply path hands over what was said and stays out of the decision.
      */
-    fun rememberFact(text: String, correction: Boolean)
+    fun rememberFact(text: String)
 
     /** What is worth putting in front of the model now, as text, capped. Empty when nothing is held. */
     fun promptBlock(maxChars: Int): String
