@@ -410,3 +410,32 @@ jobs:
           name: nova-tour-x86_64
           path: shots/
           if-no-files-found: warn
+
+      - name: Two screenshots on the evidence branch, so they open without signing in
+        if: always()
+        run: |
+          set -euo pipefail
+          ls -1 shots/*.png > /dev/null 2>&1 || { echo "no screenshots to publish"; exit 0; }
+          CHAT=$(ls -1 shots/*chat-opened*.png 2>/dev/null | head -1)
+          DOWN=$(ls -1 shots/*speech-model-downloaded*.png 2>/dev/null | head -1)
+          test -n "$CHAT" || CHAT=$(ls -1 shots/*.png | head -1)
+          test -n "$DOWN" || DOWN=$(ls -1 shots/*.png | tail -1)
+          git config user.name nova-integrator
+          git config user.email nova-integrator@users.noreply.github.com
+          git fetch -q origin evidence 2>/dev/null || true
+          if git rev-parse --verify -q origin/evidence > /dev/null; then git checkout -q -B evidence origin/evidence; else git checkout -q -B evidence; fi
+          mkdir -p evidence
+          cp "$CHAT" evidence/tour-chat.png
+          cp "$DOWN" evidence/tour-download.png
+          git add evidence/tour-chat.png evidence/tour-download.png
+          git commit -q -m "evidence: two screenshots from tour run $GITHUB_RUN_NUMBER" || exit 0
+          for i in 1 2 3; do
+            git fetch -q origin evidence 2>/dev/null || true
+            if git rev-parse --verify -q origin/evidence > /dev/null; then git rebase -q -X ours origin/evidence > /dev/null 2>&1 || git rebase --abort > /dev/null 2>&1 || true; fi
+            if git push -q origin evidence; then echo "screenshots pushed on try $i"; break; fi
+            sleep 5
+          done
+          git fetch -q origin evidence || true
+          for f in evidence/tour-chat.png evidence/tour-download.png; do
+            if git show "origin/evidence:$f" > /dev/null 2>&1; then echo "$f is on the branch"; else echo "::error::$f did not reach the evidence branch"; fi
+          done
