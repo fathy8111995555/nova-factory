@@ -1,16 +1,16 @@
 ### nova build
 
 - APK: app-release.apk
-- size: 98248701 bytes
-- sha256: 57e8784e75c198cecb89a1e65455f7d26450badae08e72f3a0cfa8f61a56f0c8
-- versionCode: 1104110468
-- run: 468
-- commit: 1b864ffcc7ebb4b5e203346425c20fc7d24b6db7
-- draft: build-468
+- size: 98258541 bytes
+- sha256: a4392fe50497cac8dacf2d9e944fd3e859318eacccb4304618d4af56d0df7936
+- versionCode: 1104110472
+- run: 472
+- commit: ba06bc0e4c54f2aabac71f01c2bb7e51a76ea1c6
+- draft: build-472
 
 #### package
 ```text
-package: name='com.builder.htmlapp.nova2' versionCode='1104110468' versionName='2.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+package: name='com.builder.htmlapp.nova2' versionCode='1104110472' versionName='2.1.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
 ```
 #### files in the APK
 ```text
@@ -66,10 +66,10 @@ V2 Signer: public key MD5 digest: cc617916c5955532f75a171acc2fcda0
 Packaged SQLite corpus: 19 books, 20568 passages; no preview fixture titles in corpus or app code.
 ```
 
-PASS language               Kotlin only, 5 files with @Composable screens
+PASS language               Kotlin only, 6 files with @Composable screens
 PASS model-not-in-apk       no model inside the package
 PASS one-model-copy         one location (files/models) and no copy out of the assets
-PASS apk-size               the package is 98248701 bytes, under 150,000,000
+PASS apk-size               the package is 98258541 bytes, under 150,000,000
 PASS nothing-deleted        the old app and the old page are still in the tree
 PASS repo-silent            no description and no topics
 PASS agent-module           four tools, an explicit completion block, and a token-measured budget
@@ -84,4 +84,4 @@ PASS identity         one identity source, and the prompt is built from it
 PASS gate-only        the gate is the only place a tool runs
 
 PASS the network, the keys and the identity hold
-https://github.com/fathy8111995555/nova-factory/releases/tag/build-468
+https://github.com/fathy8111995555/nova-factory/releases/tag/build-472
