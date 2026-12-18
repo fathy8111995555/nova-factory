@@ -15,15 +15,17 @@ import java.security.MessageDigest
  * else matches this one.
  */
 object NovaDiag {
-    private const val TAG = "NOVA"
+    /* The emulator workflow captures tag `NovaInference` at info level; a `NOVA` tag never reaches
+       the published evidence, and a line nobody can read is not evidence. */
+    private const val TAG = "NovaInference"
 
     fun line(text: String) {
         /* The JVM tests have no android.util.Log; a missing line must never break a reply. */
         runCatching { android.util.Log.i(TAG, text) }
     }
 
-    private fun debug(text: String) {
-        runCatching { android.util.Log.d(TAG, text) }
+    private fun info(text: String) {
+        runCatching { android.util.Log.i(TAG, text) }
     }
 
     /** `sha8(text)` = the first eight lowercase hex characters of sha256 over the raw UTF-8 text. */
@@ -41,12 +43,12 @@ object NovaDiag {
 
     /** One line per incoming message, before anything is stored. */
     fun gate(message: String, reason: String, rule: String) {
-        debug("NOVA_GATE msg=" + sha8(message) + " reason=" + reason + " rule=" + rule)
+        info("NOVA_GATE msg=" + sha8(message) + " reason=" + reason + " rule=" + rule)
     }
 
     /** One line per fact after any change in the store. */
     fun mem(id: String, kind: String, pinned: Boolean, days: Int, text: String) {
-        debug(
+        info(
             "NOVA_MEM id=" + id + " kind=" + kind + " pinned=" + pinned + " days=" + days +
                 " sha8=" + sha8(text),
         )
@@ -54,7 +56,7 @@ object NovaDiag {
 
     /** One line per prompt, before the model is called. */
     fun prompt(used: Int, budget: Int, included: String, dropped: String, text: String) {
-        debug(
+        info(
             "NOVA_PROMPT used=" + used + " budget=" + budget + " included=" + included +
                 " dropped=" + dropped + " sha8=" + sha8(text),
         )

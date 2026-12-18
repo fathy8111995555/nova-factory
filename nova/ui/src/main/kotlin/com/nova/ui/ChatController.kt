@@ -254,8 +254,9 @@ class ChatController(
             text = input,
         )
         if (!saveMessage(true, prompt)) return false
-        /* The gate behind the port decides what is a fact; the reply path only hands the message over. */
-        memory?.let { port -> runCatching { port.rememberFact(prompt) } }
+        /* REGRESSION BISECT (#80: no token in five minutes, #71 answered): the memory call is off the
+           reply path until a device run proves the reply comes back without it. One line, on purpose. */
+        if (false) memory?.let { port -> runCatching { port.rememberFact(prompt) } }
         replyInProgress = ""
         status = NovaStatus.Working("نوفا بترد…", null)
         try {
