@@ -1,12 +1,12 @@
-### nova-emulator run 78
+### nova-emulator run 80
 
 - gradle exit: 1
-- the XML results carry a failure: 0
+- the XML results carry a failure: 1
 - the test wrote no notes file: 1
-- no reply line in any source: 1
-- a result file was written: no
-- testcases recorded: 0
-- commit: c5a4a3f99abb62980bd4555948aa93d24535eb0c
+- no reply line in any source: 0
+- a result file was written: yes
+- testcases recorded: 11
+- commit: 9e650ec9c7bbce43b4db07f8c301ba095aea59a4
 
 #### the test's own notes
 ```text
@@ -14,9 +14,126 @@ no notes file
 ```
 #### logcat: the engine and the test
 ```text
---------- beginning of kernel
---------- beginning of main
---------- beginning of system
+12-18 04:58:40.144  2397  2417 I NovaInference: NAWAH|peak_rss_mb=410 (was 337) sdk=30 abi=x86_64,x86
+12-18 04:58:52.387  2397  2417 I NovaInference: start, models dir /data/user/0/com.builder.htmlapp.nova2/files/models
+12-18 04:58:53.880  2397  2417 I NovaInference: model ready bytes=491400032
+12-18 04:58:55.546  2397  2417 I NOVA_LLAMA: model loaded n_ctx=4096 threads=4
+12-18 04:58:55.551  2397  2417 I NovaInference: load status=Ready(model=nova-model.gguf, engine=llama.cpp) ready=true
+12-18 04:58:55.645  2397  2417 I NovaInference: asked; prompt_tokens=76 max_tokens=512 context=4096
+12-18 04:58:56.145  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:59:11.150  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:59:26.156  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:59:41.161  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 04:59:56.166  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:00:11.171  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:00:26.176  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:00:41.181  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:00:56.186  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:01:11.192  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:01:26.197  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:01:41.202  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:01:56.207  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:02:11.212  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:02:26.217  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:02:41.222  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:02:56.227  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:03:11.233  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:03:26.238  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:03:41.243  2397  2417 I NovaInference: still generating, chars=0 status=Working(step=نوفا بترد…, progress=null)
+12-18 05:03:56.748  2397  2417 I NovaInference: after wait status=Working(step=نوفا بترد…, progress=null) msgs=1 answerLen=-1
+12-18 05:03:56.749  2397  2417 I NovaInference: diag model: loading picked.gguf (7 bytes)
+12-18 05:03:56.750  2397  2417 I NovaInference: diag engine: loaded picked.gguf
+12-18 05:03:56.750  2397  2417 I NovaInference: diag ask: قولي حاجة · 313 tokens, max 512, room 3456
+12-18 05:03:56.750  2397  2417 I NovaInference: diag reply: 20 chars in 20 ms
+12-18 05:03:56.750  2397  2417 I NovaInference: diag model: loading picked.gguf (7 bytes)
+12-18 05:03:56.751  2397  2417 I NovaInference: diag engine: loaded picked.gguf
+12-18 05:03:56.751  2397  2417 I NovaInference: diag model: download start, 15356251 of 491400032 bytes already on disk
+12-18 05:03:56.751  2397  2417 I NovaInference: diag model: attempt 1 of 3
+12-18 05:03:56.751  2397  2417 I NovaInference: diag model: downloaded 17463689 of 491400032
+12-18 05:03:56.751  2397  2417 I NovaInference: diag model: downloaded 34271458 of 491400032
+12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 51106092 of 491400032
+12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 67919339 of 491400032
+12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 84766959 of 491400032
+12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 101606636 of 491400032
+12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 118439314 of 491400032
+12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 135229688 of 491400032
+12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 152043109 of 491400032
+12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 167807072 of 491400032
+12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 184629629 of 491400032
+12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 201457357 of 491400032
+12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 218277751 of 491400032
+12-18 05:03:56.754  2397  2417 I NovaInference: diag model: downloaded 235076565 of 491400032
+12-18 05:03:56.754  2397  2417 I NovaInference: diag model: downloaded 251901427 of 491400032
+12-18 05:03:56.754  2397  2417 I NovaInference: diag model: downloaded 268734295 of 491400032
+12-18 05:03:56.754  2397  2417 I NovaInference: diag model: downloaded 285557219 of 491400032
+12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 302369887 of 491400032
+12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 319174577 of 491400032
+12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 335995716 of 491400032
+12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 352806868 of 491400032
+12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 369617270 of 491400032
+12-18 05:03:56.756  2397  2417 I NovaInference: diag model: downloaded 386430062 of 491400032
+12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 403255972 of 491400032
+12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 420085942 of 491400032
+12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 436918662 of 491400032
+12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 453756726 of 491400032
+12-18 05:03:56.759  2397  2417 I NovaInference: diag model: downloaded 470572184 of 491400032
+12-18 05:03:56.759  2397  2417 I NovaInference: diag model: downloaded 487388392 of 491400032
+12-18 05:03:56.759  2397  2417 I NovaInference: diag model: installed 491400032 bytes, sha256 ok
+12-18 05:03:56.759  2397  2417 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-18 05:03:56.760  2397  2417 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-18 05:03:56.760  2397  2417 I NovaInference: diag corpus: books=0 passages=0
+12-18 05:03:56.760  2397  2417 I NovaInference: diag model: loading nova-model.gguf (491400032 bytes)
+12-18 05:03:56.761  2397  2417 I NovaInference: diag engine: loaded nova-model.gguf
+12-18 05:03:56.761  2397  2417 I NovaInference: diag ask: اكتب جملة واحدة قصيرة عن البحر. · 76 tokens, max 512, room 3456
+12-18 05:03:57.738  2397  2417 I NovaInference: native log: of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 101606636 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 118439314 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.752  2397  2417 I NovaInference: diag model: downloaded 135229688 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 152043109 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 167807072 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 184629629 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 201457357 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.753  2397  2417 I NovaInference: diag model: downloaded 218277751 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.754  2397  2417 I NovaInference: diag model: downloaded 235076565 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.754  2397  2417 I NovaInference: diag model: downloaded 251901427 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.754  2397  2417 I NovaInference: diag model: downloaded 268734295 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.754  2397  2417 I NovaInference: diag model: downloaded 285557219 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 302369887 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 319174577 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 335995716 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 352806868 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.755  2397  2417 I NovaInference: diag model: downloaded 369617270 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.756  2397  2417 I NovaInference: diag model: downloaded 386430062 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 403255972 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 420085942 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 436918662 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 453756726 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.759  2397  2417 I NovaInference: diag model: downloaded 470572184 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.759  2397  2417 I NovaInference: diag model: downloaded 487388392 of 491400032
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.759  2397  2417 I NovaInference: diag model: installed 491400032 bytes, sha256 ok
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.759  2397  2417 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.760  2397  2417 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.760  2397  2417 I NovaInference: diag corpus: books=0 passages=0
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.760  2397  2417 I NovaInference: diag model: loading nova-model.gguf (491400032 bytes)
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.761  2397  2417 I NovaInference: diag engine: loaded nova-model.gguf
+12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.761  2397  2417 I NovaInference: diag ask: اكتب جملة واحدة قصيرة عن البحر. · 76 tokens, max 512, room 3456
+12-18 05:03:57.738  2397  2417 I NovaInference: REPLY: <none>
+12-18 05:03:57.739  2397  2417 I NovaInference: FAIL the model must answer, status: Working(step=نوفا بترد…, progress=null) answer: null
+12-18 05:03:58.650  2397  2417 I NovaInference: native log:  403255972 of 491400032
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 420085942 of 491400032
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 436918662 of 491400032
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.758  2397  2417 I NovaInference: diag model: downloaded 453756726 of 491400032
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.759  2397  2417 I NovaInference: diag model: downloaded 470572184 of 491400032
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.759  2397  2417 I NovaInference: diag model: downloaded 487388392 of 491400032
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.759  2397  2417 I NovaInference: diag model: installed 491400032 bytes, sha256 ok
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.759  2397  2417 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.760  2397  2417 I NovaInference: diag corpus: install failed: java.io.FileNotFoundException: sufi_corpus.db
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.760  2397  2417 I NovaInference: diag corpus: books=0 passages=0
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.760  2397  2417 I NovaInference: diag model: loading nova-model.gguf (491400032 bytes)
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.761  2397  2417 I NovaInference: diag engine: loaded nova-model.gguf
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: 12-18 05:03:56.761  2397  2417 I NovaInference: diag ask: اكتب جملة واحدة قصيرة عن البحر. · 76 tokens, max 512, room 3456
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.738  2397  2417 I NovaInference: REPLY: <none>
+12-18 05:03:58.650  2397  2417 I NovaInference: 12-18 05:03:57.739  2397  2417 I NovaInference: FAIL the model must answer, status: Working(step=نوفا بترد…, progress=null) answer: null
 ```
 #### the crash buffer
 ```text
@@ -26,84 +143,88 @@ no notes file
 ```
 #### the XML failures
 ```text
+      <failure>java.lang.AssertionError: the model must answer, status: Working(step=نوفا بترد…, progress=null) answer: null
+	at org.junit.Assert.fail(Assert.java:89)
+	at org.junit.Assert.assertTrue(Assert.java:42)
+	at com.nova.app.RealInferenceTest.run(RealInferenceTest.kt:105)
 ```
 #### failing tests
 ```text
-> Task :app:compileDebugKotlin FAILED
+> Task :app:connectedDebugAndroidTest FAILED
 ```
 #### the device test log, last 80 lines
 ```text
-> Task :app:desugarDebugFileDependencies
-> Task :app:checkDebugDuplicateClasses
-> Task :app:mergeDebugJniLibFolders
-> Task :app:compressDebugAssets
-> Task :ui:compileDebugKotlin
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:44:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:45:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/ShizukuAccess.kt:46:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/mic/MicSource.kt:94:13 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/mic/MicSource.kt:104:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/mic/MicSource.kt:105:17 Unused return value of 'runCatching'.
+
 > Task :app:mergeExtDexDebug
-
-> Task :ui:compileDebugKotlin
-w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/ChatController.kt:258:17 Unused return value of 'runCatching'.
-w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/NovaDiag.kt:22:9 Unused return value of 'runCatching'.
-w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/NovaDiag.kt:26:9 Unused return value of 'runCatching'.
-w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/screens/NovaShell.kt:269:13 'when' is exhaustive so 'else' is redundant here.
-w: file:///home/runner/work/nova-factory/nova-factory/nova/ui/src/main/kotlin/com/nova/ui/screens/Screens.kt:270:48 'constructor(mask: Char = ...): PasswordVisualTransformation' is deprecated. The TextField flavors that use VisualTransformation are deprecated. Please refer to BasicSecureTextField and other SecureTextField composables for password inputs.
-
-> Task :ui:compileDebugJavaWithJavac NO-SOURCE
-> Task :ui:compressDebugJavaRes FROM-CACHE
-> Task :ui:bundleLibCompileToJarDebug
-> Task :ui:bundleLibRuntimeToDirDebug
+> Task :app:compileDebugJavaWithJavac NO-SOURCE
+> Task :app:compressDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:mergeDebugJavaResource
 > Task :app:mergeLibDexDebug
+> Task :app:dexBuilderDebug
+> Task :app:mergeProjectDexDebug
 > Task :app:mergeDebugNativeLibs
 > Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:generateDebugAndroidTestAssets UP-TO-DATE
 > Task :app:stripDebugDebugSymbols
+
+> Task :app:compileDebugAndroidTestKotlin
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ChatScreenTest.kt:43:29 'fun <reified A : ComponentActivity> createAndroidComposeRule(effectContext: CoroutineContext = ...): AndroidComposeTestRule<ActivityScenarioRule<A>, A>' is deprecated. Use `androidx.compose.ui.test.junit4.v2.createAndroidComposeRule` instead. The v2 APIs use StandardTestDispatcher instead of UnconfinedTestDispatcher, which aligns with standard coroutine behavior by queuing tasks rather than executing them immediately. Tests relying on immediate execution may require explicit synchronization. Please refer to the migration guide for more details.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/ModelDownloadTest.kt:29:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/NawahHarnessTest.kt:342:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/NawahHarnessTest.kt:347:9 Unused return value of 'runCatching'.
+w: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/androidTest/kotlin/com/nova/app/RealInferenceTest.kt:36:39 Unused return value of 'runCatching'.
+
 > Task :app:mergeDebugAndroidTestAssets
 > Task :app:compressDebugAndroidTestAssets
 > Task :app:generateDebugAndroidTestGlobalSynthetics FROM-CACHE
-
-> Task :app:compileDebugKotlin
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:9:13 Unresolved reference 'prompt'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:10:13 Unresolved reference 'prompt'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:11:13 Unresolved reference 'prompt'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:31:26 Cannot infer type for type parameter 'R'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:32:13 Unresolved reference 'MemoryFact'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:41:22 Cannot infer type for type parameter 'R'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:41:36 Unresolved reference 'FactGate'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:43:36 Unresolved reference 'reason'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:43:56 Unresolved reference 'rule'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:45:27 Unresolved reference 'fact'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:48:30 Cannot infer type for type parameter 'T'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:48:30 Cannot infer type for type parameter 'R'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:48:36 Cannot infer type for type parameter 'T'. Specify it explicitly.
-
-> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
 > Task :app:checkDebugAndroidTestDuplicateClasses
+> Task :app:compileDebugAndroidTestJavaWithJavac NO-SOURCE
+> Task :app:compressDebugAndroidTestJavaRes
+> Task :app:mergeDebugAndroidTestJavaResource
+> Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
+> Task :app:mergeLibDexDebugAndroidTest
 > Task :app:checkDebugAndroidTestAarMetadata
-
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:57:28 Cannot infer type for type parameter 'T'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:57:28 Cannot infer type for type parameter 'R'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:57:34 Cannot infer type for type parameter 'T'. Specify it explicitly.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:78:32 Unresolved reference 'FactKind'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:79:24 Unresolved reference 'FactKind'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:80:18 Unresolved reference 'FactKind'.
-e: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:81:20 Unresolved reference 'FactKind'.
-
+> Task :app:mapDebugAndroidTestSourceSetPaths
+> Task :app:compileDebugAndroidTestNavigationResources FROM-CACHE
+> Task :app:mergeDebugAndroidTestManifest
+> Task :app:processDebugAndroidTestManifest
+> Task :app:mergeDebugAndroidTestJniLibFolders
+> Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
+> Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
 > Task :app:mergeExtDexDebugAndroidTest
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797569371934.json
+> Task :app:validateSigningDebugAndroidTest
+> Task :app:writeDebugAndroidTestSigningConfigVersions
+> Task :app:mergeDebugAndroidTestResources
+> Task :app:processDebugAndroidTestResources
+> Task :app:dexBuilderDebugAndroidTest
+> Task :app:mergeProjectDexDebugAndroidTest
+> Task :app:packageDebugAndroidTest
+> Task :app:createDebugAndroidTestApkListingFileRedirect
+> Task :app:packageDebug
+> Task :app:createDebugApkListingFileRedirect
+
+> Task :app:connectedDebugAndroidTest
+Running tests on devices: test(AVD) - 11
+
+> Task :app:connectedDebugAndroidTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1797569810893.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/nova-factory/nova-factory/nova/build/reports/problems/problems-report.html
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.android.internal.application').
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.btapi.BuildToolsApiCompilationWork
-   > Kotlin compiler: UNRESOLVED_IMPORT
-       Kotlin compiler error
-         Unresolved reference 'prompt'.
-         Location: /home/runner/work/nova-factory/nova-factory/nova/nova-app/src/main/kotlin/com/nova/app/DeviceMemory.kt:9
+Execution failed for task ':app:connectedDebugAndroidTest'.
+> There were failing tests. See the report at: file:///home/runner/work/nova-factory/nova-factory/nova/nova-app/build/reports/androidTests/connected/debug/index.html
 
 * Try:
 > Run with --stacktrace option to get the stack trace.
@@ -111,6 +232,6 @@ Execution failed for task ':app:compileDebugKotlin' (registered by plugin 'com.a
 > Run with --scan to get full insights from a Build Scan (powered by Develocity).
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 1m 37s
-69 actionable tasks: 44 executed, 25 from cache
+BUILD FAILED in 7m 14s
+94 actionable tasks: 68 executed, 26 from cache
 ```
