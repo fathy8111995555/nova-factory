@@ -339,6 +339,10 @@ tap_text "الشات" || true
 sleep 3
 shot back-to-local
 
+# الاختبارات الأربعة على الجهاز: البوابة والمخزن على المسار الحقيقي (إدخال ← بوابة ← مخزن ← لوج).
+# `|| true` مقصود: اختبار الذاكرة بيكتب اللي حصل في الملخص، وما بيفشّلش التور.
+PKG="$PKG" OUT="$OUT" bash scripts/nova-memory-tests.sh || true
+
 say 5 "close the app, open it again, and prove the model is not downloaded again"
 SIZE_BEFORE=$(size_of_app)
 adb shell am force-stop "$PKG"; sleep 2
