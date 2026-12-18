@@ -58,6 +58,9 @@ class ChatController(
     /* The memory, as a port: :ui may not see :memory, so nova-app passes the encrypted store in.
        Null in the JVM tests, which keeps the reply path's own behaviour unchanged there. */
     private val memory: MemoryPort? = null,
+    /* Which provider answers. The memory block goes to the local model only: Fa's facts stay on
+       Fa's phone. A cloud answer takes the conversation, never the remembered facts. */
+    private val localOnly: () -> Boolean = { true },
 ) {
     var status: NovaStatus by mutableStateOf(NovaStatus.Starting)
         private set
@@ -210,9 +213,17 @@ class ChatController(
         /* What is remembered goes in front of the book passages: it is about the person, and the
            passages are about the question. A blank block is never inserted - an empty line in a
            prompt is a line the model has to explain to itself. */
-        val remembered = memory?.let { runCatching { it.promptBlock(MEMORY_CHARS) }.getOrNull() }.orEmpty()
+        /* The memory stays on the phone: a cloud provider never receives it. The cloud path keeps the
+           conversation and the question, which is what it needs to answer, and nothing remembered. */
+        val route = if (localOnly()) "local" else "cloud"
+        val remembered = if (route == "local") {
+            memory?.let { runCatching { it.promptBlock(MEMORY_CHARS) }.getOrNull() }.orEmpty()
+        } else {
+            ""
+        }
         val factCount = memory?.let { runCatching { it.count() }.getOrNull() } ?: 0
-        NovaDiag.line("memory facts=" + factCount + " block=" + remembered.length + " chars")
+        /* Plain concatenation: a nested template inside this line confused the parser once already. */
+        NovaDiag.line("memory block=" + remembered.length + " chars route=" + route + " facts=" + factCount)
         val groundWithMemory = listOfNotNull(
             remembered.takeIf { it.isNotBlank() },
             grounding,
@@ -233,8 +244,15 @@ class ChatController(
         DiagLog.add("ask", "${prompt.take(40)} · ${lastPromptTokens} tokens, max ${lastMaxTokens}, room $room")
         NovaDiag.line("ask tokens=$lastPromptTokens max=$lastMaxTokens room=$room ctx=${engine.contextSize()}")
         if (!saveMessage(true, prompt)) return false
-        /* The person said it, so it is a fact they confirmed - not one the model inferred. */
-        memory?.let { port -> runCatching { port.rememberFact(prompt) } }
+        /* Only a stated preference, decision, constraint or correction is kept. A question, a pasted
+           block and a passing remark are not facts about the person, and a secret never enters. */
+        if (MemoryRules.worthKeeping(prompt)) {
+            val fix = MemoryRules.isCorrection(prompt)
+            memory?.let { port -> runCatching { port.rememberFact(prompt, fix) } }
+            NovaDiag.line("memory keep correction=$fix chars=" + prompt.length)
+        } else {
+            NovaDiag.line("memory skip chars=" + prompt.length)
+        }
         replyInProgress = ""
         status = NovaStatus.Working("نوفا بترد…", null)
         try {

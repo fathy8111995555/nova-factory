@@ -170,6 +170,8 @@ class MainActivity : ComponentActivity() {
             afterClose = { modelWorker.shutdown() },
             /* The encrypted memory, through the port :ui knows: :ui may not see :memory. */
             memory = DeviceMemory(this),
+            /* The memory block goes to the local model only; a cloud provider gets the conversation. */
+            localOnly = { router.provider == Provider.LOCAL },
         )
         applyBooks(prefs.getBoolean("books", true))
         applyAgent(prefs.getBoolean("agent", false))
