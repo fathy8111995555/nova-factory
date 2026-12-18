@@ -40,7 +40,10 @@ class MemoryWiringTest {
         override fun count(): Int = kept.size
     }
 
-    private fun dir(): File = Files.createTempDirectory("nova-memory-wiring-").toFile()
+    /** A model directory that looks like the real one: the controller refuses to answer without a file. */
+    private fun dir(): File = Files.createTempDirectory("nova-memory-wiring-").toFile().apply {
+        File(this, "test.gguf").writeText("fixture")
+    }
 
     private fun chat(engine: Engine, port: Port, local: Boolean = true) =
         ChatController(engine, memory = port, localOnly = { local }).also { it.start(dir()) }
@@ -75,12 +78,15 @@ class MemoryWiringTest {
     }
 
     @Test
-    fun aSecretIsNotStoredAndNotInThePrompt() {
-        val port = Port(block = "بحب القهوة السادة")
-        val engine = Engine()
-        val c = chat(engine, port)
+    fun aSecretIsNotStoredAndNeverComesBack() {
+        val port = Port()
+        val c = chat(Engine(), port)
         assertTrue(c.ask("باسورد الإيميل بتاعي 1234"))
         assertTrue(port.kept.isEmpty())
+        /* A later turn on a fresh conversation: the only way 1234 could appear is through the store. */
+        val engine = Engine()
+        val later = chat(engine, port)
+        assertTrue(later.ask("فكرني بالحاجات اللي قلتلك عليها"))
         assertFalse(engine.prompts.last().contains("1234"))
     }
 

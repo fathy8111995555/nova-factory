@@ -72,11 +72,9 @@ object MemoryRules {
         /* A pasted block is not a statement about the person. One line, one fact. */
         if (t.length > 300 || t.count { it == '\n' } > 2) return false
         if (hasSecret(t)) return false
-        val stated = anyOf(t, preference) || anyOf(t, decision) || anyOf(t, constraint) || isCorrection(t)
-        if (!stated) return false
-        /* A question that also carries a preference word is still a question: "بحب القهوة؟" asks. */
-        if (isQuestion(t) && !anyOf(t, preference)) return false
-        return true
+        /* A question is never a fact, even when it carries a word like "بحب": "بحب القهوة؟" asks. */
+        if (isQuestion(t)) return false
+        return anyOf(t, preference) || anyOf(t, decision) || anyOf(t, constraint) || isCorrection(t)
     }
 
     /**
