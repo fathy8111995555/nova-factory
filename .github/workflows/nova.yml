@@ -57,7 +57,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="corpus-src") | .id' | head -1)
+          #id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name=="corpus-src") | .id' | head -1)
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/corpus-src" --jq '.id')
           test -n "$id"
           asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[] | select(.name=="corpus.db.xz") | .id' | head -1)
           test -n "$asset"
