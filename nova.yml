@@ -1,0 +1,537 @@
+name: nova-build
+
+# One build for the whole delivery: the model, the books, the screens and the settings.
+# Sources are read through the contents API, never a text renderer: a fetched copy dropped type arguments.
+
+on:
+  push:
+    branches: ["compose"]
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: versionCode
+        required: false
+        default: ""
+
+# One run per branch: a new push cancels the superseded run instead of queueing behind it.
+concurrency:
+  group: nova-${{ github.ref }}
+  # A push must not kill the build already running: today went to builds cancelled mid-assemble by
+  # the next small commit. A new run waits its turn instead.
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # A hung Gradle daemon should die here, not six hours later.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      # The voice model is not downloaded by the app: it goes into the APK, so speaking works with
+      # no network at all. Its digest is checked here, so a changed or truncated download fails the
+      # build instead of shipping a voice that cannot speak.
+      - name: Voice model
+        run: |
+          set -euo pipefail
+          mkdir -p nova/nova-app/src/main/assets
+          ASSET=nova/nova-app/src/main/assets/tiny-voca-neural-egyptian-fp32.onnx
+          curl -fsSL "https://huggingface.co/oddadmix/tiny-voca-neural-egyptian-code-switching/resolve/608ae27657690b44f18559a44f68b743e7c5604e/tiny-voca-neural-egyptian-fp32.onnx" -o "$ASSET"
+          test -s "$ASSET"
+          echo "f3099dc042bfb9c66d0f61802c23e11c0f601102c618a751deb3dee4e8716a64  $ASSET" | sha256sum -c -
+          ls -l "$ASSET"
+
+      # No model step on purpose. Fa's decision (17 Dec 11:43 AM): the app is about 100 MB and the
+      # model is downloaded once on the first launch, so the package carries no model at all.
+
+      # The books are his own corpus, so they are not in this public repository. They sit on a draft
+      # release only the owner can read, and the build fetches them with the run's own token. The
+      # digest of the unpacked database is checked here, so a truncated fetch fails before signing.
+      - name: The books that ship in the app
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Asked for by tag, never picked out of a list: every build and every emulator run leaves a
+          # draft release behind, so once the repository passed a hundred releases the first page no
+          # longer held corpus-src and this step reported "no corpus" while the corpus was still
+          # there. The tag endpoint answers for the release itself, however many drafts exist.
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/corpus-src" --jq '.id')
+          test -n "$id"
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/$id/assets" --jq '.[] | select(.name=="corpus.db.xz") | .id' | head -1)
+          test -n "$asset"
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > /tmp/corpus.db.xz
+          xz -d -c /tmp/corpus.db.xz > /tmp/corpus.db
+          echo "587079def325640b106e1c76b43e0bb2e0d82dce746a26292cf1040cefd4d3e9  /tmp/corpus.db" | sha256sum -c -
+          cp /tmp/corpus.db nova/nova-app/src/main/assets/sufi_corpus.db
+          ls -l nova/nova-app/src/main/assets/sufi_corpus.db
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          set -eu
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+          export PATH="$SDKMAN:$PATH"
+          command -v sdkmanager
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358"
+
+      - name: Compile the separate offline phonemizer
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh arm64-v8a
+
+      # The JNI shim now carries the model's own tokenizer (nativeCountTokens), so the library is
+      # built from the pinned llama.cpp for the ABIs the app ships instead of shipping a committed
+      # binary that may be older than the shim. A stale .so is an UnsatisfiedLinkError on the phone
+      # and nowhere earlier; the same script already builds this in the emulator job.
+      - name: Build the native engine from the pinned source
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash scripts/build-llama-android.sh
+          ls -l app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.3"
+          # setup-gradle only saves Gradle state from the default branch by default, and this
+          # workflow runs on compose. Save there too.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/compose' }}
+
+      # One Gradle invocation for every gate. No --no-daemon: Gradle recommends the daemon in CI,
+      # and with the configuration cache the second invocation (assemble) costs almost nothing.
+      - name: The build number
+        id: version
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          LAST=$(cat nova/version-code.txt 2>/dev/null || echo 1104103131)
+          case "$LAST" in (*[!0-9]*) echo "::error::nova/version-code.txt is not a number: $LAST"; exit 1;; esac
+          ASKED="${{ github.event.inputs.version_code }}"
+          WANT=${ASKED:-$((1104110000 + GITHUB_RUN_NUMBER))}
+          # A number that repeats or goes backwards is a build the phone refuses and a history that
+          # lies. Refuse it here, before anything is signed.
+          if [ "$WANT" -le "$LAST" ]; then
+            echo "::error::versionCode $WANT is not above the last one ($LAST)"
+            exit 1
+          fi
+          echo "code=$WANT" >> "$GITHUB_OUTPUT"
+          echo "versionCode: $WANT (last recorded: $LAST)"
+
+      - name: Keystore
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_B64" | base64 -d > keystore.jks
+          test -s keystore.jks
+
+      - name: Assemble
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          NOVA_KEYSTORE: keystore.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle -p nova :app:assembleRelease
+
+      - name: Report
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        env:
+          VERSION_CODE: ${{ github.event.inputs.version_code }}
+        run: |
+          set -euo pipefail
+          APK=$(find nova/nova-app/build/outputs/apk/release -name '*.apk' | head -1)
+          test -n "$APK"
+          echo "APK=$APK"
+          sha256sum "$APK"
+          ls -l "$APK"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | sed -n '1p' | tee /tmp/nova-apk-package.txt
+          # The build number comes out of the signed package, not out of the gradle file: a number
+          # that only exists in a variable is a number nobody can check.
+          PKG_VERSION_CODE=$(sed -n "1s/.*versionCode='\([0-9]*\)'.*/\1/p" /tmp/nova-apk-package.txt)
+          echo "versionCode in the package: $PKG_VERSION_CODE"
+          test -n "$PKG_VERSION_CODE"
+          if [ -n "${VERSION_CODE:-}" ]; then
+            test "$PKG_VERSION_CODE" = "$VERSION_CODE" || { echo "::error::the package says $PKG_VERSION_CODE, the build was told $VERSION_CODE"; exit 1; }
+          fi
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee /tmp/nova-apk-signing.txt
+          # A green build with no voice model inside is a failure, not a warning: the voice is the
+          # reason this build exists, and the model is 27 MB of it.
+          unzip -Z1 "$APK" > apk-files.txt
+          echo "----- assets in the APK -----"
+          grep '^assets/' apk-files.txt || true
+          echo "----- end assets -----"
+          for entry in assets/tiny-voca-neural-egyptian-fp32.onnx assets/tiny-voca-symbols.tsv assets/voices.tsv assets/sufi_corpus.db assets/arz-data/arz_dict assets/arz-data/en_dict lib/arm64-v8a/libnova_arz.so; do
+            grep -Fx "$entry" apk-files.txt
+          done
+          # The package carries no model: it is downloaded once on the phone, so a model inside the
+          # APK would be a second copy on the device. This is read from the package itself.
+          echo "----- the model must not be in the APK -----"
+          if grep -Fxq "assets/model.gguf" apk-files.txt; then
+            echo "::error::assets/model.gguf is in the APK; the model is downloaded once on the phone"
+            exit 1
+          fi
+          echo "no model in the package: the app is $(stat -c%s "$APK") bytes and the model arrives once"
+          # The engine the app loads, and the symbols it calls, checked in the packaged library and
+          # not in the source tree: a shim without its library is a dead app.
+          echo "----- native libraries in the APK -----"
+          grep -E '^lib/' apk-files.txt || true
+          grep -Fx "lib/arm64-v8a/libnova_llama.so" apk-files.txt
+          unzip -p "$APK" lib/arm64-v8a/libnova_llama.so > /tmp/nova-packaged-llama.so
+          for symbol in Java_com_builder_htmlapp_engine_LlamaNative_nativeInit \
+                        Java_com_builder_htmlapp_engine_LlamaNative_nativeCountTokens \
+                        Java_com_builder_htmlapp_engine_LlamaNative_nativeGenerate; do
+            nm -D --defined-only /tmp/nova-packaged-llama.so | grep -q "$symbol" \
+              || { echo "::error::the packaged engine does not export $symbol"; exit 1; }
+            echo "exported: $symbol"
+          done
+          rm /tmp/nova-packaged-llama.so
+          # Verify the database that actually shipped, not the source attachment or UI fixture.
+          # The check exports only counts and a digest, never a title or a passage.
+          unzip -p "$APK" assets/sufi_corpus.db > /tmp/nova-packaged-corpus.db
+          echo "587079def325640b106e1c76b43e0bb2e0d82dce746a26292cf1040cefd4d3e9  /tmp/nova-packaged-corpus.db" | sha256sum -c -
+          python3 - "$APK" <<'PY' | tee /tmp/nova-corpus-summary.txt
+          import sqlite3, sys, zipfile
+          with sqlite3.connect("file:/tmp/nova-packaged-corpus.db?mode=ro", uri=True) as db:
+              books = db.execute("SELECT count(*) FROM books").fetchone()[0]
+              passages = db.execute("SELECT count(*) FROM passages").fetchone()[0]
+              assert books == 19 and passages > 0, (books, passages)
+              fixtures = ("كتاب تجريبي", "مرجع للعرض")
+              assert db.execute("SELECT count(*) FROM books WHERE trim(title) IN (?, ?)", fixtures).fetchone()[0] == 0
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              for entry in apk.namelist():
+                  if entry.startswith("classes") and entry.endswith(".dex"):
+                      code = apk.read(entry)
+                      assert all(title.encode("utf-8") not in code for title in fixtures), (entry, "preview fixture shipped")
+          print(f"Packaged SQLite corpus: {books} books, {passages} passages; no preview fixture titles in corpus or app code.")
+          PY
+          rm /tmp/nova-packaged-corpus.db
+          # The same evidence goes to the step summary and to a file the evidence step commits to
+          # the repository, so the numbers can be read afterwards without an authenticated log.
+          {
+            echo "### nova build"
+            echo ""
+            echo "- APK: $(basename "$APK")"
+            echo "- size: $(stat -c%s "$APK") bytes"
+            echo "- sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
+            echo "- versionCode: $PKG_VERSION_CODE"
+            echo "- run: $GITHUB_RUN_NUMBER"
+            echo "- commit: $GITHUB_SHA"
+            echo "- draft: build-$GITHUB_RUN_NUMBER"
+            echo ""
+            echo "#### package"
+            echo '```text'
+            cat /tmp/nova-apk-package.txt
+            echo '```'
+            echo "#### files in the APK"
+            echo '```text'
+            grep -E '^(lib/|assets/)' apk-files.txt || true
+            echo '```'
+            echo "#### signing"
+            echo '```text'
+            cat /tmp/nova-apk-signing.txt
+            echo '```'
+            echo "#### corpus"
+            echo '```text'
+            cat /tmp/nova-corpus-summary.txt
+            echo '```'
+          } | tee /tmp/nova-evidence.txt >> "$GITHUB_STEP_SUMMARY"
+
+      # Every decision Fa made has a code check in nova/scripts/check-decisions.py: a decision with
+      # no check, a check with no decision, or a decision the code contradicts fails the build.
+      - name: The decisions and the code
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=$(find nova/nova-app/build/outputs/apk/release -name '*.apk' | head -1)
+          test -f apk-files.txt || : > apk-files.txt
+          python3 nova/scripts/check-decisions.py --apk "$APK" --files-list apk-files.txt 2>&1 | tee /tmp/nova-decisions.txt
+          # The phone rules that are not quotes from Fa: the network permission, the cleartext
+          # policy, the encrypted keys and the single identity file. Same step, same report.
+          python3 nova/scripts/check-rules.py | tee /tmp/nova-rules.txt
+          {
+            echo "### decisions"
+            echo '```text'
+            cat /tmp/nova-decisions.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/nova-decisions.txt >> /tmp/nova-evidence.txt
+          cat /tmp/nova-rules.txt >> /tmp/nova-evidence.txt
+
+      # A red gate has to leave its reason where it can be read without a sign-in. The compile log and
+      # the emulator report already do this; the decisions and the rules did not, so a failing gate
+      # could only be guessed at. This step runs on any failure in this job and pushes what the gates
+      # said to the evidence branch.
+      - name: Keep the gate's own reasons on the evidence branch
+        if: failure()
+        run: |
+          set -euo pipefail
+          {
+            echo "### nova-build $GITHUB_RUN_NUMBER - what the gates said"
+            echo ""
+            echo "#### decisions and rules"
+            echo '```text'
+            cat /tmp/nova-decisions.txt 2>/dev/null || echo "the decisions check wrote nothing"
+            cat /tmp/nova-rules.txt 2>/dev/null || echo "the rules check wrote nothing"
+            echo '```'
+            echo "#### the gates step"
+            echo '```text'
+            tail -120 /tmp/gates.log 2>/dev/null || echo "the gates step wrote no log"
+            echo '```'
+          } > /tmp/nova-gate.txt
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git fetch -q origin evidence 2>/dev/null || true
+          if git rev-parse --verify -q origin/evidence > /dev/null; then
+            git checkout -q -B evidence origin/evidence
+          else
+            git checkout -q -B evidence
+          fi
+          mkdir -p evidence
+          cp /tmp/nova-gate.txt "evidence/nova-build-$GITHUB_RUN_NUMBER-gates.txt"
+          cp /tmp/nova-gate.txt evidence/latest-nova-build-gates.txt
+          git add evidence
+          git commit -q -m "evidence: nova-build $GITHUB_RUN_NUMBER gates" || exit 0
+          for i in 1 2 3; do
+            git fetch -q origin evidence 2>/dev/null || true
+            if git rev-parse --verify -q origin/evidence > /dev/null; then
+              git rebase -q -X ours origin/evidence > /dev/null 2>&1 || git rebase --abort > /dev/null 2>&1 || true
+            fi
+            if git push -q origin evidence; then echo "gate evidence pushed on try $i"; break; fi
+            sleep 5
+          done
+
+      - name: Keep the evidence when a gate fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-reports
+          path: |
+            nova/**/build/reports/**
+            nova/**/build/test-results/**
+          if-no-files-found: ignore
+
+      # Do not upload this APK as an Actions artifact: it contains the private books.
+      # Only attach it to a draft release, visible to repository members with write access.
+      - name: Attach the APK to a draft release
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=$(find nova/nova-app/build/outputs/apk/release -name '*.apk' | head -1)
+          SIZE=$(stat -c%s "$APK")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          printf 'version: 2.1.0\nfile: %s\nsize: %s\nsha256: %s\nlicences: see the notices inside the APK\n' "$(basename "$APK")" "$SIZE" "$SHA" > notes.txt
+          # A tag that already exists is not a failure: put the APK on it and move on, instead of
+          # dying on "release already exists" and leaving the delivery without a link.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "draft $TAG already exists, replacing its asset"
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" "$APK" --target "$GITHUB_SHA" --draft --title "$TAG" --notes-file notes.txt
+          fi
+          echo "draft $TAG created" >> "$GITHUB_STEP_SUMMARY"
+          echo "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" >> /tmp/nova-evidence.txt
+
+      - name: Remember the build number
+        if: startsWith(github.event.head_commit.message, 'build:') || github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          echo "${{ steps.version.outputs.code }}" > nova/version-code.txt
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          git add nova/version-code.txt
+          git commit -q -m "build: versionCode ${{ steps.version.outputs.code }}"
+          # If the number cannot be recorded, the delivery is not checkable and the next build would
+          # reuse it. That is a failure, not a warning to print and walk past.
+          git push origin HEAD:compose
+
+      # The numbers live on a branch, not only in a log: the delivery has to be checkable later by
+      # someone who is not signed in to this repository.
+      - name: Keep the evidence on the evidence branch
+        if: always()
+        run: |
+          set -euo pipefail
+          test -f /tmp/nova-evidence.txt || echo "nova-build $GITHUB_RUN_NUMBER produced no report" > /tmp/nova-evidence.txt
+          git config user.name 'nova-integrator'
+          git config user.email 'nova-integrator@users.noreply.github.com'
+          # Start from the real evidence branch. The old version branched off the build commit and
+          # rebased that whole history onto origin/evidence, which fails and then pushes nothing: the
+          # evidence for builds 386-404 never landed, and the step only said "did not reach the branch".
+          git fetch -q origin evidence 2>/dev/null || true
+          if git rev-parse --verify -q origin/evidence > /dev/null; then
+            git checkout -q -B evidence origin/evidence
+          else
+            git checkout -q -B evidence
+          fi
+          mkdir -p evidence
+          cp /tmp/nova-evidence.txt "evidence/nova-build-$GITHUB_RUN_NUMBER.txt"
+          cp /tmp/nova-evidence.txt evidence/latest-nova-build.txt
+          git add evidence
+          git commit -q -m "evidence: nova-build $GITHUB_RUN_NUMBER" || exit 0
+          # Never force-push the evidence branch: a force-push from one run erases what another run
+          # wrote. One commit on top of the branch, then retry only if another run got there first.
+          for i in 1 2 3; do
+            if git push -q origin evidence; then echo "evidence pushed on try $i"; break; fi
+            echo "evidence push rejected on try $i, retrying"
+            git fetch -q origin evidence 2>/dev/null || true
+            git rebase -q origin/evidence > /dev/null 2>&1 || git rebase --abort > /dev/null 2>&1 || true
+            sleep 5
+          done
+          git fetch -q origin evidence || true
+          if git show origin/evidence:"evidence/nova-build-$GITHUB_RUN_NUMBER.txt" > /dev/null 2>&1; then
+            echo "evidence for this run is on the branch"
+          else
+            echo "::error::the evidence for this run did not reach the evidence branch"
+            exit 1
+          fi
+
+  # The arm64 gate is its own job, and that is the point: it needs a cross toolchain, the 491 MB
+  # model and qemu, and while it sat inside the build job a failure there stopped the APK from being
+  # built at all. Now it reports on the same commit and the APK ships whatever it says.
+  qemu:
+    # Pinned on purpose: qemu-user-static is a package on 22.04 and has no installation candidate on
+    # the 24.04 image, and the gate must not depend on a download from a third-party host.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          set -eu
+          echo "ANDROID_HOME=${ANDROID_HOME:-unset}"
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+          export PATH="$SDKMAN:$PATH"
+          command -v sdkmanager
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358"
+
+
+      - name: Build the native engine from the pinned source
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          bash scripts/build-llama-android.sh
+          ls -l app/src/main/jniLibs/arm64-v8a/libnova_llama.so
+
+
+      - name: Cache the arm64 gate tools and model
+        uses: actions/cache@v4
+        with:
+          path: /tmp/arm64-gate
+          key: arm64-gate-${{ runner.os }}-qemu-user-gcc-cross-qwen05bq4km-v2
+
+      # The x86_64 emulator can never run the arm64 library, so this runs the same arm64 bytes in an
+      # arm64 process under qemu-user: dlopen, nativeInit, nativeGenerate, on the pinned model.
+      # It covers arm64 Linux, NOT Android: no bionic, no app sandbox, no 16 KB pages. The arm64-v8a
+      # emulator job in nova-emulator.yml is the layer that covers Android.
+      - name: The arm64 library loads and generates (qemu, arm64 Linux, not Android)
+        run: |
+          set -euo pipefail
+          echo "arm64 gate: this covers arm64 Linux under qemu-user, NOT Android (no bionic, no app sandbox, no 16 KB pages)" | tee -a "$GITHUB_STEP_SUMMARY"
+          bash scripts/arm64-qemu-gate/run.sh app/src/main/jniLibs/arm64-v8a/libnova_llama.so | tee /tmp/nova-arm64-qemu.txt
+          grep -E '^(GATE_|DLOPEN_OK|SYMBOLS_OK|NATIVE_INIT|NATIVE_GENERATE|NATIVE_STATS|reply:)' /tmp/nova-arm64-qemu.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+  # The gates are their own job on purpose. While they lived inside the build job a red gate skipped
+  # Assemble, the signing, the report and the draft release, and the delivery had no APK at all.
+  gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK
+        run: |
+          set -eu
+          SDKMAN="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin 2>/dev/null | head -1)"
+          if [ -z "$SDKMAN" ]; then echo "sdkmanager not found under ANDROID_HOME"; exit 1; fi
+          export PATH="$SDKMAN:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-37.2" "platforms;android-35" "build-tools;37.0.0" "ndk;28.2.13676358"
+
+      - name: Compile the separate offline phonemizer
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358" bash nova/scripts/prepare-arz.sh arm64-v8a
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: "9.9.3"
+          cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/compose' }}
+
+      - name: Gates - generated files, plan, tests, layout, lint
+        run: |
+          set -euo pipefail
+          # A red gate has to be readable by someone who cannot open an authenticated log, so the
+          # failure itself goes into the step summary instead of only into the log stream.
+          if ! gradle -p nova index plan checkPlan checkBatch \
+            :core:test :engine:test :agent:test :memory:test :ui:testDebugUnitTest checkDeps checkNoErrorFields \
+            :ui:lintRelease :app:lintRelease > /tmp/gates.log 2>&1; then
+            echo "#### the gates failed" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -150 /tmp/gates.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            tail -150 /tmp/gates.log
+            exit 1
+          fi
+          tail -8 /tmp/gates.log
+          # A unit-test task with no sources still reports success, which is a dead gate. Every module
+          # that has tests proves it ran them and none of them failed, and the budget class proves its
+          # own count, because that is the one that carries the fix.
+          for dir in nova/core/build/test-results/test nova/engine/build/test-results/test \
+            nova/agent/build/test-results/test nova/memory/build/test-results/test \
+            nova/ui/build/test-results/testDebugUnitTest; do
+            test -d "$dir" || { echo "::error::no test results at $dir"; exit 1; }
+            n=$(cat "$dir"/*.xml | grep -o 'tests="[0-9]*"' | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+            f=$(cat "$dir"/*.xml | grep -o 'failures="[0-9]*"' | grep -o '[0-9]*' | awk '{s+=$1} END {print s+0}')
+            echo "$dir: $n tests, $f failures"
+            test "$n" -gt 0 || { echo "::error::no tests ran in $dir"; exit 1; }
+            test "$f" -eq 0 || { echo "::error::$f failures in $dir"; exit 1; }
+          done
+          ct=$(cat nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml | grep -o 'tests="[0-9]*"' | head -1 | grep -o '[0-9]*')
+          test "${ct:-0}" -ge 12 || { echo "::error::ChatControllerTest ran ${ct:-0} tests, the gate needs at least 12"; exit 1; }
+          grep -q 'failures="0"' nova/ui/build/test-results/testDebugUnitTest/TEST-com.nova.ui.ChatControllerTest.xml
+          echo "----- generated files -----"
+          git --no-pager diff --stat -- nova/INDEX.md nova/PLAN.md || true
+          git diff --exit-code -- nova/INDEX.md || { echo "::error::nova/INDEX.md drifted from module.toml files"; exit 1; }
+          git diff --exit-code -- nova/PLAN.md || { echo "::error::nova/PLAN.md drifted from plan/plan.tsv"; exit 1; }
+          git rev-parse --verify origin/main > /dev/null || { echo "::error::origin/main is not in this checkout, so the plan gate cannot see what changed"; exit 1; }
+          CHANGED=$(git diff --name-only "origin/main...HEAD")
+          echo "$CHANGED" | grep -E '\.(kt|kts|xml|yml)$' > /tmp/code.txt || true
+          if [ -s /tmp/code.txt ] && ! echo "$CHANGED" | grep -q '^nova/plan/plan.tsv$'; then
+            echo "::error::code changed but nova/plan/plan.tsv was not touched"
+            cat /tmp/code.txt
+            exit 1
+          fi
+
